@@ -56,7 +56,8 @@ var hot: Array = []
 var scale_k: float:            # μέγεθος γραμμάτων
 	get: return [1.0, 1.15, 1.3][m.opt.size]
 var back_to := "title"
-var ask := ""                     # delete, import
+var ask := ""                     # delete, import, new
+var chapter := -1                 # από πού ξεκινά η νέα βάρδια που περιμένει το «Ναι»
 var pending: Dictionary = {}
 var note := ""
 var box: TextEdit
@@ -322,7 +323,7 @@ func _privacy() -> void: _text_page("Απόρρητο", PRIVACY)
 
 func _confirm() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(.02, .014, .012, .96)); var x := size.x / 2 - 420
-	para("Να σβηστεί όλη η πρόοδος; Βάρδια, κεφάλαια και τέλη. Δεν γυρίζει πίσω." if ask == "delete" else "Να αντικατασταθεί η πρόοδός σου με αυτήν του αντιγράφου;", Vector2(x, 260), 840, 44)
+	para({"delete": "Να σβηστεί όλη η πρόοδος; Βάρδια, κεφάλαια και τέλη. Δεν γυρίζει πίσω.", "import": "Να αντικατασταθεί η πρόοδός σου με αυτήν του αντιγράφου;", "new": "Να ξεκινήσεις νέα βάρδια; Η τρέχουσα θα χαθεί. Τα κεφάλαια και τα τέλη μένουν."}[ask], Vector2(x, 260), 840, 44)
 	btn("back", Rect2(x, 420, 400, 96), "Όχι", 46, CREAM, INK); btn("yes", Rect2(x + 440, 420, 400, 96), "Ναι, σβήσε" if ask == "delete" else "Ναι", 46, Color(.3, .06, .04, .95))
 
 func _feedback() -> void:
@@ -343,7 +344,7 @@ func menu(a: PackedStringArray) -> bool:
 		"privacy", "feedback": screen = a[0]; note = ""
 		"back":
 			if screen == "chapters": return false
-			screen = "settings" if screen in ["privacy", "feedback", "confirm"] else back_to; note = ""
+			screen = "settings" if screen in ["privacy", "feedback"] or screen == "confirm" and ask != "new" else back_to; note = ""
 		"lang": o.lang = "en" if o.lang == "el" else "el"; m.app.update_msg = ""; note = ""
 		"vol-", "vol+": o.vol = clampi(o.vol + (1 if a[0] == "vol+" else -1), 0, 10)
 		"sens-", "sens+": o.sens = clampi(o.sens + (1 if a[0] == "sens+" else -1), 1, 7)
@@ -360,6 +361,7 @@ func menu(a: PackedStringArray) -> bool:
 			else: ask = "import"; screen = "confirm"
 		"delete": ask = "delete"; screen = "confirm"
 		"yes":
+			if ask == "new": m.new_shift(chapter); return true
 			if ask == "delete": m.wipe(); note = "Η πρόοδος σβήστηκε."
 			else: m.restore(pending); note = "Η πρόοδος επανήλθε."
 			screen = "settings"

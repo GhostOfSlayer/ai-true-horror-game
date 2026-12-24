@@ -2,6 +2,7 @@ class_name LangEn
 extends RefCounted
 ## Αγγλικά. Κλειδί είναι το ελληνικό κείμενο όπως γράφεται στον κώδικα.
 const T := {
+	"Να ξεκινήσεις νέα βάρδια; Η τρέχουσα θα χαθεί. Τα κεφάλαια και τα τέλη μένουν.": "Start a new shift? The current one will be lost. Chapters and endings are kept.",
 	"Θα έρθω και για σένα.": "I'll come for you too.",
 	"Εσένα ποιος θα σε βγάλει;": "Who's going to get you out?",
 	"Πόσοι είναι κάτω;": "How many are down there?",
