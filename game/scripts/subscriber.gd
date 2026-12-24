@@ -7,11 +7,16 @@ signal heard
 const TRAIL := 90
 const GAP := .15
 var plan: Plan
-var legs: Array = []
-var arms: Array = []
-var upper: Node3D
+var sk: Skeleton3D
+var H: Dictionary
+var clips: Dictionary
+var pose: Array[Quaternion] = []
+var tmp: Array[Quaternion] = []
+var rest: Array[Vector3] = []
+var sp := 0.0
+var gait := 0.0
+var grab := false              # στο πιάσιμο: χέρια γύρω από το πρόσωπό σου
 var body: Node3D
-var head: Node3D
 var cord := MultiMesh.new()
 var trail: PackedVector3Array = []
 var mat := StandardMaterial3D.new()
@@ -33,7 +38,6 @@ var heat := 0.0                # 0 αδιάφορο, 1 σε ψάχνει: ακο
 var ahead: PackedVector2Array = []   # ο δρόμος που έχει μπροστά του ο παίκτης
 var auto_roam := true         # μετά το άκουσμα φεύγει μόνο του
 
-func part(pts: Array, r: Array, parent: Node3D, sides := 9) -> void: Kit.inst(Kit.tube(pts, r, sides), mat, parent)
 func pivot(p: Vector3, parent: Node3D) -> Node3D:
 	var n := Node3D.new(); n.position = p; parent.add_child(n); return n
 
@@ -42,37 +46,14 @@ func _init(p: Plan) -> void: plan = p
 func _ready() -> void:
 	mat.albedo_color = Color(.014, .011, .012); mat.roughness = .5; mat.metallic_specular = .36; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	body = pivot(Vector3.ZERO, self)
-	part([Vector3(-.12, 1.3, 0), Vector3(0, 1.22, 0), Vector3(.12, 1.3, 0)], [.06, .1, .06], body)
-	for s in [-1.0, 1.0]:
-		var hip := pivot(Vector3(s * .1, 1.28, 0), body); legs.append(hip)
-		part([Vector3.ZERO, Vector3(s * .035, -.3, .04), Vector3(s * .03, -.62, .08), Vector3(s * .02, -.95, .0), Vector3(s * .02, -1.25, -.03), Vector3(s * .025, -1.27, .17)], [.085, .06, .046, .042, .028, .012], hip)
-	upper = pivot(Vector3(0, 1.26, 0), body)
-	part([Vector3(0, -.06, 0), Vector3(0, .16, .01), Vector3(0, .42, .03), Vector3(0, .68, .06), Vector3(0, .86, .1), Vector3(0, .95, .12)], [Vector2(.13, .1), Vector2(.09, .075), Vector2(.17, .12), Vector2(.215, .13), Vector2(.16, .1), Vector2(.05, .05)], upper, 14)
-	for i in 5:       # πλευρά
-		for s in [-1.0, 1.0]: part([Vector3(s * .02, .34 + i * .085, .155), Vector3(s * .13, .37 + i * .085, .13), Vector3(s * .19, .41 + i * .085, .04)], [.008, .013, .006], upper, 5)
-	for s in [-1.0, 1.0]:
-		var sh := pivot(Vector3(s * .19, .84, .08), upper); arms.append(sh)
-		part([Vector3.ZERO, Vector3(s * .1, -.07, 0), Vector3(s * .15, -.68, .03), Vector3(s * .11, -1.36, .16)], [.062, .05, .033, .024], sh)
-		for f in 4:
-			var x: float = s * .11 + (f - 1.5) * .026
-			part([Vector3(s * .11, -1.35, .16), Vector3(x, -1.55, .19), Vector3(x + (f - 1.5) * .014, -1.76 - .03 * (f % 2), .24)], [.013, .009, .002], sh, 5)
-	part([Vector3(0, .9, .1), Vector3(.015, 1.08, .17), Vector3(.04, 1.22, .24)], [.055, .036, .045], upper)
-	head = pivot(Vector3(.05, 1.28, .27), upper); head.scale = Vector3.ONE * 1.12
-	part([Vector3(0, -.23, .06), Vector3(.03, -.13, -.03), Vector3(.04, 0, -.06), Vector3(.03, .13, -.03), Vector3(0, .23, .06)], [.055, .045, .042, .045, .055], head, 18)
-	var hole := Kit.mat("", .3, Color(.22, .13, .1))
-	for y in [-.23, .23]:
-		Kit.ball(Vector3(.105, .085, .08), Vector3(0, y, .09), mat, head, 24)
-		for k in 7:
-			var a := TAU * k / 6.0; var rr := 0.0 if k == 6 else .045
-			Kit.ball(Vector3.ONE * .009, Vector3(cos(a) * rr, y + sin(a) * rr * .8, .168), hole, head, 6)
-	# καλώδιο από τον σβέρκο ως το πάτωμα
-	for q in [[upper, [Vector3(.05, 1.16, .2), Vector3(-.06, .95, -.22), Vector3(-.14, .45, -.3), Vector3(-.1, .0, -.24)]], [body, [Vector3(-.1, 1.26, -.24), Vector3(-.14, .8, -.4), Vector3(-.1, .3, -.5), Vector3(0, .05, -.7)]]]:
-		var pts := []; var rad := []; var c0: Array = q[1]
-		for i in 90:
-			var k := i / 89.0 * 2.999; var sg := int(k)
-			var c: Vector3 = c0[sg].cubic_interpolate(c0[sg + 1], c0[maxi(sg - 1, 0)], c0[mini(sg + 2, 3)], k - sg); var an := i * .95
-			pts.append(c + Vector3(cos(an), sin(an) * .3, sin(an)) * .03); rad.append(.0085)
-		part(pts, rad, q[0], 4)
+	# σώμα, κεφάλι και κινήσεις από το Blender
+	var skin := Person._skin("sub"); skin.metallic_specular = .5; skin.albedo_color = Color(.74, .72, .72); var bake := Person._skin("subhead"); bake.metallic_specular = .28; bake.cull_mode = BaseMaterial3D.CULL_DISABLED; skin.normal_scale = 1.0; bake.normal_scale = 1.0
+	var B := Person.read("res://people/sub.bin", {"sub": skin, "subhead": bake}); H = B[1]; clips = B[2]; sk = Skeleton3D.new(); body.add_child(sk); var nb: int = H.bones.size()
+	for i in nb: rest.append(Vector3(H.rest[i][0], H.rest[i][1], H.rest[i][2])); sk.add_bone(H.bones[i]); pose.append(Quaternion.IDENTITY); tmp.append(Quaternion.IDENTITY)
+	for i in nb:
+		if H.up[i] >= 0: sk.set_bone_parent(i, int(H.up[i]))
+		sk.set_bone_rest(i, Transform3D(Basis(), rest[i] - (rest[int(H.up[i])] if H.up[i] >= 0 else Vector3.ZERO)))
+	sk.reset_bone_poses(); var mi := MeshInstance3D.new(); mi.mesh = B[0]; sk.add_child(mi); mi.skin = sk.create_skin_from_rest_transforms(); mi.skeleton = mi.get_path_to(sk); mi.custom_aabb = AABB(Vector3(-1.6, -.2, -1.6), Vector3(3.2, 3.4, 3.2))
 	var hp := []; var hr := []
 	for i in 13: hp.append(Vector3(cos(i * TAU / 6) * .03, .034 + sin(i * TAU / 6) * .03, (i / 12.0 - .5) * GAP * 1.12)); hr.append(.0085)
 	cord.transform_format = MultiMesh.TRANSFORM_3D; cord.mesh = Kit.tube(hp, hr, 4, false); cord.instance_count = TRAIL; cord.visible_instance_count = 0
@@ -84,7 +65,7 @@ func _layers(n: Node) -> void:
 	for c in n.get_children(): _layers(c)
 
 func place(p: Vector3, m := "stand", facing := 0.0) -> void:
-	position = p; mode = m; visible = m != "off"; rotation.y = facing; way.clear(); bend = 0; bend_to = 0; trail.clear()
+	position = p; mode = m; grab = false; visible = m != "off"; rotation.y = facing; way.clear(); bend = 0; bend_to = 0; trail.clear()
 	for i in TRAIL: trail.append(p - Vector3(sin(facing), 0, cos(facing)) * (.7 + i * GAP * .7) if i < 12 else p - Vector3(sin(facing), 0, cos(facing)) * (.7 + 12 * GAP * .7))
 	_cord()
 
@@ -180,13 +161,18 @@ func _cord() -> void:
 		var side := v.normalized().cross(Vector3.UP) * sin(i * .32 + 1.0) * .13 * minf(1.0, i / 8.0)
 		cord.set_instance_transform(i, Transform3D(Basis.looking_at(v.normalized().rotated(Vector3.UP, cos(i * .32 + 1.0) * .28 * minf(1.0, i / 8.0))), (a + b) / 2 + side))
 
-## Σπασμωδική κίνηση: η στάση αλλάζει λίγες φορές το δευτερόλεπτο.
+## Σπασμωδική κίνηση: ο χρόνος προχωρά με μικρά άλματα, σαν χαλασμένο φιλμ.
 func _pose(d: float, v: float) -> void:
-	phase += d * v * 2.3; var p := floorf(phase * 3.0) / 3.0; var amp := .34 if v > 0 else 0.0
-	for i in 2:
-		var s := 1.0 if i == 0 else -1.0
-		legs[i].rotation.x = lerpf(legs[i].rotation.x, sin(p) * amp * s, .5); arms[i].rotation.x = -sin(p) * .16 * s * (1.0 if v > 0 else 0.0) + sin(t * .9 + i) * .04 - bend * .75
-		arms[i].rotation.z = s * bend * .22
-	body.position.y = -absf(sin(p)) * .05 * (1.0 if v > 0 else 0.0)
-	upper.rotation.x = .06 + bend * .92 + (sin(t * 23.0) * .012 if bend > .5 else 0.0)
-	head.rotation = Vector3(-bend * .8, 1.25 - bend * .7, .3 + sin(t * .4) * .08 + bend * .5 * sin(t * .8) + (.45 if fmod(t, 3.7) < .1 else 0.0))
+	sp = lerpf(sp, v, minf(1, d * 6)); gait = lerpf(gait, 1.0 if v > 0 else 0.0, minf(1, d * 7)); var hunt := smoothstep(2.3, 3.1, sp); phase += v * d / lerpf(clips.walk.len, clips.hunt.len, hunt)
+	var nb := rest.size(); var root := Person.sample(clips.stand, fposmod(snappedf(t, .07) / clips.stand.len, 1.0), nb, pose); var u := fposmod(snappedf(phase, 1.0 / 22.0), 1.0)
+	if gait > .01:
+		var g := smoothstep(0.0, 1.0, gait)
+		if hunt < .99: root = root.lerp(Person.sample(clips.walk, u, nb, tmp), g); _mix(g)
+		if hunt > .01: root = root.lerp(Person.sample(clips.hunt, u, nb, tmp), g * hunt); _mix(g * hunt)
+	if bend > .01: root = root.lerp(Person.sample(clips.listen, fposmod(snappedf(t, .05) / clips.listen.len, 1.0), nb, tmp), bend); _mix(bend)
+	if grab: root = Person.sample(clips.grab, fposmod(t / clips.grab.len, 1.0), nb, pose)
+	for i in nb: sk.set_bone_pose_rotation(i, pose[i])
+	sk.set_bone_pose_position(0, rest[0] + root)
+
+func _mix(k: float) -> void:
+	for i in pose.size(): pose[i] = pose[i].slerp(tmp[i], k)

@@ -74,7 +74,7 @@ func _ready() -> void:
 		if o is Dictionary: merge_opt(o)
 	if opt.lang == "": opt.lang = "el" if OS.get_locale_language() == "el" else "en"
 	app = App.new(); app.m = self; add_child(app); apply_opt(); get_tree().set_quit_on_go_back(false)
-	for k in Person.BADGE: Person.body_of(k)      # έτοιμα από την αρχή, να μην κομπιάζει όταν εμφανίζονται
+	for k in ["manos", "sarri", "vergou", "maria"]: Person.body_of(k)      # έτοιμα από την αρχή, να μην κομπιάζει όταν εμφανίζονται
 	title(); app.count("open")
 
 func merge_opt(o: Dictionary) -> void:
@@ -286,7 +286,7 @@ func _bodies(d: float) -> void:
 			body_cd = 14.0; story.murmur(p.position + Vector3(0, 1.5, 0)); sub.hear(p.position, 16.0); return
 
 func _caught(d: float) -> void:
-	ct += d; var fw := Vector3(-sin(yaw), 0, -cos(yaw)); sub.position = Vector3(pos.x, EYE - 2.58, pos.z) + fw * maxf(1.0, 1.35 - ct); sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub._pose(d, 0)
+	ct += d; var fw := Vector3(-sin(yaw), 0, -cos(yaw)); sub.position = Vector3(pos.x, EYE - 2.24, pos.z) + fw * maxf(1.02, 1.5 - ct * 1.4); sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub.t += d; sub.grab = true; sub._pose(d, 0)
 	pitch = lerpf(pitch, 0.0, minf(1, d * 14)); var sk := .02 if ct < .8 else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk); torch.visible = ct < .8 and fmod(ct, .12) < .08; face.light_energy = 1.5 if ct < .9 else 0.0
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
