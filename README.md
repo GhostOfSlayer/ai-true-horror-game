@@ -1,1 +1,107 @@
-# ai-true-horror-game
+<div align="center">
+
+# The Subscriber · Ο Συνδρομητής
+
+**It can't see you. It hears everything you say on the phone.**
+
+A first-person 3D horror game for Android, in English and Greek.
+
+[![Download APK](https://img.shields.io/badge/▼_Download_APK_·_Κατέβασε_το-d8432c?style=for-the-badge)](https://github.com/GhostOfSlayer/ai-true-horror-game/releases/latest)
+
+![The Subscriber: the title screen, a corridor and the thing that listens](docs/media/banner.jpg)
+
+[English](#the-story) · [Ελληνικά](#η-ιστορία)
+
+</div>
+
+## The story
+
+Level −3, night shift. Something got loose, and it talks with your colleagues' voices. You are alone at control: find the living, bring them to the lift, and never be too sure who you are talking to.
+
+<table><tr>
+<td><img src="docs/media/en-1.jpg" alt="The night shift begins"></td><td><img src="docs/media/en-2.jpg" alt="Exploring level −3"></td>
+</tr><tr>
+<td><img src="docs/media/en-3.jpg" alt="A conversation"></td><td><img src="docs/media/en-4.jpg" alt="The map and the phones"></td>
+</tr></table>
+
+## How to play
+
+1. **Walk quietly.** It doesn't see, it hears. If it's close, don't move.
+2. **Use the phones.** Ring one far away and it will go there.
+3. **Choose your words.** Whatever you say on the phone, it learns. Then it can say it too.
+
+Ten chapters, three endings, progress saved on your phone.
+
+🎧 Best with headphones, in a dark room. Contains sudden scares and flickering light.
+
+## Η ιστορία
+
+Όροφος −3, νυχτερινή βάρδια. Κάτι ξέφυγε και μιλάει με τις φωνές των συναδέλφων σου. Είσαι μόνος στο κέντρο: βρες τους ζωντανούς, φέρε τους στο ασανσέρ, και μην είσαι ποτέ σίγουρος με ποιον μιλάς.
+
+<table><tr>
+<td><img src="docs/media/el-1.jpg" alt="Η βάρδια ξεκινά"></td><td><img src="docs/media/el-2.jpg" alt="Στον όροφο −3"></td>
+</tr></table>
+
+## Πώς παίζεται
+
+1. **Περπάτα σιγά.** Δεν βλέπει, ακούει. Αν είναι κοντά, μην κουνηθείς.
+2. **Χρησιμοποίησε τα τηλέφωνα.** Χτύπα ένα μακριά και θα πάει εκεί.
+3. **Πρόσεχε τι λες.** Ό,τι πεις στο τηλέφωνο, το μαθαίνει. Μετά μπορεί να το πει κι αυτό.
+
+## Τι έχει
+
+- 10 κεφάλαια και 3 διαφορετικά τέλη
+- Ελληνικά και αγγλικά
+- Παίζεται χωρίς internet, αποθήκευση στο κινητό, αντίγραφο και επαναφορά προόδου
+- Ένταση ήχου, δόνηση, μέγεθος γραμμάτων
+- Κουμπί σχολίων, που σου δείχνει πρώτα τι στέλνει
+- Προαιρετικό μικρόφωνο: η φωνή σου μένει μόνο στο κινητό
+
+## Install · Εγκατάσταση
+
+Android 7 or newer, arm64, landscape. Download `syndromitis.apk` from [Releases](https://github.com/GhostOfSlayer/ai-true-horror-game/releases/latest), open it and allow installing from this source.
+
+Android 7 και πάνω, arm64, οριζόντια οθόνη. Κατέβασε το `syndromitis.apk`, άνοιξέ το και επίτρεψε την εγκατάσταση από αυτή την πηγή.
+
+## Privacy · Απόρρητο
+
+No account, no ads. Anonymous, cookie-free counts go to GoatCounter and can be turned off in Settings. Feedback is sent only when you tap Send.
+
+Χωρίς λογαριασμό και διαφημίσεις. Ανώνυμη μέτρηση χωρίς cookies (GoatCounter), που κλείνει από τις Ρυθμίσεις. Τα σχόλια φεύγουν μόνο όταν πατήσεις «Αποστολή».
+
+## Credits · Συντελεστές
+
+See [CREDITS.md](CREDITS.md). Inspired by the [SCP Foundation](https://scp-wiki.wikidot.com) (unofficial).
+
+## License · Άδεια
+
+The code is MIT. The story, text, art and sound are CC BY-SA 3.0, because the game builds on the SCP Foundation. See [LICENSE](LICENSE).
+
+Ο κώδικας είναι MIT. Η ιστορία, τα κείμενα, τα γραφικά και οι ήχοι είναι CC BY-SA 3.0, επειδή το παιχνίδι βασίζεται στο SCP. Δες το [LICENSE](LICENSE).
+
+---
+
+<details>
+<summary><b>For developers</b></summary>
+
+<br>
+
+[Godot](https://godotengine.org) 4.6.3, GDScript. Open `game/project.godot`. The code contains spoilers.
+
+| File | What it does |
+|---|---|
+| `game/scripts/story.gd`, `data.gd` | What happens, and the words |
+| `game/scripts/lang_en.gd`, `l10n.gd` | English |
+| `game/scripts/main.gd`, `hud.gd` | Player, saving, screen and menus |
+| `game/scripts/app.gd` | Version, update check, backup, feedback, anonymous counts |
+| `game/scripts/world.gd`, `plan.gd` | Level −3 |
+| `game/scripts/subscriber.gd`, `person.gd` | The thing that listens, and the people |
+
+```sh
+godot --headless --path game -s tools/touch.gd                    # controls and menus
+godot --headless --path game -s tools/bots.gd -- good careful 0   # plays to the end
+```
+
+For a new version, change `VERSION` and `CODE` in `app.gd`, the same in `export_presets.cfg`, and `version.json`. The signing key is not in the repository.
+
+</details>

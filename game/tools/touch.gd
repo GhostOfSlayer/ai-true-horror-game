@@ -1,0 +1,36 @@
+extends SceneTree
+## Ψεύτικα δάχτυλα πάνω στα πραγματικά κουμπιά, και έλεγχος του μικροφώνου με τεχνητό ήχο.
+var g: Node
+var bad := 0
+func _init() -> void: run()
+func wait(n: int) -> void: for i in n: await process_frame
+func finger(i: int, p: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = down; root.push_input(e, true)
+func drag(i: int, p: Vector2, rel: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = p; e.relative = rel; root.push_input(e, true)
+func ok(what: String, v: bool) -> void: print("OK    " if v else "ΛΑΘΟΣ ", what); bad += 0 if v else 1
+func tap(id: String) -> bool:
+	for h in g.hud.hot:
+		if h[1] == id: finger(7, h[0].get_center(), true); await wait(2); finger(7, h[0].get_center(), false); await wait(3); return true
+	print("δεν βρέθηκε κουμπί ", id); return false
+func run() -> void:
+	root.size = Vector2i(1600, 720); g = load("res://main.tscn").instantiate(); root.add_child(g); await wait(5); g.opt.lang = "el"; g.apply_opt(); g.g = g.fresh()
+	await tap("new"); ok("νέα βάρδια", g.state == "play" and g.story != null)
+	g.begin("escort"); await wait(5); g.sub.hide_away(); var p0: Vector3 = g.pos; var y0: float = g.yaw
+	finger(0, Vector2(250, 500), true); drag(0, Vector2(250, 380), Vector2(0, -120)); finger(1, Vector2(1100, 300), true); drag(1, Vector2(1200, 300), Vector2(100, 0)); await wait(40)
+	ok("περπάτημα και ματιά μαζί", (g.pos - p0).length() > .1 and absf(g.yaw - y0) > .1); finger(0, Vector2(250, 380), false); finger(1, Vector2(1200, 300), false); await wait(3); ok("σταματάει", g.vel == 0.0)
+	await tap("map"); ok("χάρτης", g.hud.screen == "map"); await tap("ph:3"); ok("χτυπάει τηλέφωνο", g.world.phones[3].ringing > 0); await tap("room:D"); ok("σημάδι δωματίου", g.marked == "D"); await tap("close"); ok("κλείσιμο χάρτη", g.hud.screen == "play")
+	await tap("pause"); ok("παύση", g.hud.screen == "pause"); await tap("settings"); var v: bool = g.opt.voice; await tap("voices"); ok("αλλαγή φωνών", g.opt.voice != v); await tap("voices"); await tap("sens+"); await tap("sens-"); await tap("size+"); await tap("size-"); await tap("vol-"); await tap("vol+"); await tap("lang"); ok("αγγλικά", L10n.lang == "en" and L10n.t("Παύση") == "Paused"); await tap("lang"); await tap("privacy"); ok("απόρρητο", g.hud.screen == "privacy"); await tap("back"); await tap("feedback"); ok("σχόλια", g.hud.screen == "feedback" and g.hud.box != null); g.hud.box.text = "δοκιμή"; await tap("send"); ok("αναφορά", g.hud.note != "" and g.app.details().contains("Version: 2.1")); await tap("back"); ok("κλείνει το πλαίσιο", g.hud.box == null)
+	var code: String = g.app.export_code(); var o2: Dictionary = g.app.read_code(code); ok("αντίγραφο προόδου", o2.has("save") and g.app.read_code("SYN1.zzz!").is_empty()); g.restore(o2); ok("επαναφορά", g.has_save()); await wait(2); await tap("delete"); await tap("yes"); ok("διαγραφή", not g.has_save()); g.restore(o2); await wait(2); await tap("back"); g.begin("escort"); await wait(3); await tap("pause"); await tap("how"); ok("πώς παίζεται", g.hud.screen == "how"); await tap("back"); ok("πίσω στην παύση", g.hud.screen == "pause"); await tap("resume"); ok("συνέχεια", g.hud.screen == "play")
+	var u: Dictionary = g.use(null, "ΔΟΚΙΜΗ", .2); await wait(3); var c := Vector2.ZERO
+	for h in g.hud.hot: if h[1] == "use": c = h[0].get_center()
+	finger(3, c, true); var n := 0
+	while not u.done and n < 600: await process_frame; n += 1
+	finger(3, c, false); ok("κράτημα κουμπιού", u.done); g.hud.choices = ["Α", "Β"]; await wait(3); g.story.picked = -1; await tap("choice:1"); ok("απάντηση", g.story.picked == 1); g.hud.choices = []
+	g.story.learn("apple"); g.caught(); await wait(2); ok("πιάσιμο", g.state == "caught"); while g.ct < 1.4: await process_frame
+	await wait(2); await tap("again"); n = 0
+	while g.state != "play" and n < 200: await process_frame; n += 1
+	ok("επιστροφή στο ίδιο κεφάλαιο", g.story.chapter == "escort" and g.g.deaths == 1 and g.g.known.is_empty()); ok("παράλειψη στο πιάσιμο", n < 30); await wait(3); await tap("pause"); await tap("quit"); ok("αρχική με συνέχεια", g.state == "title" and g.has_save()); await tap("continue"); ok("συνέχεια βάρδιας", g.story != null and g.story.chapter == "escort" and g.g.deaths == 1)
+	var f := PackedVector2Array(); for i in 44100 * 2: var a := sin(i * .05) * .2 if i > 20000 and i < 70000 else 0.0; f.append(Vector2(a, a))
+	ok("φωνή κρατιέται", g.mic.keep(f, 44100)); ok("κόβει τη σιωπή", absf(g.mic.clip.get_length() - 1.34) < .1); ok("παίζεται", g.mic.say() > 1.0); var s := PackedVector2Array(); s.resize(44100); ok("σιωπή απορρίπτεται", not g.mic.keep(s, 44100)); ok("αρχείο υπάρχει", FileAccess.file_exists(Mic.FILE))
+	g.ending([{"text": ["x"]}], 2); await wait(2); ok("θυμάται το τέλος", g.opt.ends == [2]); ok("σβήνεται στο τέλος", not FileAccess.file_exists(Mic.FILE) and g.mic.clip == null and not g.has_save()); g.title(); await wait(3); await tap("chapters"); ok("οθόνη κεφαλαίων", g.hud.screen == "chapters"); await tap("chapter:9"); ok("ξεκινά στο φινάλε", g.state == "play" and g.story.chapter == "choose" and g.hud.hint.begins_with("Θυμήσου"))
+	var len1: float = g.sfx.say("maria", "Εδώ κέντρο. Σας ακούω."); var a1: Array = g.sfx.speech.duplicate(true); g.sfx.say("it", "x"); g.sfx.say("maria", "Εδώ κέντρο. Σας ακούω."); ok("ίδια φράση, ίδιος ήχος", a1 == g.sfx.speech and a1.size() >= 4 and len1 < 3.0); print(a1)
+	print("λάθη: ", bad); quit()
