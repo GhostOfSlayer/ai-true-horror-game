@@ -138,7 +138,7 @@ func follow(p: Person) -> void: friend = p; p.follow = true
 
 ## Φτάνεις στο ασανσέρ με κάποιον: χέρι στην πλάκα, μπαίνει, ανεβαίνει.
 func lift_up(p: Person, before: String, after: String) -> void:
-	obj(L10n.t("Φέρε %s στο ασανσέρ.") % L10n.t(target_text), P(9, 14))
+	obj("Φέρε %s στο ασανσέρ." % target_text, P(9, 14))
 	await until(func(): return far(P(9, 14)) < 2.6)
 	dismiss(); p.follow = false; p.dest = P(9, 14.12) + Vector3(-.55, 0, 0); await until(func(): return p.dest == null, 5); await talk(before, p)
 	var plate_p := P(9.41, 14.45); obj("Βάλε το χέρι σου στην πλάκα δίπλα στην πόρτα.", plate_p); await done(m.use(plate_p, "ΒΑΛΕ ΤΟ ΧΕΡΙ ΣΟΥ", 1.5, 1.6, 1.3))
@@ -161,7 +161,7 @@ func _intro() -> void:
 
 func start_ring(on: Dictionary) -> void:
 	while on.v:
-		m.sfx.at("buzz", m.world.desk_phone.global_position, 2.2); m.world.desk_light.albedo_color = Color(1, .15, .05); m.world.desk_phone.get_node("hs").rotation.z = .06; await wait(.5); m.world.desk_phone.get_node("hs").rotation.z = 0; m.world.desk_light.albedo_color = Color(.15, .02, .01); await wait(1.7)
+		m.sfx.at("buzz", m.world.desk_phone.global_position, 2.2); m.world.desk_light.albedo_color = Color(1, .15, .05); m.world.desk_phone.get_node("hs").rotation.z = PI / 2 + .06; await wait(.5); m.world.desk_phone.get_node("hs").rotation.z = PI / 2; m.world.desk_light.albedo_color = Color(.15, .02, .01); await wait(1.7)
 
 
 func ch_start() -> void:

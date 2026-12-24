@@ -120,7 +120,8 @@ func reset() -> void:
 	for r in world.room_lamps: world.room_lamps[r].on = 1.0
 	for d in Plan.DOORS: world.snap_door(d, false)
 	for k in Plan.GATES: world.set_gate(k, true, true)
-	for p in world.phones: p.ringing = 0.0
+	for p in world.phones: p.ringing = 0.0; p.handset.position = World.HANDSET
+	var hs: Node3D = world.desk_phone.get_node("hs"); hs.visible = true; hs.rotation.z = PI / 2; world.desk_light.albedo_color = Color(.15, .02, .01)
 	world.torch_item.visible = true; world.key_item.visible = true; world.breaker.rotation.x = 0; world.plate.albedo_color = Color(.5, .12, .05)
 	goal = null; marked = ""; map_note = ""; phones_on = false; ring_cd = 0; noise_matters = false; has_torch = false; frozen = false; face.light_energy = 0; cam.h_offset = 0; cam.v_offset = 0; trail.clear(); still_for = 9; fear = 0
 
@@ -146,7 +147,24 @@ func help() -> int: return clampi(int(g.get("stuck", 0)) - 1, 0, 4)
 func caught(how := "") -> void:
 	if state != "play" or frozen: return
 	caught_by = how if how != "" else sub.mode
-	app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", 1.0); sfx.play("sting", 1.0, 1.35); buzz(500)
+	_face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", 1.0); sfx.play("sting", 1.0, 1.35); buzz(500)
+
+## Πόσο ελεύθερος χώρος υπάρχει μπροστά, ως 2 μέτρα.
+func _free(a: float) -> float:
+	var dir := Vector3(-sin(a), 0, -cos(a))
+	for i in range(1, 21):
+		var q := pos + dir * i * .1
+		if plan.collide(q, .2).distance_to(q) > .01: return (i - 1) * .1
+	return 2.0
+
+## Κοντά σε τοίχο το τέρας θα έβγαινε πίσω του: γυρίζεις πρώτα εκεί που έχει χώρο.
+func _face_room() -> void:
+	var best := yaw; var room := 0.0
+	for off: float in [0.0, PI / 2, -PI / 2, PI]:
+		var f := _free(yaw + off)
+		if f > room + .05: room = f; best = yaw + off
+		if room >= 1.6: break
+	yaw = best
 
 func ending(pages: Array, n := 0) -> void:
 	if n > 0: app.count("ending-%d" % n)
@@ -262,7 +280,7 @@ func _control(d: float) -> void:
 	if l > 0: sp = lerpf(.8, 1.3, l / Hud.SNEAK) if l < Hud.SNEAK else lerpf(1.7, RUN, (l - Hud.SNEAK) / (1 - Hud.SNEAK))
 	var v := Vector3(mv.x, 0, mv.y).normalized().rotated(Vector3.UP, yaw) * sp
 	if mv.y > .3: v *= .75
-	var before := pos; pos = plan.collide(pos + v * d, .32); vel = (pos - before).length() / maxf(d, .001)
+	var before := pos; pos = _around_people(before, plan.collide(pos + v * d, .32)); vel = (pos - before).length() / maxf(d, .001)
 	if l > 0: vel = maxf(vel, .2); still_for = 0.0; hud.moved += d
 	else: vel = 0.0; still_for += d
 	if trail.is_empty() or (trail[0] - pos).length() > .25:
@@ -274,6 +292,16 @@ func _control(d: float) -> void:
 			var rad := lerpf(7.0, 13.0, (l - Hud.SNEAK) / (1 - Hud.SNEAK)) if loud else 2.0
 			if plan.room(pos) != ".": rad *= .6
 			sub.hear(pos, rad)
+
+## Δεν περνάς μέσα από ανθρώπους: γλιστράς γύρω τους. Αν σε πλησιάσουν εκείνοι, μπορείς πάντα να απομακρυνθείς.
+const BODY := .55
+func _around_people(from: Vector3, to: Vector3) -> Vector3:
+	for p in people:
+		var off := Vector2(to.x - p.position.x, to.z - p.position.z); var was := Vector2(from.x - p.position.x, from.z - p.position.z).length()
+		if off.length() >= BODY or off.length() >= was: continue
+		off = off.normalized() * minf(BODY, was)
+		to = plan.collide(Vector3(p.position.x + off.x, to.y, p.position.z + off.y), .32)
+	return to
 
 func _use(d: float) -> void:
 	uses = uses.filter(func(u): return not u.done); var best: Variant = null; var bs := 9.0

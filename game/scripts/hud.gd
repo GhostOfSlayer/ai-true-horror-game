@@ -140,10 +140,10 @@ func _title() -> void:
 	var x := 110.0
 	draw_rect(Rect2(0, 0, size.x, size.y), Color(0, 0, 0, .18)); draw_rect(Rect2(0, 0, size.x * .5, size.y), Color(0, 0, 0, .30))
 	txt("Ο Συνδρομητής", Vector2(x, 185), 140, CREAM); txt("Όροφος −3, νυχτερινή βάρδια. Βγάλε έξω τους ζωντανούς.", Vector2(x + 4, 240), 40, Color(CREAM, .8))
-	var y := 280.0; var dim := Color(.06, .035, .035, .82)
-	if m.has_save(): btn("continue", Rect2(x, y, 420, 86), "Συνέχεια", 48, CREAM, INK); y += 100
-	btn("new", Rect2(x, y, 420, 86), "Νέα βάρδια", 48, dim if m.has_save() else CREAM, CREAM if m.has_save() else INK); y += 100
-	if m.chapters_open() > 0: btn("chapters", Rect2(x, y, 420, 86), "Κεφάλαια", 48, dim); y += 100
+	var y := 266.0; var dim := Color(.06, .035, .035, .82)
+	if m.has_save(): btn("continue", Rect2(x, y, 420, 80), "Συνέχεια", 48, CREAM, INK); y += 93
+	btn("new", Rect2(x, y, 420, 80), "Νέα βάρδια", 48, dim if m.has_save() else CREAM, CREAM if m.has_save() else INK); y += 93
+	if m.chapters_open() > 0: btn("chapters", Rect2(x, y, 420, 80), "Κεφάλαια", 48, dim); y += 93
 	btn("how", Rect2(x, y, 320, 74), "Πώς παίζεται", 36, dim, CREAM, 6); btn("settings", Rect2(x + 336, y, 320, 74), "Ρυθμίσεις", 36, dim, CREAM, 6)
 	txt(L10n.t("Έκδοση %s") % App.VERSION, Vector2(size.x - 24, size.y - 26), 24, Color(CREAM, .5), HORIZONTAL_ALIGNMENT_RIGHT)
 	txt("Φόρα ακουστικά.", Vector2(x, size.y - 62), 32, Color(CREAM, .75))
@@ -188,8 +188,12 @@ func _play() -> void:
 	if teach == "move" and moved < 1.5: _tip("Σύρε εδώ για να περπατήσεις", Vector2(maxf(origin.x if move_id >= 0 else 230.0, 300), size.y - 200 - R - 30))
 	if teach == "sneak": _tip("Λίγο: σιγά.   Τέρμα: σε ακούει.", Vector2(330, size.y - 200 - R - 30))
 	if hint != "":
-		var hp := int(46 * scale_k); var hw := sofia.get_string_size(L10n.t(hint), HORIZONTAL_ALIGNMENT_LEFT, -1, hp).x + 60; var hy := size.y * (.18 if rec else .30)
-		draw_rect(Rect2(size.x / 2 - hw / 2, hy - 48, hw, 70), Color(CREAM, .93)); txt(hint, Vector2(size.x / 2, hy + 3), hp, INK, HORIZONTAL_ALIGNMENT_CENTER, -1, null, false)
+		var hp := int(46 * scale_k); var full := L10n.t(hint); var most := minf(1100, size.x - 160)
+		var box_ := sofia.get_multiline_string_size(full, HORIZONTAL_ALIGNMENT_CENTER, most, hp); var one := sofia.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, hp).x
+		var hw := minf(one, most) + 60; var hy := size.y * (.18 if rec else .30); var more := maxf(0.0, box_.y - sofia.get_height(hp))
+		draw_rect(Rect2(size.x / 2 - hw / 2, hy - 48, hw, 70 + more), Color(CREAM, .93))
+		if one <= most: txt(hint, Vector2(size.x / 2, hy + 3), hp, INK, HORIZONTAL_ALIGNMENT_CENTER, -1, null, false)
+		else: draw_multiline_string(sofia, Vector2(size.x / 2 - most / 2, hy + 3), full, HORIZONTAL_ALIGNMENT_CENTER, most, hp, -1, INK)
 	if use_label != "" and choices.is_empty():
 		var w := maxf(260, sofia.get_string_size(L10n.t(use_label), HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + 70); var r := Rect2(size.x - 50 - w, size.y - 220, w, 118)
 		if buzz: r.position += Vector2(randf_range(-6, 6), randf_range(-4, 4))

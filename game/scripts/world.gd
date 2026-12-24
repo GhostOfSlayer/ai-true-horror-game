@@ -15,6 +15,7 @@ var window: MeshInstance3D
 var win_mats := {}
 var plate: StandardMaterial3D        # η πλάκα που διαβάζει το χέρι σου
 var desk_phone: Node3D
+const HANDSET := Vector3(-.1, 1.5, .1)   # το ακουστικό του τοίχου στη θέση του
 var desk_light: StandardMaterial3D
 var torch_item: Node3D
 var key_item: Node3D
@@ -188,7 +189,7 @@ func _phones() -> void:
 		n.position = Plan.pos(p.c) + s * (C / 2 - .06); n.rotation.y = atan2(-s.x, -s.z)
 		Kit.box(Vector3(.3, .44, .12), Vector3(0, 1.48, 0), black, n)
 		for i in 9: Kit.box(Vector3(.03, .025, .01), Vector3((i % 3 - 1) * .05 + .05, 1.5 - (i / 3) * .045, .065), Kit.mat("", .5, Color("b9ab90")), n)
-		var hs := Node3D.new(); hs.position = Vector3(-.1, 1.5, .1); n.add_child(hs); handset(hs, black, .85)
+		var hs := Node3D.new(); hs.position = HANDSET; n.add_child(hs); handset(hs, black, .85)
 		var lm := Kit.glow(Color(.12, .02, .01)); Kit.ball(Vector3.ONE * .022, Vector3(.1, 1.64, .06), lm, n, 8)
 		Kit.text(str(p.ext), Vector3(.05, 1.3, .066), 0, 34, Color("b9ab90"), n)
 		phones.append({"pos": n.position + Vector3(0, 1.5, 0), "cell": p.c, "stand": Plan.pos(p.c) + s * .55, "side": s, "handset": hs, "led": lm, "ringing": 0.0, "ext": p.ext, "node": n})

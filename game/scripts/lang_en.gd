@@ -2,6 +2,9 @@ class_name LangEn
 extends RefCounted
 ## Αγγλικά. Κλειδί είναι το ελληνικό κείμενο όπως γράφεται στον κώδικα.
 const T := {
+	"Φέρε τον Μάνο στο ασανσέρ.": "Bring Manos to the lift.",
+	"Φέρε τη Σαρρή στο ασανσέρ.": "Bring Sarri to the lift.",
+	"Φέρε τη Βέργου στο ασανσέρ.": "Bring Vergou to the lift.",
 	"Να ξεκινήσεις νέα βάρδια; Η τρέχουσα θα χαθεί. Τα κεφάλαια και τα τέλη μένουν.": "Start a new shift? The current one will be lost. Chapters and endings are kept.",
 	"Θα έρθω και για σένα.": "I'll come for you too.",
 	"Εσένα ποιος θα σε βγάλει;": "Who's going to get you out?",
