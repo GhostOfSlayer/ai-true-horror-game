@@ -40,6 +40,7 @@ var noise_matters := false
 var has_torch := false
 var frozen := false
 var t := 0.0
+var caught_by := ""
 var ct := 0.0                   # χρόνος μέσα στο caught
 var blink := 0.0
 var torch_k := 1.0
@@ -109,12 +110,12 @@ func title() -> void:
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18)
 
-func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "files": 0, "known": [], "base": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
+func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
 func reset() -> void:
 	if story: story.queue_free(); story = null
 	for p in people: p.queue_free()
-	people.clear(); uses.clear(); sub.hide_away(); sub.auto_roam = true; sub.kill = true; sub.body.visible = true; sub.deaf = 0; sub.heat = 0; sfx.stop_loops(); mic.stop(); hud.clear(); hud.dark = 0; world.power = "on"; world.set_window("dark"); world.lift_glow(false)
+	people.clear(); uses.clear(); sub.hide_away(); sub.auto_roam = true; sub.kill = true; sub.body.visible = true; sub.deaf = 0; sub.heat = 0; sub.help = help(); sfx.stop_loops(); mic.stop(); hud.clear(); hud.dark = 0; world.power = "on"; world.set_window("dark"); world.lift_glow(false)
 	for L in world.lamps: L.dead = 0.0
 	for r in world.room_lamps: world.room_lamps[r].on = 1.0
 	for d in Plan.DOORS: world.snap_door(d, false)
@@ -135,11 +136,16 @@ func save(ck: String) -> void:
 func load_save() -> bool:
 	var o: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if not o is Dictionary or not o.has("ck") or not o.ck in Story.ORDER: return false
-	g = fresh(); g.merge(o, true); for k in ["p", "deaths", "files", "w", "first"]: g[k] = int(g[k])
+	g = fresh(); g.merge(o, true); for k in ["p", "deaths", "stuck", "files", "w", "first"]: g[k] = int(g[k])
 	return true
 
-func caught() -> void:
+## Βοήθεια για όποιον κολλάει: 0 στα δύο πρώτα πιασίματα στο ίδιο κεφάλαιο, μετά ανεβαίνει ως το 4.
+func help() -> int: return clampi(int(g.get("stuck", 0)) - 1, 0, 4)
+
+## how: πώς σε έπιασε, για να ταιριάζει η συμβουλή.
+func caught(how := "") -> void:
 	if state != "play" or frozen: return
+	caught_by = how if how != "" else sub.mode
 	app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", 1.0); sfx.play("sting", 1.0, 1.35); buzz(500)
 
 func ending(pages: Array, n := 0) -> void:
@@ -229,7 +235,7 @@ func step(d: float) -> void:
 	if state == "play" and hud.screen != "file": 
 		_control(d); ring_cd = maxf(0, ring_cd - d); story.step(d)
 		if state != "play": return
-		sub.step(d, pos, vel, still_for); _use(d); _bodies(d)
+		sub.step(d, pos, vel, still_for); _use(d); _bodies(d); _warn()
 	elif state == "caught": _caught(d)
 	elif state == "title": yaw = PI / 2 - .1 + sin(t * .13) * .05; sub.step(d, pos, 0, 9)
 	for p in people: p.step(d, pos, trail, has_torch and torch.visible and aim(p.mask_pos()) < .3 and (p.position - pos).length() < 6)
@@ -285,15 +291,20 @@ func _bodies(d: float) -> void:
 		if p.get_meta("cord") and p.has_meta("whisper") and (p.position - pos).length() < 1.35 and plan.sees(pos, p.position):
 			body_cd = 14.0; story.murmur(p.position + Vector3(0, 1.5, 0)); sub.hear(p.position, 16.0); return
 
+## Μετά από πολλά πιασίματα σε προειδοποιεί πριν σε ακούσει.
+func _warn() -> void:
+	if state != "play" or help() < 1 or not noise_matters or vel < .1 or hud.hint != "" or not sub.mode in ["roam", "hunt", "listen"]: return
+	if (sub.position - pos).length() < 7.5 and plan.sees(sub.position, pos): story.hint("Σταμάτα. Μην κουνηθείς.", 1.5)
+
 func _caught(d: float) -> void:
 	ct += d; var fw := Vector3(-sin(yaw), 0, -cos(yaw)); sub.position = Vector3(pos.x, EYE - 2.24, pos.z) + fw * maxf(1.02, 1.5 - ct * 1.4); sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub.t += d; sub.grab = true; sub._pose(d, 0)
 	pitch = lerpf(pitch, 0.0, minf(1, d * 14)); var sk := .02 if ct < .8 else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk); torch.visible = ct < .8 and fmod(ct, .12) < .08; face.light_energy = 1.5 if ct < .9 else 0.0
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
 	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; hud.big = "«%s»" % L10n.t(Data.P[g.p]); sfx.say("it", L10n.t(Data.P[g.p]), opt.voice)
-	if ct > 4.4 and ct - d <= 4.4: hud.big_col = Hud.CREAM; hud.big = Data.TIPS[int(g.deaths) % Data.TIPS.size()]
+	if ct > 4.4 and ct - d <= 4.4: hud.big_col = Hud.CREAM; hud.big = Data.tip(caught_by, int(g.stuck))
 	if ct > CAUGHT:
-		g.deaths += 1; g.known = g.base.duplicate()
+		g.deaths += 1; g.stuck += 1; g.known = g.base.duplicate()
 		save(g.ck); begin(g.ck)
 
 func _ambient(d: float) -> void:

@@ -34,6 +34,7 @@ var t := 0.0
 var rng := RandomNumberGenerator.new()
 var cord_node: MultiMeshInstance3D
 var kill := true
+var help := 0                  # 0 ως 4: όσο σε πιάνει στο ίδιο κεφάλαιο, ακούει πιο κοντά και κυνηγάει πιο αργά
 var heat := 0.0                # 0 αδιάφορο, 1 σε ψάχνει: ακούει πιο μακριά, τρέχει πιο γρήγορα, κόβει τον δρόμο σου
 var ahead: PackedVector2Array = []   # ο δρόμος που έχει μπροστά του ο παίκτης
 var auto_roam := true         # μετά το άκουσμα φεύγει μόνο του
@@ -83,7 +84,7 @@ func go(p: Vector3, sp: float, m := "") -> void:
 
 func hear(p: Vector3, loud: float) -> void:
 	if not mode in ["roam", "hunt", "listen"] or deaf > 0: return
-	if plan.dist(position, p) > loud * (1.0 + heat * .4): return
+	if plan.dist(position, p) > loud * (1.0 + heat * .4) * (1.0 - help * .15): return
 	if mode != "hunt": heard.emit()
 	go(p, lerpf(3.05, 3.75, heat), "hunt")
 
@@ -110,7 +111,7 @@ func step(d: float, player: Vector3, moving: float, still_for: float) -> void:
 	match mode:
 		"listen":
 			_face(to, d, 5.0); wait -= d; bend_to = 1.0 if dist < 2.0 else .25
-			if dist < 2.3 and moving > .12 and wait < 5.0 and kill: caught.emit(); return
+			if dist < 2.3 and moving > .12 and wait < 5.0 - help * .4 and kill: caught.emit(); return
 			if wait <= 0:
 				bend_to = 0; deaf = 3.5
 				if auto_roam: roam(player, 20.0)
@@ -142,6 +143,7 @@ func _face(v: Vector3, d: float, k := 6.0) -> void:
 
 func _walk(d: float) -> float:
 	if way.is_empty(): return 0.0
+	var speed := self.speed * (1.0 - help * .09) if mode in ["hunt", "final"] else self.speed
 	var to: Vector3 = way[0] - position; to.y = 0; var l := to.length()
 	if l < .12 or (way.size() > 1 and l < .5): way.pop_front(); return speed
 	position += to / l * minf(speed * d, l); _face(to, d); stride += speed * d
