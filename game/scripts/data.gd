@@ -158,7 +158,7 @@ const FILE_TRY := """ΘΑΛΑΜΟΣ 7, ΠΡΟΣΠΑΘΕΙΕΣ ΕΞΟΔΟΥ
 const FILE_TRY_NOTE := "Δεν σπάει πόρτες. Περιμένει να του ανοίξουμε."
 
 static func fill(s: String, g: Dictionary) -> String:
-	var w: int = g.get("w", 0); return s.format({"p": P[g.get("p", 0)], "w": WORDS[w], "w1": WORDS[(w + 1) % 3], "w2": WORDS[(w + 2) % 3]})
+	var w: int = g.get("w", 0); return L10n.t(s).format({"p": L10n.t(P[g.get("p", 0)]), "w": L10n.t(WORDS[w]), "w1": L10n.t(WORDS[(w + 1) % 3]), "w2": L10n.t(WORDS[(w + 2) % 3])})
 
 ## Πότε φαίνεται κάθε γράμμα μιας γραμμής: μικρή παύση στα σημεία στίξης.
 const RATE := 25.0

@@ -37,7 +37,7 @@ static func ball(r: Vector3, pos: Vector3, m: Material, parent: Node3D, seg := 1
 	var mi := inst(s, m, parent, pos); mi.scale = r; return mi
 
 static func text(s: String, pos: Vector3, yaw: float, px: int, col: Color, parent: Node3D, shaded := true, f := "sofia") -> Label3D:
-	var l := Label3D.new(); l.text = s; l.font = load("res://fonts/%s.ttf" % f); l.font_size = px; l.pixel_size = .002; l.modulate = col
+	var l := Label3D.new(); l.text = L10n.t(s); l.set_meta("src", s); l.add_to_group("tr"); l.font = load("res://fonts/%s.ttf" % f); l.font_size = px; l.pixel_size = .002; l.modulate = col
 	l.outline_size = 0; l.position = pos; l.rotation.y = yaw; l.shaded = shaded; l.double_sided = false; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; parent.add_child(l); return l
 
 ## Σωλήνας γύρω από καμπύλη. r: Array από float ή Vector2 (πλάτος, βάθος).

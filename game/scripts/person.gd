@@ -74,7 +74,7 @@ func _ready() -> void:
 	for s in [-1.0, 1.0]: var ln := Kit.ball(Vector3(.0275, .0275, .011), Vector3(s * .0385, 1.672, .110), glass, head, 20); ln.rotation.y = s * .30
 	# κάρτα στο στήθος
 	var b := _pv(BADGE[kind], chest); badge = b; b.rotation = Vector3(-.06, .22, 0); Kit.box(Vector3(.105, .07, .006), Vector3.ZERO, Kit.mat("", .5, Color("d8cfb8")), b); Kit.box(Vector3(.105, .014, .0065), Vector3(0, .03, 0), Kit.mat("", .5, Color("8f2a1c")), b)
-	var l := Kit.text(who + "\n" + number, Vector3(0, -.008, .005), 0, 60, Color("14100e"), b); l.pixel_size = .00034; l.double_sided = true; l.line_spacing = -8
+	var l := Kit.text(L10n.t(who) + "\n" + L10n.t(number), Vector3(0, -.008, .005), 0, 60, Color("14100e"), b); l.remove_from_group("tr"); l.add_to_group("badge"); l.set_meta("src", [who, number]); l.pixel_size = .00034; l.double_sided = true; l.line_spacing = -8
 	if copy: l.scale.x = -1
 	puff_m = Kit.glow(Color.BLACK); puff_m.albedo_texture = Kit.tex("halo"); puff_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; puff_m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; puff_m.billboard_keep_scale = true
 	var q := QuadMesh.new(); q.size = Vector2(.5, .38); puff = Kit.inst(q, puff_m, head); puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

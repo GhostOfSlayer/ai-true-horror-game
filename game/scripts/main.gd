@@ -9,6 +9,7 @@ var sub: Subscriber
 var hud: Hud
 var sfx: Sfx
 var story: Story
+var app: App
 var mic: Mic
 var cam: Camera3D
 var torch: SpotLight3D
@@ -20,7 +21,8 @@ var people: Array = []
 var uses: Array = []
 var state := "title"            # title, play, caught, end
 var g := {}
-var opt := {"voice": true, "sens": 4, "far": 0, "ends": []}
+const MENUS := ["pause", "settings", "how", "privacy", "confirm", "feedback"]
+var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true}
 var pos := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
@@ -69,9 +71,33 @@ func _ready() -> void:
 	sub.caught.connect(caught)
 	if FileAccess.file_exists("user://options.json"):
 		var o: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://options.json"))
-		if o is Dictionary: opt.merge(o, true); opt.sens = int(opt.sens); opt.ends = opt.ends.map(func(x): return int(x))
+		if o is Dictionary: merge_opt(o)
+	if opt.lang == "": opt.lang = "el" if OS.get_locale_language() == "el" else "en"
+	app = App.new(); app.m = self; add_child(app); apply_opt(); get_tree().set_quit_on_go_back(false)
 	for k in Person.BADGE: Person.body_of(k)      # έτοιμα από την αρχή, να μην κομπιάζει όταν εμφανίζονται
-	title()
+	title(); app.count("open")
+
+func merge_opt(o: Dictionary) -> void:
+	for k in opt:
+		if o.has(k) and (typeof(o[k]) == typeof(opt[k]) or typeof(o[k]) == TYPE_FLOAT and typeof(opt[k]) == TYPE_INT): opt[k] = int(o[k]) if typeof(opt[k]) == TYPE_INT else o[k]
+	opt.sens = clampi(opt.sens, 1, 7); opt.vol = clampi(opt.vol, 0, 10); opt.size = clampi(opt.size, 0, 2); opt.ends = opt.ends.map(func(x): return int(x))
+
+func apply_opt() -> void:
+	L10n.lang = "en" if opt.lang == "en" else "el"
+	AudioServer.set_bus_volume_db(0, linear_to_db(opt.vol / 8.0)); AudioServer.set_bus_mute(0, opt.vol == 0)
+	for l in get_tree().get_nodes_in_group("tr"): l.text = L10n.t(l.get_meta("src"))
+	for l in get_tree().get_nodes_in_group("badge"): var s: Array = l.get_meta("src"); l.text = L10n.t(s[0]) + "\n" + L10n.t(s[1])
+
+## Πίσω του Android, και αυτόματη παύση όταν φεύγεις από την εφαρμογή.
+func _notification(what: int) -> void:
+	if hud == null: return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if hud.screen in ["map", "file"]: _pressed("close")
+		elif hud.screen == "play" and state == "play": _pressed("pause")
+		elif hud.screen == "pause": _pressed("resume")
+		elif hud.screen in MENUS or hud.screen == "chapters": _pressed("back")
+		elif hud.screen == "title": get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
 
 # ---------------------------------------------------------------- ροή
 const CAUGHT := 7.2            # πόσο κρατάει το πιάσιμο αν δεν το παραλείψεις
@@ -114,19 +140,22 @@ func load_save() -> bool:
 
 func caught() -> void:
 	if state != "play" or frozen: return
-	state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", 1.0); sfx.play("sting", 1.0, 1.35); buzz(500)
+	app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", 1.0); sfx.play("sting", 1.0, 1.35); buzz(500)
 
 func ending(pages: Array, n := 0) -> void:
+	if n > 0: app.count("ending-%d" % n)
 	if n > 0 and not n in opt.ends: opt.ends.append(n); _write_opt()
 	state = "end"; hud.screen = "end"; hud.pages = pages; hud.page = 0; hud.page_t = 0; hud.release(); sub.hide_away(); mic.forget()
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
-func buzz(ms: int) -> void: Input.vibrate_handheld(ms)
+func buzz(ms: int) -> void: if opt.vib: Input.vibrate_handheld(ms)
 
 func _pressed(id: String) -> void:
 	var a := id.split(":")
+	if a[0] not in ["skip", "choice", "use"]: app.note(id)
+	if hud.menu(a): return
 	match a[0]:
-		"new": sfx.play("relay"); mic.forget(); g = fresh(); begin("start")
+		"new": sfx.play("relay"); app.count("new-game"); mic.forget(); g = fresh(); begin("start")
 		"continue":
 			sfx.play("tap")
 			if load_save(): begin(g.ck)
@@ -140,9 +169,6 @@ func _pressed(id: String) -> void:
 		"map": sfx.play("tap"); hud.release(); hud.screen = "map"
 		"pause": hud.release(); hud.screen = "pause"
 		"resume", "close": sfx.play("tap"); hud.screen = "play"; hud.objective_t = 0
-		"voices": opt.voice = not opt.voice; save_opt()
-		"sens-": opt.sens = maxi(1, opt.sens - 1); save_opt()
-		"sens+": opt.sens = mini(7, opt.sens + 1); save_opt()
 		"quit": title()
 		"page":
 			hud.page += 1; hud.page_t = 0; sfx.play("relay")
@@ -153,8 +179,17 @@ func _pressed(id: String) -> void:
 		"choice": if story: story.pick(int(a[1]))
 		"skip": if story: story.skip()
 
-func save_opt() -> void:
-	sfx.play("tap"); _write_opt()
+## Σβήνει την πρόοδο, κρατάει τις ρυθμίσεις.
+func wipe() -> void:
+	opt.far = 0; opt.ends = []; mic.forget(); _write_opt()
+	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	title(); hud.screen = "settings"; hud.back_to = "title"
+
+func restore(o: Dictionary) -> void:
+	wipe(); merge_opt(o.opt); apply_opt(); _write_opt()
+	if o.get("save") is Dictionary:
+		var f := FileAccess.open(SAVE, FileAccess.WRITE)
+		if f: f.store_string(JSON.stringify(o.save))
 
 func _write_opt() -> void:
 	var f := FileAccess.open("user://options.json", FileAccess.WRITE)
@@ -190,7 +225,7 @@ func _keep_smooth(d: float) -> void:
 
 func step(d: float) -> void:
 	t += d; sfx.step(d); mic.step(d)
-	if hud.screen == "pause": return
+	if state == "play" and hud.screen in MENUS: return
 	if state == "play" and hud.screen != "file": 
 		_control(d); ring_cd = maxf(0, ring_cd - d); story.step(d)
 		if state != "play": return
@@ -255,7 +290,7 @@ func _caught(d: float) -> void:
 	pitch = lerpf(pitch, 0.0, minf(1, d * 14)); var sk := .02 if ct < .8 else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk); torch.visible = ct < .8 and fmod(ct, .12) < .08; face.light_energy = 1.5 if ct < .9 else 0.0
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
-	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; hud.big = "«%s»" % Data.P[g.p]; sfx.say("it", Data.P[g.p], opt.voice)
+	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; hud.big = "«%s»" % L10n.t(Data.P[g.p]); sfx.say("it", L10n.t(Data.P[g.p]), opt.voice)
 	if ct > 4.4 and ct - d <= 4.4: hud.big_col = Hud.CREAM; hud.big = Data.TIPS[int(g.deaths) % Data.TIPS.size()]
 	if ct > CAUGHT:
 		g.deaths += 1; g.known = g.base.duplicate()

@@ -70,7 +70,7 @@ func say(who: String, text: String, aloud := true, pos: Variant = null, vol := 1
 	if not aloud: return full
 	rng.seed = hash(text); var last := -9.0; var gap := .30 if who == "it" else .125; var inside := false
 	for i in text.length():
-		var v := text[i].to_lower() in "αεηιουωάέήίόύώϊϋΐΰ"
+		var v := text[i].to_lower() in "αεηιουωάέήίόύώϊϋΐΰaeiouy"
 		if v and not inside and at[i] * slow - last >= gap:
 			last = at[i] * slow; var rest := text.substr(i); var end := 99
 			for c in ".;,": var e := rest.find(c); if e >= 0: end = mini(end, e)

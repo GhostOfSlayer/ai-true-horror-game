@@ -12,13 +12,14 @@ func tap(id: String) -> bool:
 		if h[1] == id: finger(7, h[0].get_center(), true); await wait(2); finger(7, h[0].get_center(), false); await wait(3); return true
 	print("δεν βρέθηκε κουμπί ", id); return false
 func run() -> void:
-	root.size = Vector2i(1600, 720); g = load("res://main.tscn").instantiate(); root.add_child(g); await wait(5); g.g = g.fresh()
+	root.size = Vector2i(1600, 720); g = load("res://main.tscn").instantiate(); root.add_child(g); await wait(5); g.opt.lang = "el"; g.apply_opt(); g.g = g.fresh()
 	await tap("new"); ok("νέα βάρδια", g.state == "play" and g.story != null)
 	g.begin("escort"); await wait(5); g.sub.hide_away(); var p0: Vector3 = g.pos; var y0: float = g.yaw
 	finger(0, Vector2(250, 500), true); drag(0, Vector2(250, 380), Vector2(0, -120)); finger(1, Vector2(1100, 300), true); drag(1, Vector2(1200, 300), Vector2(100, 0)); await wait(40)
 	ok("περπάτημα και ματιά μαζί", (g.pos - p0).length() > .1 and absf(g.yaw - y0) > .1); finger(0, Vector2(250, 380), false); finger(1, Vector2(1200, 300), false); await wait(3); ok("σταματάει", g.vel == 0.0)
 	await tap("map"); ok("χάρτης", g.hud.screen == "map"); await tap("ph:3"); ok("χτυπάει τηλέφωνο", g.world.phones[3].ringing > 0); await tap("room:D"); ok("σημάδι δωματίου", g.marked == "D"); await tap("close"); ok("κλείσιμο χάρτη", g.hud.screen == "play")
-	await tap("pause"); ok("παύση", g.hud.screen == "pause"); var v: bool = g.opt.voice; await tap("voices"); ok("αλλαγή φωνών", g.opt.voice != v); await tap("voices"); await tap("sens+"); await tap("sens-"); await tap("resume"); ok("συνέχεια", g.hud.screen == "play")
+	await tap("pause"); ok("παύση", g.hud.screen == "pause"); await tap("settings"); var v: bool = g.opt.voice; await tap("voices"); ok("αλλαγή φωνών", g.opt.voice != v); await tap("voices"); await tap("sens+"); await tap("sens-"); await tap("size+"); await tap("size-"); await tap("vol-"); await tap("vol+"); await tap("lang"); ok("αγγλικά", L10n.lang == "en" and L10n.t("Παύση") == "Paused"); await tap("lang"); await tap("privacy"); ok("απόρρητο", g.hud.screen == "privacy"); await tap("back"); await tap("feedback"); ok("σχόλια", g.hud.screen == "feedback" and g.hud.box != null); g.hud.box.text = "δοκιμή"; await tap("send"); ok("αναφορά", g.hud.note != "" and g.app.details().contains("Version: 2.1")); await tap("back"); ok("κλείνει το πλαίσιο", g.hud.box == null)
+	var code: String = g.app.export_code(); var o2: Dictionary = g.app.read_code(code); ok("αντίγραφο προόδου", o2.has("save") and g.app.read_code("SYN1.zzz!").is_empty()); g.restore(o2); ok("επαναφορά", g.has_save()); await wait(2); await tap("delete"); await tap("yes"); ok("διαγραφή", not g.has_save()); g.restore(o2); await wait(2); await tap("back"); g.begin("escort"); await wait(3); await tap("pause"); await tap("how"); ok("πώς παίζεται", g.hud.screen == "how"); await tap("back"); ok("πίσω στην παύση", g.hud.screen == "pause"); await tap("resume"); ok("συνέχεια", g.hud.screen == "play")
 	var u: Dictionary = g.use(null, "ΔΟΚΙΜΗ", .2); await wait(3); var c := Vector2.ZERO
 	for h in g.hud.hot: if h[1] == "use": c = h[0].get_center()
 	finger(3, c, true); var n := 0

@@ -26,7 +26,7 @@ func step(d: float) -> void:
 func start(ck: String) -> void:
 	var i := ORDER.find(ck); fresh_ck = true
 	while i < ORDER.size():
-		chapter = ORDER[i]; m.save(chapter); m.sub.heat = HEAT.get(chapter, 0.0); if m.g.get("direct", false) and BRIEF.has(chapter): hint(Data.fill(BRIEF[chapter], m.g), 7.0)
+		chapter = ORDER[i]; m.app.note("chapter " + chapter); m.save(chapter); m.sub.heat = HEAT.get(chapter, 0.0); if m.g.get("direct", false) and BRIEF.has(chapter): hint(Data.fill(BRIEF[chapter], m.g), 7.0)
 		m.g.erase("direct"); await call("ch_" + chapter); fresh_ck = false; i += 1
 
 # ---------------------------------------------------------------- εργαλεία
@@ -86,7 +86,7 @@ func murmur(p: Vector3, secret := "") -> void:
 	var k: Array = m.g.known; var s: String = Data.P[m.g.p]
 	if secret in k: s = Data.ECHO.get(secret, s)
 	elif secret == "" and randf() < .4 * k.size(): s = Data.ECHO.get(k.pick_random(), Data.WORDS[m.g.w] + ".")
-	m.sfx.say("it", s, m.opt.voice, p, .9); m.hud.whisper = "«%s»" % s; m.hud.whisper_t = 3.2
+	m.sfx.say("it", L10n.t(s), m.opt.voice, p, .9); m.hud.whisper = "«%s»" % L10n.t(s); m.hud.whisper_t = 3.2
 
 ## Μετά από μεγάλη κουβέντα: αν σε πιάσει, δεν την ξανακούς.
 func mark(k: String, v: Variant) -> void: m.g[k] = v; m.save(chapter)
@@ -133,7 +133,7 @@ func follow(p: Person) -> void: friend = p; p.follow = true
 
 ## Φτάνεις στο ασανσέρ με κάποιον: χέρι στην πλάκα, μπαίνει, ανεβαίνει.
 func lift_up(p: Person, before: String, after: String) -> void:
-	obj("Φέρε " + target_text + " στο ασανσέρ.", P(9, 14))
+	obj(L10n.t("Φέρε %s στο ασανσέρ.") % L10n.t(target_text), P(9, 14))
 	await until(func(): return far(P(9, 14)) < 2.6)
 	dismiss(); p.follow = false; p.dest = P(9, 14.12) + Vector3(-.55, 0, 0); await until(func(): return p.dest == null, 5); await talk(before, p)
 	var plate_p := P(9.41, 14.45); obj("Βάλε το χέρι σου στην πλάκα δίπλα στην πόρτα.", plate_p); await done(m.use(plate_p, "ΒΑΛΕ ΤΟ ΧΕΡΙ ΣΟΥ", 1.5, 1.6, 1.3))
@@ -207,7 +207,7 @@ func _prove(p: Person, bad: String, good: String) -> void:
 ## Μικρά πράγματα στον πρώτο διάδρομο.
 func _corridor() -> void:
 	await until(func(): return m.plan.room(m.pos) == "." and m.pos.x < 9.2 * C); lamps(P(12, 14), 2.0, 1.0); m.sfx.at("off", P(12, 14) + Vector3(0, 2.5, 0), 1.8)
-	var ph: Dictionary = m.world.phones[4]; await until(func(): return far(ph.pos) < 2.7); ph.handset.position.y = 1.02; ph.handset.position.z = .2; m.sfx.at("pick", ph.pos, 1.2); await wait(.5); m.sfx.say("it", Data.P[m.g.p], m.opt.voice, ph.pos, .8)
+	var ph: Dictionary = m.world.phones[4]; await until(func(): return far(ph.pos) < 2.7); ph.handset.position.y = 1.02; ph.handset.position.z = .2; m.sfx.at("pick", ph.pos, 1.2); await wait(.5); m.sfx.say("it", L10n.t(Data.P[m.g.p]), m.opt.voice, ph.pos, .8)
 	m.hud.speaker = "ΤΟ ΤΗΛΕΦΩΝΟ ΤΟΥ ΤΟΙΧΟΥ"; m.hud.line = Data.P[m.g.p]; m.hud.line_t = 0; await wait(3.4); m.hud.line = ""; m.hud.speaker = ""
 	# το καλώδιο που γλιστράει γύρω από τη γωνία
 	m.sub.place(P(1, 8.2), "script", PI); m.sub.body.visible = false; m.sub.trail.clear()
@@ -302,7 +302,7 @@ func ch_lines() -> void:
 	if fresh_ck: stand(9, 13.9, 0)
 	if not m.g.has("lines"):
 		await wait(2.0); await answer(); await talk("r12")
-		var no := {"a": "ΓΡΑΜΜΗ %d" % (1 + m.g.first), "b": "ΓΡΑΜΜΗ %d" % (2 - m.g.first)}; var order := ["a", "b"] if m.g.first == 0 else ["b", "a"]; var room := {"a": home, "b": lure}
+		var no := {"a": L10n.t("ΓΡΑΜΜΗ %d") % (1 + m.g.first), "b": L10n.t("ΓΡΑΜΜΗ %d") % (2 - m.g.first)}; var order := ["a", "b"] if m.g.first == 0 else ["b", "a"]; var room := {"a": home, "b": lure}
 		for w in order: await talk(w + ("1" if room[w] == "D" else "1A"), null, no[w])
 		for w in order: await talk(w + "2", null, no[w])
 		var qs := [["Πώς σε λένε;", "3"], ["Ποιον ξέρεις εδώ κάτω;", "4"], ["Τι σου έδωσε το πρωί η γιατρός;", "5"], ["Πώς είσαι;", "6"]]; qs.shuffle()
@@ -310,7 +310,7 @@ func ch_lines() -> void:
 			hint("Δύο ερωτήσεις." if i == 0 else "Μία ακόμα."); var c := maxi(0, await choose(qs.map(func(q): return q[0]))); hint(""); var q: Array = qs[c]; qs.remove_at(c); await me(q[0])
 			for w in order: await talk(w + q[1] + (["x", "y"][m.g.w % 2] if w == "b" and q[1] == "5" else ""), null, no[w])
 			if q[1] == "5": learn("apple")
-		var see := {"D": "κρεβάτια", "A": "ράφια και φάκελοι"}; mark("lines", "Γραμμή 1: %s.\nΓραμμή 2: %s." % [see[room[order[0]]], see[room[order[1]]]])
+		mark("lines", "Γραμμή 1: κρεβάτια.\nΓραμμή 2: ράφια και φάκελοι." if room[order[0]] == "D" else "Γραμμή 1: ράφια και φάκελοι.\nΓραμμή 2: κρεβάτια.")
 	m.map_note = m.g.lines
 	m.hud.teach = "map"; obj("Ποια είναι η αληθινή Βέργου; Πάτα το δωμάτιό της στον χάρτη."); var tr := {"sprung": false}
 	_open_when(door(home), home); _trap(tr, lure, home); _lines_roam(); _meet(func(): return m.pos.z < 12.4 * C and m.pos.z > 5 * C, Vector2i(14, 4) if home == "D" else Vector2i(3, 9), "", 1.9); _lines_help()
@@ -374,7 +374,7 @@ func _your_voice() -> void:
 	await until(func(): return m.pos.z < 9.6 * C and m.pos.x > 9.6 * C); if chapter != "dark": return
 	if m.g.get("heard", 0): _meet(func(): return true, Vector2i(17, 12), "", 2.1); return
 	m.sub.deaf = 14.0; await answer(); await wait(.7); m.g.heard = 1; m.hud.speaker = "ΤΟ ΚΕΝΤΡΟ"; m.hud.line = "Εδώ κέντρο. Σας ακούω."; m.hud.line_t = 0; var l: float = m.mic.say(1.0)
-	if l <= 0: l = m.sfx.say("it", "Εδώ κέντρο. Σας ακούω.", m.opt.voice)
+	if l <= 0: l = m.sfx.say("it", L10n.t("Εδώ κέντρο. Σας ακούω."), m.opt.voice)
 	await wait(l + 1.2); m.sfx.play("hang", .8); m.hud.line = ""; m.hud.speaker = ""; await wait(1.0); await talk("r16"); m.sub.deaf = 0.0; _meet(func(): return true, Vector2i(17, 12), "", 2.1)
 
 func ch_run() -> void:
@@ -402,14 +402,14 @@ func ch_choose() -> void:
 	var real: Person = a if not a.copy else b; var fake: Person = b if real == a else a; m.world.room_lamps.E.on = 1.0
 	obj("Δύο Μαρίες στο ασανσέρ. Πλησίασε.", P(9, 13.8)); await until(func(): return far(P(9, 14.2)) < 3.4); obj(""); await _stage()
 	var nm := {real: "Η ΜΙΑ ΜΑΡΙΑ", fake: "Η ΑΛΛΗ ΜΑΡΙΑ"}; var pair := [real, fake]; if randf() < .5: pair.reverse()
-	for p in pair: _spot(p); await talk("w5" if p == real else "f5", p, "ΜΑΡΙΑ, " + ("ΑΡΙΣΤΕΡΑ" if p == a else "ΔΕΞΙΑ"))
+	for p in pair: _spot(p); await talk("w5" if p == real else "f5", p, "ΜΑΡΙΑ, ΑΡΙΣΤΕΡΑ" if p == a else "ΜΑΡΙΑ, ΔΕΞΙΑ")
 	# μία από τις τέσσερις ερωτήσεις έχει απάντηση που ακούστηκε σε γραμμή. Οι άλλες ξεχωρίζουν μόνο αν θυμάσαι, και μόνο αν δεν τις πρόδωσες εσύ.
 	var say_f := {"a": "f6a", "b": "f6b", "c": "f6ck" if knows("coffee") else ["f6cx", "f6cy"].pick_random(), "d": ["f6dx", "f6dy"].pick_random(), "e": "w6e" if knows("word") else ["f6ex", "f6ey"].pick_random()}
 	var qs := [[["Τι δεν έχεις πει σε κανέναν;", "a"], ["Τι μου είπες να θυμάμαι;", "b"]].pick_random(), ["Πώς πίνεις τον καφέ σου;", "c"], ["Τι μου είπες όταν με είδες;", "d"], ["Ποια είναι η λέξη μας;", "e"]]; qs.shuffle()
 	hint("Κρατούν και οι δύο την ανάσα τους. Καμία δεν φοράει κάρτα.", 4.0); await wait(1.2)
 	for i in 2:
 		hint("Δύο ερωτήσεις." if i == 0 else "Μία ακόμα."); var c := maxi(0, await choose(qs.map(func(q): return q[0]))); hint(""); var q: Array = qs[c]; qs.remove_at(c); await me(q[0]); pair.shuffle()
-		for p in pair: _spot(p); await talk("w6" + q[1] if p == real else say_f[q[1]], p, "ΜΑΡΙΑ, " + ("ΑΡΙΣΤΕΡΑ" if p == a else "ΔΕΞΙΑ"))
+		for p in pair: _spot(p); await talk("w6" + q[1] if p == real else say_f[q[1]], p, "ΜΑΡΙΑ, ΑΡΙΣΤΕΡΑ" if p == a else "ΜΑΡΙΑ, ΔΕΞΙΑ")
 	m.frozen = false; for p in m.people: p.set_meta("spot", false)
 	obj("Πάρε μαζί σου τη Μαρία, ή ανέβα χωρίς καμία."); var ua: Dictionary = m.use(a.position, "Η ΑΡΙΣΤΕΡΗ ΜΑΖΙ ΜΟΥ", 1.0, 1.7, 1.5); var ub: Dictionary = m.use(b.position, "Η ΔΕΞΙΑ ΜΑΖΙ ΜΟΥ", 1.0, 1.7, 1.5); var plate_p := P(9.41, 14.45); var alone: Dictionary = m.use(plate_p, "ΑΝΕΒΑ ΧΩΡΙΣ ΚΑΜΙΑ", 2.5, 1.2, 1.3)
 	await until(func(): return ua.done or ub.done or alone.done); var who: Person = a if ua.done else (b if ub.done else null); ua.done = true; ub.done = true; alone.done = true
@@ -450,7 +450,7 @@ func _bad(real: Person, fake: Person, plate_p: Vector3) -> void:
 	talk("w8", real); obj("Βάλε το χέρι σου στην πλάκα.", plate_p); await done(m.use(plate_p, "ΒΑΛΕ ΤΟ ΧΕΡΙ ΣΟΥ", 1.4, 1.6, 1.3)); _open_lift(); obj("Μπες στο ασανσέρ.", P(9, 15.1)); await wait(1.0); fake.face_player = false; fake.dest = P(9, 15.25) + Vector3(-.55, 0, 0)
 	await _ride(); m.world.set_door("E", false); fake.position = P(9, 15.25) + Vector3(-.55, 0, 0); obj(""); while m.world.doors.E.open > .05: m.yaw = lerp_angle(m.yaw, 0, dt * 6); await tick
 	m.sfx.play("lift", .8); await wait(1.5); m.has_torch = false; m.world.room_lamps.E.on = .25; await wait(1.5); fake.face_player = true; m.frozen = false; m.hud.show_stick = false; await wait(1.0)
-	var l: float = m.mic.say(1.0); if l <= 0: l = m.sfx.say("it", "Εδώ κέντρο. Σας ακούω.", m.opt.voice)
+	var l: float = m.mic.say(1.0); if l <= 0: l = m.sfx.say("it", L10n.t("Εδώ κέντρο. Σας ακούω."), m.opt.voice)
 	m.hud.speaker = "ΜΑΡΙΑ"; m.hud.line = "Εδώ κέντρο. Σας ακούω."; m.hud.line_t = 0; await wait(l + .8); m.world.room_lamps.E.on = 0.0; m.sfx.play("tear", .9, .8); await wait(1.2)
 	_finish([{"text": ["Η πόρτα ανοίγει πάνω. Σας περιμένουν όλοι.", "Εκείνη βγαίνει πρώτη. Δεν παίρνει ανάσα."]}, {"text": ["Από εκείνη τη νύχτα, το κέντρο απαντάει πάντα με το πρώτο χτύπημα.", "Με τη δική σου φωνή."]}], 2)
 
@@ -459,6 +459,6 @@ func _alone(a: Person, b: Person) -> void:
 	m.sfx.play("lift", .8); await wait(3.0); _finish([{"text": ["Δεν ήξερες ποια να πιστέψεις. Ανέβηκες χωρίς καμία."]}, {"text": ["Το τηλέφωνο χτυπάει ακόμα κάθε βράδυ.", "«Έλα σε μένα όταν βγουν όλοι. Αντέχω.»"]}], 3)
 
 func _finish(pages: Array, n: int) -> void:
-	var d: int = m.g.deaths; var k: Array = m.g.known.map(func(q): return Data.SECRETS[q])
-	pages.append({"text": ["ΤΕΛΟΣ %d ΑΠΟ 3" % n, Data.ENDS[n - 1], "Στο τηλέφωνο έμαθε: " + ", ".join(k) + "." if not k.is_empty() else "Στο τηλέφωνο δεν έμαθε κανένα μυστικό.", "Σε έπιασε %d %s." % [d, "φορά" if d == 1 else "φορές"] if d > 0 else "Δεν σε έπιασε ούτε μία φορά."], "px": 52}); m.ending(pages, n)
+	var d: int = m.g.deaths; var k: Array = m.g.known.map(func(q): return L10n.t(Data.SECRETS[q]))
+	pages.append({"text": [L10n.t("ΤΕΛΟΣ %d ΑΠΟ 3") % n, Data.ENDS[n - 1], L10n.t("Στο τηλέφωνο έμαθε: %s.") % ", ".join(k) if not k.is_empty() else "Στο τηλέφωνο δεν έμαθε κανένα μυστικό.", L10n.t("Σε έπιασε %d φορά." if d == 1 else "Σε έπιασε %d φορές.") % d if d > 0 else "Δεν σε έπιασε ούτε μία φορά."], "px": 52}); m.ending(pages, n)
 	while true: await tick

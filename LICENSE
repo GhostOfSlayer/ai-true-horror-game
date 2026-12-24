@@ -1,0 +1,53 @@
+The Subscriber · Ο Συνδρομητής
+Copyright (c) 2026 Dimitrios (GhostOfSlayer)
+
+This repository has two kinds of material, under two different terms.
+
+
+1. PROGRAM CODE: MIT License
+----------------------------
+
+Applies to the source code (GDScript, shaders and Python), including the code
+that draws the scenery and the code that makes textures, people and sounds.
+It does not apply to the material listed in section 2, even where that material
+is written inside a source file.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+2. STORY, TEXT, ART AND SOUND: CC BY-SA 3.0
+-------------------------------------------
+
+The game is an unofficial work based on the SCP Foundation
+(https://scp-wiki.wikidot.com), whose content is licensed under Creative
+Commons Attribution-ShareAlike 3.0. Its share-alike term applies to this game's
+story, characters and text in every language, its textures, models, icon,
+screenshots and sounds. They are licensed under CC BY-SA 3.0:
+https://creativecommons.org/licenses/by-sa/3.0/
+
+When you share or adapt them, credit "GhostOfSlayer, The Subscriber" and the
+SCP Foundation, link to the license, say what you changed, and use the same
+license.
+
+
+3. MATERIAL BY OTHERS
+---------------------
+
+The fonts in game/fonts/ are under the SIL Open Font License 1.1 (see the OFL
+files there). The game is made with the Godot Engine (MIT License).
