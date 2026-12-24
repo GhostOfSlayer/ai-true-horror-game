@@ -89,6 +89,19 @@ def people(path):
     def shield():
         R={}; R['hips']=ex(0,.05,0); R['spine']=ex(-.05,.06,0); R['chest']=ex(-.02,.10,0); R['neck']=ex(.18,-.10,0); R['head']=ex(.20,-.28,.06); arms(R,'R',Vector((-.42,.05,.90)),Vector((.86,.46,-.12)),.10,-.15); R['clavR']=ex(0,.12,-.22); arms(R,'L',Vector((.24,-.95,.10)),Vector((-.10,-.80,.55)),.30,-.05); R['clavL']=ex(0,-.05,.05); return rig.pose(R,{},(0,0,0))
     C['shield']=(1,[shield()])
+    def talk(t,kind):
+        """Κουβέντα: το ένα χέρι δείχνει, ο κορμός και το κεφάλι ακολουθούν. t από 0 ως 1, κλείνει κύκλο."""
+        R={}; a=math.sin(TAU*t); b=math.sin(TAU*2*t+.6); c=math.sin(TAU*3*t+1.9); up=.5-.5*math.cos(TAU*t)
+        R['hips']=ex(0,.03*a,0); R['spine']=ex(.06+.02*b,.04*a,.015*b); R['chest']=ex(.05+.02*b,.06*a,.02*a); R['neck']=ex(.08+.03*b,.03*a,0); R['head']=ex(-.05+.055*b+.02*c,.05*a,.045*c)
+        if kind==0:       # το δεξί ανοίγει μπροστά, το αριστερό μένει χαμηλά
+            arms(R,'R',Vector((-.26-.05*a,-.90,.22+.18*up)),Vector((.10-.35*up-.10*b,-.30+.42*up+.08*b,.90)),.30-.12*up,-.10+.15*b); arms(R,'L',Vector((.17+wide,-.97,.02)),Vector((-.10,-.90,.38+.05*a)),.45,.08); R['clavR']=ex(0,.04,-.07-.05*up); R['clavL']=ex(0,0,.04)
+        else:             # και τα δύο χέρια κοντά στο σώμα, νευρικά
+            for s in 'LR': sg=1 if s=='L' else -1; k=b if s=='L' else -a; arms(R,s,Vector((sg*(.24+.03*k),-.93,.20+.05*k)),Vector((-sg*(.42-.08*k),.02+.16*k,.88)),.55-.10*k,.05+.10*c); R['clav'+s]=ex(0,0,sg*(-.10-.02*k))
+        return rig.pose(R,{},(0,0,0))
+    n=30; C['talk']=(4.2,[talk(i/n,0) for i in range(n+1)]); C['talk2']=(3.6,[talk(i/n,1) for i in range(n+1)])
+    def fear():           # μαζεμένος, οι ώμοι ψηλά, το ένα χέρι κρατά το φίλτρο της μάσκας
+        R={}; R['hips']=ex(.04,0,0); R['spine']=ex(.16,-.05,0); R['chest']=ex(.17,-.06,0); R['neck']=ex(.16,.04,0); R['head']=ex(-.16,.10,.05); arms(R,'R',Vector((-.10,-.72,.62)),Vector((.40,.84,.30)),.75,-.05); arms(R,'L',Vector((.12,-.93,.28)),Vector((-.72,.10,.66)),.85,.10); R['clavL']=ex(0,-.10,.16); R['clavR']=ex(0,.10,-.18); return rig.pose(R,{},(0,0,0))
+    C['fear']=(1,[fear()])
     def limp():
         R={}; R['spine']=ex(.45); R['chest']=ex(.45); R['neck']=ex(.5); R['head']=ex(.45,.2,.2)
         for s in 'LR': sg=1 if s=='L' else -1; arms(R,s,Vector((sg*.25,-.3,1)),Vector((sg*.1,.15,1)),.25,.3); R['leg'+s]=ex(-.55+sg*.15,0,-sg*.05); R['shin'+s]=ex(.5-sg*.2); R['foot'+s]=ex(.5)

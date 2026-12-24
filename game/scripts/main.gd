@@ -22,7 +22,7 @@ var uses: Array = []
 var state := "title"            # title, play, caught, end
 var g := {}
 const MENUS := ["pause", "settings", "how", "privacy", "confirm", "feedback"]
-var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true}
+var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true}
 var pos := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
@@ -168,7 +168,8 @@ func _face_room() -> void:
 
 func ending(pages: Array, n := 0) -> void:
 	if n > 0: app.count("ending-%d" % n)
-	if n > 0 and not n in opt.ends: opt.ends.append(n); _write_opt()
+	if n > 0 and not n in opt.ends: opt.ends.append(n)
+	if n > 0: opt.last = int(g.p); _write_opt()
 	state = "end"; hud.screen = "end"; hud.pages = pages; hud.page = 0; hud.page_t = 0; hud.release(); sub.hide_away(); mic.forget()
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -209,7 +210,7 @@ func _pressed(id: String) -> void:
 
 ## Σβήνει την πρόοδο, κρατάει τις ρυθμίσεις.
 func wipe() -> void:
-	opt.far = 0; opt.ends = []; mic.forget(); _write_opt()
+	opt.far = 0; opt.ends = []; opt.last = -1; mic.forget(); _write_opt()
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	title(); hud.screen = "settings"; hud.back_to = "title"
 
@@ -268,7 +269,9 @@ func step(d: float) -> void:
 		sub.step(d, pos, vel, still_for); _use(d); _bodies(d); _warn()
 	elif state == "caught": _caught(d)
 	elif state == "title": yaw = PI / 2 - .1 + sin(t * .13) * .05; sub.step(d, pos, 0, 9)
-	for p in people: p.step(d, pos, trail, has_torch and torch.visible and aim(p.mask_pos()) < .3 and (p.position - pos).length() < 6)
+	for p in people:
+		var ds: float = (sub.position - p.position).length() if sub.mode != "off" and sub.body.visible and plan.sees(sub.position, p.position) else 99.0
+		p.scared = clampf((11.0 - ds) / 7.0, 0, 1); p.step(d, pos, trail, has_torch and torch.visible and aim(p.mask_pos()) < .3 and (p.position - pos).length() < 6); _make_way(p, d)
 	_ambient(d); world.step(d, pos)
 	cam.position = Vector3(pos.x, EYE + sin(bob * 2) * .03, pos.z); cam.rotation = Vector3(pitch, yaw, sin(bob) * .006)
 
@@ -292,6 +295,16 @@ func _control(d: float) -> void:
 			var rad := lerpf(7.0, 13.0, (l - Hud.SNEAK) / (1 - Hud.SNEAK)) if loud else 2.0
 			if plan.room(pos) != ".": rad *= .6
 			sub.hear(pos, rad)
+
+## Ούτε εκείνοι περνούν από μέσα σου: κάνουν τον γύρο. Αν τους κλείνεις τον δρόμο πάνω από 2 δευτερόλεπτα, περνούν.
+func _make_way(p: Person, d: float) -> void:
+	var off := Vector2(p.position.x - pos.x, p.position.z - pos.z)
+	if off.length() >= .7 or p.dest == null and not p.follow or p.yank_v != Vector3.ZERO: p.blocked = maxf(0.0, p.blocked - d * .5); return
+	p.blocked += d
+	if p.blocked > 2.0: return
+	if p.dest != null:      # γέρνει προς την πλευρά του στόχου, για να μη μείνει ακριβώς μπροστά σου
+		var to := Vector2(p.dest.x - pos.x, p.dest.z - pos.z).normalized(); var side := off.orthogonal().normalized(); off += side * (1.0 if side.dot(to) >= 0 else -1.0) * d * 1.2
+	off = off.normalized() * .7; p.position = plan.collide(Vector3(pos.x + off.x, p.position.y, pos.z + off.y), .25)
 
 ## Δεν περνάς μέσα από ανθρώπους: γλιστράς γύρω τους. Αν σε πλησιάσουν εκείνοι, μπορείς πάντα να απομακρυνθείς.
 const BODY := .55
@@ -362,6 +375,8 @@ func _ambient(d: float) -> void:
 	for i in range(1, 11):
 		var c1 := plan.cell(pos + fw * i * .3); if c1 != c0 and (absi(c1.x - c0.x) + absi(c1.y - c0.y) > 1 or plan.blocked(c0, c1)): free = i * .3; break
 		c0 = c1
+	for p in people:       # να μην καίγονται τα πρόσωπα όταν μιλάτε από κοντά
+		var to: Vector3 = p.position - pos; if to.length() < 2.6 and fw.dot(to.normalized()) > .75: free = minf(free, lerpf(1.25, 2.9, smoothstep(.7, 2.6, to.length())))
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
 	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (3.4 - fear * .7) * torch_k * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible

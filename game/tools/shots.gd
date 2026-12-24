@@ -39,6 +39,17 @@ func run() -> void:
 		for i in 4: var q = g.add_person(["manos", "sarri", "vergou", "maria"][i], false, Plan.pos(Vector2i(9, 9)) + Vector3(-1.45 + i * .63, 0, .3), 0.0); q.dest = q.position + Vector3(4, 0, 1.2); q.phase = i * .8)
 	await go("face", 9, 9.85, 0.0, -.12, func(): g.add_person("maria", false, Plan.pos(Vector2i(9, 9)) + Vector3(-.3, 0, .55)); g.add_person("maria", true, Plan.pos(Vector2i(9, 9)) + Vector3(.3, 0, .55)))
 	await go("close", 9, 9.62, 0.0, -.06, func(): g.add_person("maria", true, Plan.pos(Vector2i(9, 9)) + Vector3(.1, 0, .8)))
+	for i in 4:
+		var k: String = ["manos", "sarri", "vergou", "maria"][i]
+		await go("near_" + k, 9, 9.62, 0.0, -.02 if i == 0 else -.12, func(): g.cam.fov = 34; g.add_person(k, false, Plan.pos(Vector2i(9, 9)) + Vector3(0, 0, .85)).dazzled = 9.0; g.people[0].talking = i % 2 == 0)
+	g.cam.fov = 70
+	await go("scared", 9, 9.9, 0.0, -.08, func():
+		for i in 4: g.add_person(["manos", "sarri", "vergou", "maria"][i], false, Plan.pos(Vector2i(9, 9)) + Vector3(-.95 + i * .63, 0, .3), 0.0)
+		g.sub.place(Plan.pos(Vector2i(9, 11)), "stand", 0.0)
+		for q in g.people: q.dazzled = 9.0)
+	await go("talk", 9, 9.9, 0.0, -.08, func():
+		for i in 4: g.add_person(["manos", "sarri", "vergou", "maria"][i], false, Plan.pos(Vector2i(9, 9)) + Vector3(-.95 + i * .63, 0, .3), 0.0).talking = true
+		for q in g.people: q.dazzled = 9.0)
 	await go("back", 9, 9.8, 0.0, -.1, func(): var p = g.add_person("vergou", true, Plan.pos(Vector2i(9, 9)) + Vector3(.1, 0, .6), PI, true); p.face_player = false)
 	await go("copy", 13, 9.0, PI / 2, -.1, func(): g.world.power = "off"; g.add_person("manos", true, Plan.pos(Vector2i(12, 9)) + Vector3(.2, 0, .5), -PI / 2 + .6, true))
 	await go("red", 15.5, 14, PI / 2, 0.0, func(): g.world.power = "red")
@@ -54,6 +65,8 @@ func run() -> void:
 		g.hud.choices = ["Ποια είναι η λέξη μας;", "Τι δεν έχεις πει σε κανέναν;", "Πώς πίνεις τον καφέ σου;", "Τι μου είπες όταν με είδες;"])
 	await go("u_chap", 9, 12, 0.0, 0.0, func(): g.opt.far = 6; g.opt.ends = []; g.hud.screen = "chapters")
 	await go("u_caught", 9, 12, 0.0, 0.0, func(): g.state = "caught"; g.ct = 1.55; g.g = g.fresh())
+	await go("liftnear", 9.1, 13.9, PI + .35)
+	await go("doors", 4.0, 4.0, 0.6)
 	await go("wall", 7.6, 14, PI, 0.0)
 	await go("u_whisper", 9, 8.7, 0.0, .1, func(): g.sub.place(Plan.pos(Vector2i(9, 8)) + Vector3(0, 0, .05), "stand", 0.0); g.sub.bend_to = 1.0; g.sub.bend = 1.0; g.hud.whisper = "«Σκέτο. Σκέτο.»"; g.hud.whisper_t = 9.0)
 	await go("u_end", 9, 12, 0.0, 0.0, func(): g.hud.screen = "end"; g.hud.pages = [{"text": ["ΤΕΛΟΣ 2 ΑΠΟ 3", "Του άνοιξες", "Σε έπιασε 2 φορές."], "px": 56}]; g.hud.page_t = 9.0)

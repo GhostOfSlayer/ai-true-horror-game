@@ -139,6 +139,8 @@ func _side(d: String) -> Array:      # [σημείο στο κατώφλι, yaw 
 
 func _doors() -> void:
 	var leaf := Kit.mat("door", .5); var frame := Kit.mat("", .6, Color("1d1310")); var metal := Kit.mat("", .3, Color("9a8a70"), .8)
+	var lift := Kit.mat("lift", 1.0, Color(.42, .45, .46), .45); lift.roughness_texture = Kit.tex("lift_r")
+	for m: StandardMaterial3D in [leaf, lift]: m.uv1_scale = Vector3(3, 2, 1)      # κάθε όψη του κουτιού πιάνει το 1/3 × 1/2 της υφής
 	for d in Plan.DOORS:
 		var s := _side(d); var root := Node3D.new(); add_child(root); root.position = s[0]; root.rotation.y = s[1]
 		var hw: float = Plan.HWE if d == "E" else Plan.HWD
@@ -147,7 +149,7 @@ func _doors() -> void:
 		var plate := Kit.box(Vector3(1.5, .3, .03), Vector3(0, 2.57, .015), Kit.mat("", .5, Color("1b1512")), root)
 		var lab := Kit.text(Plan.ROOMS[d].name, Vector3(0, 2.57, .04), 0, 104, Color("e9d3ad"), root); lab.shaded = false; lab.modulate = Color(.62, .54, .42)
 		if d == "E":
-			var ll := Kit.box(Vector3(.8, 2.24, .06), Vector3(-.4, 1.12, 0), Kit.mat("door", .35, Color(.8, .8, .82), .3), root)
+			var ll := Kit.box(Vector3(.8, 2.24, .06), Vector3(-.4, 1.12, 0), lift, root)
 			var rr := Kit.box(Vector3(.8, 2.24, .06), Vector3(.4, 1.12, 0), ll.material_override, root)
 			doors[d] = {"l": ll, "r": rr, "open": 0.0, "target": 0.0, "root": root}
 		else:
