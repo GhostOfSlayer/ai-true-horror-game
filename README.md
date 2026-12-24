@@ -6,7 +6,7 @@
 
 A first-person 3D horror game for Android, in English and Greek.
 
-[![Download APK](https://img.shields.io/badge/▼_Download_APK_·_Κατέβασε_το-d8432c?style=for-the-badge)](https://github.com/GhostOfSlayer/ai-true-horror-game/releases/latest)
+[![Download APK](https://img.shields.io/badge/▼_Download_APK_·_Κατέβασε_το-d8432c?style=for-the-badge)](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk)
 
 ![The Subscriber: the title screen, a corridor and the thing that listens](docs/media/banner.jpg)
 
@@ -59,7 +59,7 @@ Ten chapters, three endings, progress saved on your phone.
 
 ## Install · Εγκατάσταση
 
-Android 7 or newer, arm64, landscape. Download `syndromitis.apk` from [Releases](https://github.com/GhostOfSlayer/ai-true-horror-game/releases/latest), open it and allow installing from this source.
+Android 7 or newer, arm64, landscape. Download `syndromitis.apk` from [this link](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk), open it and allow installing from this source.
 
 Android 7 και πάνω, arm64, οριζόντια οθόνη. Κατέβασε το `syndromitis.apk`, άνοιξέ το και επίτρεψε την εγκατάσταση από αυτή την πηγή.
 

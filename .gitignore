@@ -6,3 +6,4 @@ build/
 *.jks
 *password*
 __pycache__/
+!download/syndromitis.apk

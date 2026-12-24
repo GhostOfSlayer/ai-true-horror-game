@@ -70,7 +70,7 @@ func check_update() -> void:
 		else: update_msg = "Έχεις την τελευταία έκδοση.")
 	if h.request(UPDATE_URL) != OK: h.queue_free(); update_msg = "Δεν μπόρεσα να ελέγξω."
 
-func download() -> void: OS.shell_open(REPO + "/releases/latest")
+func download() -> void: OS.shell_open(REPO + "/raw/main/download/syndromitis.apk")
 
 ## Ανώνυμη μέτρηση: μόνο το όνομα του γεγονότος. Ποτέ από τον υπολογιστή όπου φτιάχνεται.
 func count(event: String) -> void:
