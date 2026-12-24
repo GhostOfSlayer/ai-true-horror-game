@@ -161,7 +161,9 @@ func _pressed(id: String) -> void:
 	if a[0] not in ["skip", "choice", "use"]: app.note(id)
 	if hud.menu(a): return
 	match a[0]:
-		"new": sfx.play("relay"); app.count("new-game"); mic.forget(); g = fresh(); begin("start")
+		"new":
+			if has_save(): ask_new(-1)
+			else: new_shift(-1)
 		"continue":
 			sfx.play("tap")
 			if load_save(): begin(g.ck)
@@ -170,7 +172,9 @@ func _pressed(id: String) -> void:
 		"back": sfx.play("tap"); hud.screen = "title"
 		"chapter":
 			var i := int(a[1])
-			if i <= chapters_open(): sfx.play("relay"); mic.forget(); g = fresh(); g.direct = true; begin(Story.ORDER[i])
+			if i <= chapters_open():
+				if has_save(): ask_new(i)
+				else: new_shift(i)
 		"again": if state == "caught" and ct > 1.2: hud.big = ""; ct = maxf(ct, CAUGHT)
 		"map": sfx.play("tap"); hud.release(); hud.screen = "map"
 		"pause": hud.release(); hud.screen = "pause"
@@ -200,6 +204,14 @@ func restore(o: Dictionary) -> void:
 func _write_opt() -> void:
 	var f := FileAccess.open("user://options.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(opt))
+
+## Νέα βάρδια από την αρχή (-1) ή από κεφάλαιο. Αν υπάρχει αποθηκευμένη, πρώτα ρωτάει.
+func ask_new(i: int) -> void: sfx.play("tap"); hud.ask = "new"; hud.chapter = i; hud.back_to = hud.screen; hud.screen = "confirm"
+
+func new_shift(i: int) -> void:
+	sfx.play("relay"); mic.forget(); g = fresh()
+	if i < 0: app.count("new-game"); begin("start")
+	else: g.direct = true; begin(Story.ORDER[i])
 
 func ring_phone(i: int) -> void:
 	if ring_cd > 0 or not phones_on: sfx.play("relay"); return
