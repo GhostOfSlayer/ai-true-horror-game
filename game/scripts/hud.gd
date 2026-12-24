@@ -266,7 +266,9 @@ func _map() -> void:
 
 func _file() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, .8)); var r := Rect2(size.x / 2 - 520, 26, 1040, size.y - 52); draw_rect(r, Color("cdbf9d")); draw_rect(Rect2(r.position, Vector2(12, r.size.y)), Color("8f2a1c"))
-	draw_multiline_string(mono, r.position + Vector2(56, 62), L10n.t(file_text), HORIZONTAL_ALIGNMENT_LEFT, 940, int(29 * minf(scale_k, 1.1)), -1, INK); txt(file_note, r.position + Vector2(56, r.size.y - 46), 42, Color("7a1f16"), HORIZONTAL_ALIGNMENT_LEFT, -1, hand, false)
+	var body := L10n.t(file_text); var px := int(29 * minf(scale_k, 1.1))
+	while px > 20 and mono.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, 940, px).y > r.size.y - 132: px -= 1     # να μη φτάνει στη σημείωση
+	draw_multiline_string(mono, r.position + Vector2(56, 62), body, HORIZONTAL_ALIGNMENT_LEFT, 940, px, -1, INK); txt(file_note, r.position + Vector2(56, r.size.y - 46), 42, Color("7a1f16"), HORIZONTAL_ALIGNMENT_LEFT, -1, hand, false)
 	btn("close", Rect2(r.end.x + 20, r.position.y, 220, 110), "Κλείσε", 46, CREAM, INK)
 
 func _pause() -> void:
@@ -281,7 +283,7 @@ func _sheet(title: String) -> void:
 
 func _stepper(id: String, r: Rect2, label: String, value: String) -> void:
 	txt(label, Vector2(r.position.x, r.get_center().y + 12), 34, CREAM); btn(id + "-", Rect2(r.end.x - 330, r.position.y, 90, r.size.y), "−", 52, Color(.06, .035, .035, .82), CREAM, 4)
-	txt(value, Vector2(r.end.x - 165, r.get_center().y + 12), 34, CREAM, HORIZONTAL_ALIGNMENT_CENTER); btn(id + "+", Rect2(r.end.x - 90, r.position.y, 90, r.size.y), "+", 46, Color(.06, .035, .035, .82), CREAM, 4)
+	txt(value, Vector2(r.end.x - 165, r.get_center().y + 11), 30, CREAM, HORIZONTAL_ALIGNMENT_CENTER); btn(id + "+", Rect2(r.end.x - 90, r.position.y, 90, r.size.y), "+", 46, Color(.06, .035, .035, .82), CREAM, 4)
 
 func _settings() -> void:
 	_sheet("Ρυθμίσεις"); var o: Dictionary = m.opt; var w := (size.x - 180) / 2.0; var x := 60.0; var x2 := 120 + w; var f := Color(.1, .06, .05, .9)
