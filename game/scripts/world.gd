@@ -15,6 +15,7 @@ var window: MeshInstance3D
 var win_mats := {}
 var plate: StandardMaterial3D        # η πλάκα που διαβάζει το χέρι σου
 var desk_phone: Node3D
+const HANDSET := Vector3(-.1, 1.5, .1)   # το ακουστικό του τοίχου στη θέση του
 var desk_light: StandardMaterial3D
 var torch_item: Node3D
 var key_item: Node3D
@@ -138,6 +139,8 @@ func _side(d: String) -> Array:      # [σημείο στο κατώφλι, yaw 
 
 func _doors() -> void:
 	var leaf := Kit.mat("door", .5); var frame := Kit.mat("", .6, Color("1d1310")); var metal := Kit.mat("", .3, Color("9a8a70"), .8)
+	var lift := Kit.mat("lift", 1.0, Color(.42, .45, .46), .45); lift.roughness_texture = Kit.tex("lift_r")
+	for m: StandardMaterial3D in [leaf, lift]: m.uv1_scale = Vector3(3, 2, 1)      # κάθε όψη του κουτιού πιάνει το 1/3 × 1/2 της υφής
 	for d in Plan.DOORS:
 		var s := _side(d); var root := Node3D.new(); add_child(root); root.position = s[0]; root.rotation.y = s[1]
 		var hw: float = Plan.HWE if d == "E" else Plan.HWD
@@ -146,7 +149,7 @@ func _doors() -> void:
 		var plate := Kit.box(Vector3(1.5, .3, .03), Vector3(0, 2.57, .015), Kit.mat("", .5, Color("1b1512")), root)
 		var lab := Kit.text(Plan.ROOMS[d].name, Vector3(0, 2.57, .04), 0, 104, Color("e9d3ad"), root); lab.shaded = false; lab.modulate = Color(.62, .54, .42)
 		if d == "E":
-			var ll := Kit.box(Vector3(.8, 2.24, .06), Vector3(-.4, 1.12, 0), Kit.mat("door", .35, Color(.8, .8, .82), .3), root)
+			var ll := Kit.box(Vector3(.8, 2.24, .06), Vector3(-.4, 1.12, 0), lift, root)
 			var rr := Kit.box(Vector3(.8, 2.24, .06), Vector3(.4, 1.12, 0), ll.material_override, root)
 			doors[d] = {"l": ll, "r": rr, "open": 0.0, "target": 0.0, "root": root}
 		else:
@@ -188,7 +191,7 @@ func _phones() -> void:
 		n.position = Plan.pos(p.c) + s * (C / 2 - .06); n.rotation.y = atan2(-s.x, -s.z)
 		Kit.box(Vector3(.3, .44, .12), Vector3(0, 1.48, 0), black, n)
 		for i in 9: Kit.box(Vector3(.03, .025, .01), Vector3((i % 3 - 1) * .05 + .05, 1.5 - (i / 3) * .045, .065), Kit.mat("", .5, Color("b9ab90")), n)
-		var hs := Node3D.new(); hs.position = Vector3(-.1, 1.5, .1); n.add_child(hs); handset(hs, black, .85)
+		var hs := Node3D.new(); hs.position = HANDSET; n.add_child(hs); handset(hs, black, .85)
 		var lm := Kit.glow(Color(.12, .02, .01)); Kit.ball(Vector3.ONE * .022, Vector3(.1, 1.64, .06), lm, n, 8)
 		Kit.text(str(p.ext), Vector3(.05, 1.3, .066), 0, 34, Color("b9ab90"), n)
 		phones.append({"pos": n.position + Vector3(0, 1.5, 0), "cell": p.c, "stand": Plan.pos(p.c) + s * .55, "side": s, "handset": hs, "led": lm, "ringing": 0.0, "ext": p.ext, "node": n})

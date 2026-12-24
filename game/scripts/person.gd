@@ -7,8 +7,8 @@ var who := ""
 var number := ""
 const SHIELD := ["spine", "chest", "neck", "head", "clavL", "armL", "foreL", "handL", "fingL", "fing2L", "thumbL", "clavR", "armR", "foreR", "handR", "fingR", "fing2R", "thumbR"]
 static var _body := {}
-static var _mask: StandardMaterial3D
-static var _glass: StandardMaterial3D
+static var _mask: ShaderMaterial
+static var _glass: ShaderMaterial
 var H: Dictionary          # σκελετός και κινήσεις, από το Blender
 var clips: Dictionary
 var ix := {}
@@ -28,6 +28,8 @@ var puff_m: StandardMaterial3D
 var t := 0.0
 var glare := 0.0           # πόση ώρα τον φωτίζεις κατάματα
 var shield := 0.0
+var blocked := 0.0        # πόση ώρα του κλείνεις τον δρόμο
+var dazzled := 0.0        # πόση ώρα συνολικά τον τυφλώνεις
 var quiet := false          # στο φινάλε: κρατά την ανάσα, χωρίς κάρτα, κανένα σημάδι
 var follow := false
 var dest: Variant = null   # πάει ευθεία εκεί
@@ -36,6 +38,19 @@ var face_player := true
 var limp := 0.0
 var gait := 0.0
 var yank_v := Vector3.ZERO
+var eyes: ShaderMaterial
+var blink := 2.0           # πότε ανοιγοκλείνει ξανά τα μάτια
+var gaze := Vector2.ZERO
+var glance := Vector2.ZERO
+var glance_t := 0.0
+var head_g := Vector2.ZERO  # το κεφάλι ακολουθεί τα μάτια με καθυστέρηση
+var nod := 0.0             # πάνω κάτω: κοιτάζει τα μάτια σου
+var talking := false       # το βάζει το story όσο μιλάει
+var talk_k := 0.0
+var talk_t := 0.0
+var talk_n := 0
+var scared := 0.0          # 0 ως 1: το τέρας είναι κοντά
+var fear := 0.0
 signal stepped
 
 static func make(k: String, name_s: String, num: String, is_copy: bool, cord := false) -> Person:
@@ -44,9 +59,70 @@ static func make(k: String, name_s: String, num: String, is_copy: bool, cord := 
 func _pv(p: Vector3, parent: Node3D) -> Node3D:
 	var n := Node3D.new(); n.position = p; parent.add_child(n); return n
 
+## Ρούχα, δέρμα και δέρμα μάσκας σε ένα υλικό. Η υφή τραχύτητας ξεχωρίζει το ύφασμα (πάνω από .8), που παίρνει ύφανση και χνούδι από κοντά.
+const BODY := "shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D rgh : filter_linear_mipmap;
+uniform sampler2D weave : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D weave_n : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float rubber = 0.0;
+varying float h;
+void vertex(){ h = VERTEX.y; }
+void fragment(){
+	vec3 a = texture(tex, UV).rgb; float r = texture(rgh, UV).r; float cloth = smoothstep(.78, .86, r) * (1.0 - rubber);
+	float w = texture(weave, UV * 13.0).g; float big = texture(weave, UV * 1.7 + .31).g; float skin = (1.0 - rubber) * (1.0 - cloth) * smoothstep(.10, .25, a.r - a.b);
+	a *= mix(1.0, .62 + .62 * w, cloth * .8) * mix(1.0, .70 + .5 * big, .6);
+	a = mix(a, vec3(dot(a, vec3(.3, .59, .11))) * vec3(1.05, .96, .86), .22 * cloth); a = mix(a, a * vec3(.74, .62, .56), skin);
+	a *= mix(vec3(.62, .54, .47), vec3(1.0), smoothstep(-.05, .75, h));
+	vec3 n = texture(nrm, UV).rgb; vec3 d = texture(weave_n, UV * 13.0).rgb; n.xy += (d.xy - .5) * cloth * .55;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = a * (1.0 + f * cloth * 1.4); NORMAL_MAP = n; NORMAL_MAP_DEPTH = mix(.8, 1.0, cloth); ROUGHNESS = clamp(r + (w - .5) * .25 * (1.0 - cloth) + rubber * (big - .4) * .5, .2, 1.0); SPECULAR = mix(.42, .18, cloth);
+}"
+## Μαλλιά: λεπτές τρίχες, χωρίς γυαλάδα πλαστικού.
+const HAIR := "shader_type spatial; render_mode cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+float rnd(float x){ return fract(sin(x * 91.7) * 4375.5); }
+void fragment(){
+	vec4 c = texture(tex, UV); vec2 g = vec2(dFdx(UV.x), dFdy(UV.y)); float l = dot(c.rgb, vec3(.33));
+	float a = UV.x * 340.0 + sin(UV.y * 23.0) * 5.0; float s = mix(rnd(floor(a)), rnd(floor(a) + 1.0), smoothstep(0.0, 1.0, fract(a))); float keep = 1.0 - smoothstep(.0012, .004, length(g));
+	ALBEDO = c.rgb * mix(.55, .22 + .72 * s, keep); ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = .42; ROUGHNESS = .85; SPECULAR = .12 + .2 * s * keep;
+}"
+## Τζάμια της μάσκας με μάτια πίσω τους. Τα αντίγραφα δεν έχουν μάτια. alive: 0 σβήνει τα μάτια, wide: φόβος, fog: αχνός από την ανάσα.
+const LENS := "shader_type spatial;
+uniform float alive = 1.0; uniform float blink = 0.0; uniform float wide = 0.0; uniform float fog = 0.0; uniform vec2 gaze = vec2(0.0); uniform vec3 iris : source_color = vec3(.20, .11, .05); uniform vec3 skin : source_color = vec3(.62, .44, .35);
+void fragment(){
+	vec2 p = UV; vec3 v = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), max(dot(VIEW, NORMAL), .3)); vec2 o = v.xy / v.z + p * .45; o *= min(1.0, .8 / max(length(o), .001)); vec2 q = p - o * .42;
+	float open = mix(.40, .52, wide) * (1.0 - blink); float x = q.x / .82; float lid = open * (1.0 - x * x); float up = lid - .02; float lo = lid * .72;
+	float eye = smoothstep(-.03, .03, min(up - q.y, q.y + lo)) * step(abs(x), 1.0);
+	vec2 e = q - gaze * .20; float r = length(e); vec3 c = mix(vec3(.50, .44, .40), vec3(.36, .20, .17), smoothstep(.30, .75, abs(q.x)));
+	float ray = .90 + .10 * sin(atan(e.y, e.x + .0001) * 31.0) * sin(atan(e.y, e.x + .0001) * 13.0); c = mix(c, iris * ray * (.35 + r * 1.7) * (1.0 - .7 * smoothstep(.22, .30, r)), smoothstep(.30, .265, r)); c = mix(c, vec3(.003), smoothstep(.15, .115, r)); c *= .35 + .65 * smoothstep(-.02, .22, up - q.y);
+	vec3 s = skin * (.38 + .52 * smoothstep(.9, .2, length(q * vec2(.8, 1.0)))) * (1.0 - .55 * exp(-pow((q.y - lid - .13) * 14.0, 2.0))) * (1.0 - .75 * exp(-pow((q.y - lid) * 24.0, 2.0)) * step(abs(x), 1.0));
+	vec3 a = mix(s, c, eye) * (1.0 - smoothstep(.62, 1.02, length(p)) * .9);
+	ALBEDO = mix(vec3(.010, .013, .014), a * .62, alive) + vec3(.16, .17, .17) * fog * smoothstep(-.2, -1.0, p.y + sin(p.x * 5.0) * .06);
+	ROUGHNESS = .06 + fog * .25; SPECULAR = .9;
+}"
+static var _code := {}
+static func _shader(c: String) -> ShaderMaterial:
+	if not _code.has(c): var s := Shader.new(); s.code = c; _code[c] = s
+	var m := ShaderMaterial.new(); m.shader = _code[c]; return m
+
+## Απλό υλικό, το χρησιμοποιεί το τέρας.
 static func _skin(n: String) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://people/%s.webp" % n); m.normal_enabled = true; m.normal_texture = load("res://people/%s_n.webp" % n); m.roughness_texture = load("res://people/%s_r.webp" % n); m.normal_scale = .6
+	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://people/%s.webp" % n); m.normal_enabled = true; m.normal_texture = load("res://people/%s_n.webp" % n); m.roughness_texture = load("res://people/%s_r.webp" % n)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; m.metallic_specular = .4; return m
+
+static func _wear(n: String) -> ShaderMaterial:
+	var m := _shader(BODY)
+	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: m.set_shader_parameter(q[0], load("res://people/%s%s.webp" % [n, q[1]]))
+	m.set_shader_parameter("weave", Kit.tex("cloth")); m.set_shader_parameter("weave_n", Kit.tex("cloth_n")); m.set_shader_parameter("rubber", 1.0 if n == "mask" else 0.0); return m
+
+## Κάθε τζάμι παίρνει δικές του συντεταγμένες: κέντρο στο 0, άκρη στο 1. Από αυτές ζωγραφίζονται τα μάτια.
+static func _lens(arr: Array) -> void:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var uv := PackedVector2Array(); var tn := PackedFloat32Array(); var lo := [Vector3.INF, Vector3.INF]; var hi := [-Vector3.INF, -Vector3.INF]
+	for p in v: var s := int(p.x > 0); lo[s] = lo[s].min(p); hi[s] = hi[s].max(p)
+	for p in v: var s := int(p.x > 0); var q: Vector3 = (p - (lo[s] + hi[s]) / 2) / ((hi[s] - lo[s]) / 2); uv.append(Vector2(q.x, q.y)); tn.append_array([1.0, 0.0, 0.0, 1.0])
+	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TANGENT] = tn
 
 ## Διαβάζει people/*.bin (φτιάχνονται με το Blender, tools/blender/). Επιστρέφει [πλέγμα, στοιχεία, κινήσεις].
 static func read(path: String, mats: Dictionary) -> Array:
@@ -61,7 +137,9 @@ static func read(path: String, mats: Dictionary) -> Array:
 				Mesh.ARRAY_TEX_UV: arr[q[0]] = c.to_vector2_array()
 				Mesh.ARRAY_BONES: arr[q[0]] = c.to_int32_array()
 				_: arr[q[0]] = c.to_float32_array()
-		var n := int(su[2]) * 4; arr[Mesh.ARRAY_INDEX] = b.slice(at, at + n).to_int32_array(); at += n; me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); me.surface_set_material(me.get_surface_count() - 1, mats[su[0]])
+		var n := int(su[2]) * 4; arr[Mesh.ARRAY_INDEX] = b.slice(at, at + n).to_int32_array(); at += n
+		if su[0] == "glass": _lens(arr)
+		me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); me.surface_set_material(me.get_surface_count() - 1, mats[su[0]])
 	var cl := {}; var nb: int = h.bones.size()
 	for c in h.clips:
 		var fr := int(c[2]); var q := b.slice(at, at + fr * nb * 16).to_float32_array(); at += fr * nb * 16; var p := b.slice(at, at + fr * 12).to_vector3_array(); at += fr * 12; var qs: Array[Quaternion] = []
@@ -81,9 +159,9 @@ static func sample(c: Dictionary, u: float, nb: int, out: Array[Quaternion]) -> 
 static func body_of(k: String) -> Array:
 	if _body.has(k): return _body[k]
 	if _mask == null:
-		_mask = _skin("mask"); _glass = Kit.mat("", .05, Color("0b0f10"), .35); _glass.metallic_specular = 1.0; _glass.rim_enabled = true; _glass.rim = .35
-	var hair := StandardMaterial3D.new(); hair.albedo_texture = load("res://people/%s_hair.webp" % k); hair.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; hair.alpha_scissor_threshold = .42; hair.cull_mode = BaseMaterial3D.CULL_DISABLED; hair.roughness = .62; hair.metallic_specular = .35
-	_body[k] = read("res://people/%s.bin" % k, {k: _skin(k), "mask": _mask, "glass": _glass, "hair": hair}); return _body[k]
+		_mask = _wear("mask"); _glass = _shader(LENS)
+	var hair := _shader(HAIR); hair.set_shader_parameter("tex", load("res://people/%s_hair.webp" % k))
+	_body[k] = read("res://people/%s.bin" % k, {k: _wear(k), "mask": _mask, "glass": _glass, "hair": hair}); return _body[k]
 
 func _on_bone(i: int, origin: Vector3) -> Node3D:
 	var ba := BoneAttachment3D.new(); sk.add_child(ba); ba.bone_name = H.bones[i]; return _pv(origin - rest[i], ba)
@@ -95,6 +173,9 @@ func _ready() -> void:
 		if H.up[i] >= 0: sk.set_bone_parent(i, int(H.up[i]))
 		sk.set_bone_rest(i, Transform3D(Basis(), rest[i] - (rest[int(H.up[i])] if H.up[i] >= 0 else Vector3.ZERO)))
 	sk.reset_bone_poses(); var mi := MeshInstance3D.new(); mi.mesh = B[0]; sk.add_child(mi); mi.skin = sk.create_skin_from_rest_transforms(); mi.skeleton = mi.get_path_to(sk); mi.custom_aabb = AABB(Vector3(-1, -.2, -1), Vector3(2, 2.4, 2))
+	for i in H.surfaces.size():
+		if H.surfaces[i][0] == "glass": eyes = _shader(LENS); mi.set_surface_override_material(i, eyes)
+	eyes.set_shader_parameter("iris", {"manos": Color("4a3220"), "sarri": Color("56665a"), "vergou": Color("5f4a30"), "maria": Color("55646e")}[kind]); eyes.set_shader_parameter("skin", {"manos": Color("a87a5c"), "sarri": Color("c8a48c"), "vergou": Color("cfa890"), "maria": Color("bb937a")}[kind]); eyes.set_shader_parameter("alive", 0.0 if copy else 1.0)
 	chest = _on_bone(ix.chest, Vector3.ZERO); head = _on_bone(ix.head, Vector3.ZERO)
 	# κάρτα στο στήθος
 	var bn := Vector3(H.badge_n[0], H.badge_n[1], H.badge_n[2]); var b := _pv(Vector3(H.badge[0], H.badge[1], H.badge[2]) + bn * .012, chest); badge = b; b.rotation = Vector3(-asin(bn.y) * .5, atan2(bn.x, bn.z), .04); Kit.box(Vector3(.105, .07, .006), Vector3.ZERO, Kit.mat("", .5, Color("d8cfb8")), b); Kit.box(Vector3(.105, .014, .0065), Vector3(0, .03, 0), Kit.mat("", .5, Color("8f2a1c")), b)
@@ -127,13 +208,21 @@ func _pose(d: float) -> void:
 		if run > .001:
 			r2 = sample(clips.run, u, nb, tmp); root = root.lerp(r2, g * run)
 			for i in nb: pose[i] = pose[i].slerp(tmp[i], g * run)
+	if alive and talk_k > .002:
+		var c: Dictionary = clips.talk if (kind in ["manos", "maria"]) != (talk_n % 3 == 2) else clips.talk2; var e := smoothstep(0.0, 1.0, talk_k) * (1.0 - .6 * gait); sample(c, fmod(talk_t / c.len, 1.0), nb, tmp)
+		for n in SHIELD: pose[ix[n]] = pose[ix[n]].slerp(tmp[ix[n]], e)
+	if alive and fear > .002:
+		var e := smoothstep(0.0, 1.0, fear) * (.9 - .5 * gait); sample(clips.fear, 0, nb, tmp)
+		for n in SHIELD: pose[ix[n]] = pose[ix[n]].slerp(tmp[ix[n]], e)
+		var sh := .012 * e; pose[ix.chest] = Quaternion(Vector3.RIGHT, sin(t * 31.0) * sh) * pose[ix.chest]; pose[ix.head] = Quaternion(Vector3.BACK, sin(t * 27.0 + 1.0) * sh) * pose[ix.head]
 	if shield > .002:
 		var e := smoothstep(0.0, 1.0, shield); sample(clips.shield, 0, nb, tmp)
 		for n in SHIELD: pose[ix[n]] = pose[ix[n]].slerp(tmp[ix[n]], e)
 	if limp > 0:
 		sample(clips.limp, 0, nb, tmp); root = root.lerp(Vector3.ZERO, limp)
 		for i in nb: pose[i] = pose[i].slerp(tmp[i], limp)
-	var lk := look * (1.0 - limp) * (1.0 - .35 * shield); pose[ix.chest] = Quaternion(Vector3.UP, lk * .15) * pose[ix.chest]; pose[ix.neck] = Quaternion(Vector3.UP, lk * .30) * pose[ix.neck]; pose[ix.head] = Quaternion(Vector3.UP, lk * .42) * pose[ix.head]
+	var lk := (look + head_g.x * .5 * (1.0 - limp)) * (1.0 - limp) * (1.0 - .35 * shield); pose[ix.chest] = Quaternion(Vector3.UP, lk * .15) * pose[ix.chest]; pose[ix.neck] = Quaternion(Vector3.UP, lk * .30) * pose[ix.neck]; pose[ix.head] = Quaternion(Vector3.UP, lk * .42) * pose[ix.head]
+	pose[ix.head] = pose[ix.head] * Quaternion(Vector3.RIGHT, (nod + head_g.y * .25) * (1.0 - limp) * (1.0 - .6 * shield))
 	for i in nb: sk.set_bone_pose_rotation(i, pose[i])
 	sk.set_bone_pose_position(0, rest[0] + root)
 
@@ -167,10 +256,29 @@ func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
 	phase += (v if v > .05 else turn * 1.4) * d / lerpf(clips.walk.len, clips.run.len, smoothstep(1.75, 2.6, sp))
 	if int(phase * 2.0) != n0 and v > .05: stepped.emit()
 	if not copy: glare = minf(1, glare + d * 2.2) if lit else maxf(0, glare - d * 1.2)
-	shield = lerpf(shield, 1.0 if glare > .45 else 0.0, minf(1, d * 6))
+	# κρύβει τα μάτια για λίγο, μετά συνηθίζει το φως και μισοκλείνει τα μάτια. Αν τον αφήσεις στο σκοτάδι, το ξανακάνει
+	if glare > .45: dazzled += d
+	elif glare <= 0: dazzled = maxf(0, dazzled - d * .5)
+	shield = lerpf(shield, 1.0 if glare > .45 and dazzled < 1.7 else 0.0, minf(1, d * (6 if dazzled < 1.7 else 3)))
 	var want := 0.0; var near := (player - position).length()
 	if face_player and near < 6: want = clampf(wrapf(atan2(player.x - position.x, player.z - position.z) - rotation.y, -PI, PI), -1.0, 1.0)
-	look = lerpf(look, want, minf(1, d * 4)); _pose(d)
-	var k := fmod(t, 3.4) / 1.5
+	look = lerpf(look, want, minf(1, d * 4)); _alive(d, player, near); _pose(d)
+	var k := fmod(t, lerpf(3.4, 1.9, fear)) / 1.5
 	puff.visible = not copy and not quiet and k < 1.0; badge.visible = not quiet
 	if puff.visible: puff.position = Vector3(H.mouth[0] + .03, H.mouth[1] + k * .05, H.mouth[2] + .06 + k * .28); puff.scale = Vector3.ONE * (.35 + k * .8); puff_m.albedo_color = Color(.5, .52, .55) * (sin(k * PI) * .34)
+
+## Μικρές κινήσεις που δείχνουν άνθρωπο: βλέμμα, βλεφάρισμα, χέρια όταν μιλάει, φόβος. Τα αντίγραφα δεν κάνουν τίποτα από αυτά.
+func _alive(d: float, player: Vector3, near: float) -> void:
+	var on := not copy and not quiet; eyes.set_shader_parameter("alive", 1.0 if on else 0.0)
+	if not on: head_g = Vector2.ZERO; nod = 0.0; return
+	if talking and talk_k < .05: talk_t = 0.0; talk_n += 1
+	talk_k = lerpf(talk_k, 1.0 if talking else 0.0, minf(1, d * 4)); talk_t += d; fear = lerpf(fear, scared, minf(1, d * 3))
+	# κοιτάζει εσένα, και πού και πού αλλού. Όταν φοβάται, πιο συχνά και πίσω του
+	glance_t -= d
+	if glance_t <= 0:
+		var away := randf() < (.25 if talking else lerpf(.45, .75, fear)); glance = Vector2(randf_range(.35, 1.0) * (1 if randf() < .5 else -1), randf_range(-.4, .3)) if away else Vector2.ZERO; glance_t = randf_range(.5, 1.3) * (1.0 - .5 * fear) if away else randf_range(1.4, 3.6) * (1.0 - .6 * fear)
+	gaze = gaze.lerp(glance if near < 6 else Vector2.ZERO, minf(1, d * 16)); eyes.set_shader_parameter("gaze", gaze + Vector2(sin(t * 7.3), sin(t * 9.1)) * .025)
+	head_g = head_g.lerp(glance, minf(1, d * 3.5)); nod = lerpf(nod, clampf(atan2(H.eye[1] - 1.62, maxf(near, .5)), -.25, .25) if near < 3 else 0.0, minf(1, d * 3))
+	blink -= d
+	if blink < -.16: blink = randf_range(1.6, 4.5) * (1.0 - .5 * fear) if randf() > .15 else .12
+	eyes.set_shader_parameter("blink", maxf(maxf(shield, glare * .28), sin(clampf(-blink / .16, 0, 1) * PI))); eyes.set_shader_parameter("wide", fear); eyes.set_shader_parameter("fog", clampf(sin(clampf(fmod(t, lerpf(3.4, 1.9, fear)) / 2.2, 0, 1) * PI), 0, 1) * lerpf(.35, .8, fear))
