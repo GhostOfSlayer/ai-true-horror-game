@@ -1,11 +1,12 @@
 extends SceneTree
 ## Αυτόματος παίκτης από την αρχή ως το τέλος, χωρίς οθόνη.
-## godot --headless --path . -s tools/bots.gd -- τέλος(good|bad|alone) στυλ(careful|reckless) λάθος(0|1) [read] [κεφάλαιο]
+## godot --headless --path . -s tools/bots.gd -- τέλος(good|bad|alone) στυλ(careful|reckless|learner) λάθος(0|1) [read] [κεφάλαιο]
 const DT := 1.0 / 30
 var g: Node
 var end_want := "good"
 var careful := true
 var wrong := false
+var learner := false
 var read := false
 var log_t := 0.0
 var stuck := 0.0
@@ -47,6 +48,7 @@ func walk(p: Vector3, near := .9) -> bool:
 func lure() -> String: return "A" if g.g.real == "D" else "D"
 func think() -> void:
 	var h: Variant = g.hud; g.hud.move = Vector2.ZERO
+	if learner and (h.hint.begins_with("Σταμάτα") or g.sub.mode == "listen" and (g.sub.position - g.pos).length() < 2.5): h.holding = false; return      # τρέχει, αλλά υπακούει στην προειδοποίηση
 	if h.holding and tap > 0: tap -= 1; if tap == 0: h.holding = false
 	if h.screen == "file": g._pressed("close"); return
 	if h.screen == "map": g._pressed("close"); return
@@ -106,7 +108,7 @@ func _door_on_path(u: Dictionary, goal: Vector3) -> bool:
 	return false
 
 func run() -> void:
-	var a := OS.get_cmdline_user_args(); end_want = a[0]; careful = a[1] == "careful"; wrong = a[2] == "1"; read = "read" in a
+	var a := OS.get_cmdline_user_args(); end_want = a[0]; careful = a[1] == "careful"; learner = a[1] == "learner"; wrong = a[2] == "1"; read = "read" in a
 	if "film" in a: root.size = Vector2i(1600, 720)
 	g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; seed(hash(a))
 	var st := "start"
@@ -119,7 +121,7 @@ func run() -> void:
 		if g.hud.objective != obj_s: obj_s = g.hud.objective; obj_n = 0
 		obj_n += DT
 		if obj_n > 240: print("ΚΟΛΛΗΣΕ ", ck, " | ", obj_s, " pos=", g.pos / Plan.C, " goal=", g.goal, " marked=", g.marked, " line=", g.hud.line, " uses=", g.uses.map(func(u): return u.label), " sub=", g.sub.mode, g.sub.position / Plan.C, " frozen=", g.frozen); break
-		if g.g.deaths != deaths: deaths = g.g.deaths; print("%7.1f  πιάστηκε στο %s" % [total, ck])
+		if g.g.deaths != deaths: deaths = g.g.deaths; print("%7.1f  πιάστηκε στο %s από %s, βοήθεια %d" % [total, ck, g.caught_by, g.help()])
 		if g.state == "play" and g.sub.mode != "off" and g.sub.body.visible and (g.sub.position - g.pos).length() < 14 and g.plan.sees(g.sub.position, g.pos): seen[ck] = snappedf(seen.get(ck, 0.0) + DT, .01)
 		if ck == "run" and "human" in a: g.hud.move *= .86
 		if g.sub.mode != "off": gap[ck] = snappedf(minf(gap.get(ck, 99.0), (g.sub.position - g.pos).length()), .1)

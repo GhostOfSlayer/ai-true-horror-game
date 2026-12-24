@@ -15,6 +15,7 @@ var friend: Person              # ποιος σε ακολουθεί
 var target_text := ""
 var chapter := ""
 const HEAT := {"escort": .2, "lines": .55, "dorms": .7, "dark": .85}      # πόσο σε ψάχνει
+const EASED := ["key", "ward", "escort", "lines", "dorms", "dark", "run"]
 const BRIEF := {"lines": "Θυμήσου: η γιατρός έδωσε στη Βέργου ένα μήλο.", "choose": "Θυμήσου: η λέξη σας είναι «{w}», ο καφές της σκέτος. Τα πρώτα της λόγια: «Αλλιώς σε φανταζόμουν»."}
 var fresh_ck := false           # ξεκινάς εδώ μετά από πιάσιμο ή «Συνέχεια»
 
@@ -26,7 +27,10 @@ func step(d: float) -> void:
 func start(ck: String) -> void:
 	var i := ORDER.find(ck); fresh_ck = true
 	while i < ORDER.size():
-		chapter = ORDER[i]; m.app.note("chapter " + chapter); m.save(chapter); m.sub.heat = HEAT.get(chapter, 0.0); if m.g.get("direct", false) and BRIEF.has(chapter): hint(Data.fill(BRIEF[chapter], m.g), 7.0)
+		chapter = ORDER[i]; m.app.note("chapter " + chapter)
+		if not fresh_ck: m.g.stuck = 0; m.sub.help = 0
+		m.save(chapter); m.sub.heat = HEAT.get(chapter, 0.0); if m.g.get("direct", false) and BRIEF.has(chapter): hint(Data.fill(BRIEF[chapter], m.g), 7.0)
+		if m.help() > 0 and chapter in EASED: hint("Τώρα ακούει λιγότερο. Περπάτα σιγά." if chapter != "run" else "Τώρα τρέχει πιο αργά. Μη σταματάς.", 7.0)
 		m.g.erase("direct"); await call("ch_" + chapter); fresh_ck = false; i += 1
 
 # ---------------------------------------------------------------- εργαλεία
@@ -118,6 +122,7 @@ func dismiss() -> void:
 
 ## Η συνάντηση: κάπου στον δρόμο της επιστροφής έρχεται σίγουρα προς τα πάνω σας, από εκεί που δεν βλέπεις.
 func _meet(when: Callable, from: Vector2i, line: String, sp := 1.6) -> void:
+	if m.help() > 2: return      # δεν έρχεται πια σίγουρα καταπάνω σου
 	var ch := chapter; await until(func(): return chapter != ch or m.plan.room(m.pos) == "." and when.call()); if chapter != ch or line != "" and friend == null: return
 	if not m.plan.sees(m.sub.position, m.pos) and not m.plan.sees(Plan.pos(from), m.pos): m.sub.place(Plan.pos(from), "roam")
 	var said_it := false; var e := now + 26
@@ -241,8 +246,8 @@ func ch_key() -> void:
 	if (m.sub.position - m.pos).length() > 1.7: m.sub.position = m.pos + (m.sub.position - m.pos).normalized() * 1.5
 	m.sub.mode = "listen"; m.sub.wait = 8.5; m.sub.way.clear(); m.sfx.at("listen", m.pos + Vector3(0, 2, 0), 1.6); await wait(2.4); murmur(m.sub.position + Vector3(0, 1.8, 0), "coffee"); await wait(2.1)
 	# το φορητό χτυπάει δίπλα στο αυτί του
-	hint("Σίγασέ το!"); var u: Dictionary = m.use(null, "ΣΙΓΑΣΕ ΤΟ"); m.sfx.play("buzz", .7); m.buzz(500); await until(func(): return u.done, 3.4)
-	if not u.done: m.caught(); return
+	hint("Σίγασέ το!"); var u: Dictionary = m.use(null, "ΣΙΓΑΣΕ ΤΟ"); m.sfx.play("buzz", .7); m.buzz(500); await until(func(): return u.done, 3.4 + m.help())
+	if not u.done: m.caught("phone"); return
 	hint("Μην κουνηθείς."); await until(func(): return m.sub.mode == "stand", 9); m.sub.bend_to = 0; m.sub.way = [out, P(9, 7), P(9, 5), P(9, 4), P(6, 4)]; m.sub.speed = 1.5; m.sub.mode = "script"; await wait(2.6); hint("")
 	await until(func(): return m.sub.position.z < 5 * C or m.sub.way.is_empty(), 14); m.sub.hide_away(); m.world.room_lamps.I.on = 1.0; m.g.seen = 1
 

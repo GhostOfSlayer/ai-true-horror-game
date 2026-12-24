@@ -1,8 +1,8 @@
 class_name App
 extends Node
 ## Ό,τι δεν είναι παιχνίδι: ρυθμίσεις, αντίγραφο προόδου, ενημέρωση, σχόλια, μέτρηση.
-const VERSION := "2.2"
-const CODE := 5
+const VERSION := "2.3"
+const CODE := 6
 const REPO := "https://github.com/GhostOfSlayer/ai-true-horror-game"
 const UPDATE_URL := "https://raw.githubusercontent.com/GhostOfSlayer/ai-true-horror-game/main/version.json"
 ## Google Form με δύο ερωτήσεις «Παράγραφος». Όσο είναι άδεια, η αναφορά αντιγράφεται στο πρόχειρο.
