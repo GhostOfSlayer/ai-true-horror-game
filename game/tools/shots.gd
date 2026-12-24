@@ -28,6 +28,9 @@ func run() -> void:
 	await go("mon", 9, 8.7, 0.0, 0.0, func(): g.sub.place(Plan.pos(Vector2i(9, 7)) + Vector3(.2, 0, .4), "stand", 0.4))
 	await go("monfar", 5, 9, PI / 2, 0.0, func(): g.sub.place(Plan.pos(Vector2i(2, 9)), "stand", PI / 2 - .4))
 	await go("monlisten", 9, 8.7, 0.0, .1, func(): g.sub.place(Plan.pos(Vector2i(9, 8)) + Vector3(0, 0, .05), "stand", 0.0); g.sub.bend_to = 1.0; g.sub.bend = 1.0)
+	await go("monwalk", 9, 9.2, 0.0, 0.0, func(): g.sub.place(Plan.pos(Vector2i(9, 7)), "script", 0.0); g.sub.go(Plan.pos(Vector2i(9, 9)), 1.8, "script"))
+	await go("monhunt", 9, 9.6, 0.0, 0.0, func(): g.sub.place(Plan.pos(Vector2i(9, 7)) - Vector3(0, 0, 1.0), "script", 0.0); g.sub.go(Plan.pos(Vector2i(9, 9)), 3.4, "script"))
+	await go("grab", 9, 10.0, 0.0, 0.0, func(): g.g = g.fresh(); g.has_torch = true; g.sub.place(g.pos, "stand", 0.0); g.state = "caught"; g.ct = 0.0; g._caught(.4); g.ct = .1)
 	await go("people", 9, 10.0, 0.0, -.08, func():
 		for i in 4: g.add_person(["manos", "sarri", "vergou", "maria"][i], i == 2, Plan.pos(Vector2i(9, 9)) + Vector3(-.95 + i * .63, 0, .3), 0.0))
 	await go("pback", 9, 10.0, 0.0, -.08, func():
