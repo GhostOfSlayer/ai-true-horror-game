@@ -24,8 +24,11 @@ func allowed() -> bool: return OS.get_name() != "Android" or "android.permission
 func ask() -> void: if not allowed(): OS.request_permission("RECORD_AUDIO")
 func arm() -> void:
 	if src.playing: return
-	src.stream = AudioStreamMicrophone.new(); src.play(); cap.clear_buffer()
-func stop() -> void: on = false; src.stop(); src.stream = null
+	_session("play-and-record"); src.stream = AudioStreamMicrophone.new(); src.play(); cap.clear_buffer()
+func stop() -> void: on = false; src.stop(); src.stream = null; _session("playback")
+## iPhone: με "playback" ακούγεται ο ήχος και με το κινητό στο αθόρυβο, αλλά το μικρόφωνο θέλει "play-and-record".
+func _session(kind: String) -> void:
+	if OS.has_feature("web"): JavaScriptBridge.eval("if (navigator.audioSession) navigator.audioSession.type = '%s'" % kind)
 func forget() -> void:
 	clip = null
 	if FileAccess.file_exists(FILE): DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE))

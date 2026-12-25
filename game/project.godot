@@ -11,6 +11,7 @@ boot_splash/show_image=false
 [audio]
 driver/mix_rate=44100
 driver/enable_input=true
+general/default_playback_type.web=0
 
 [display]
 window/size/viewport_width=1600

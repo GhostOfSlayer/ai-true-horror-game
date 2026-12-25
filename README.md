@@ -14,6 +14,9 @@ A first-person 3D horror game for Android, in English and Greek.
 
 </div>
 
+**iPhone:** play in Safari at https://ghostofslayer.github.io/ai-true-horror-game/play/ (Share → Add to Home Screen for full screen).  
+**iPhone:** παίξε στο Safari από το ίδιο link (Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας).
+
 ## The story
 
 Level −3, night shift. Something got loose, and it talks with your colleagues' voices. You are alone at control: find the living, bring them to the lift, and never be too sure who you are talking to.
@@ -101,6 +104,8 @@ The code is MIT. The story, text, art and sound are CC BY-SA 3.0, because the ga
 godot --headless --path game -s tools/touch.gd                    # controls and menus
 godot --headless --path game -s tools/bots.gd -- good careful 0   # plays to the end
 ```
+
+The iPhone/browser build lives in `docs/play/` (GitHub Pages from `/docs`). Rebuild it with each version: `godot --headless --path game --export-release Web ../docs/play/index.html`.
 
 For a new version, change `VERSION` and `CODE` in `app.gd`, the same in `export_presets.cfg`, and `version.json`. The signing key is not in the repository.
 
