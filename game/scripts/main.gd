@@ -150,9 +150,9 @@ func help() -> int: return clampi(int(g.get("stuck", 0)) - 1, 0, 4)
 func caught(how := "") -> void:
 	if state != "play" or frozen: return
 	caught_by = how if how != "" else sub.mode
-	scares.stop(); _face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", 1.0); sfx.play("sting", 1.0, 1.35)
+	scares.stop(); _face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", .3); sfx.play("sting", .3, 1.35)
 	if opt.calm: buzz(500)
-	else: sfx.loop("dread", 0.0); sfx.play("scream", 1.4); sfx.play("crash", .8, .7); buzz(900)
+	else: sfx.loop("dread", 0.0); sfx.play("scream", .55); sfx.play("crash", .2, .7); buzz(900)
 
 ## Πόσο ελεύθερος χώρος υπάρχει μπροστά, ως 2 μέτρα.
 func _free(a: float) -> float:

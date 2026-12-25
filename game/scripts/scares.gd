@@ -1,10 +1,10 @@
 class_name Scares
 extends Node
 ## Τυχαίες τρομάρες από το περιβάλλον. Δεν τις ακούει το τέρας και δεν αλλάζουν τίποτα στο παιχνίδι.
-const KINDS := ["pipe", "lamp", "door", "figure"]
+const KINDS := ["pipe", "lamp", "figure"]     # οι δυνατές, με τυχαία σειρά· η πόρτα μόνο μία φορά, ως τρίτη
 const MOST := 4                 # ανά βάρδια
 var m: Node
-var wait := 30.0                # μετράει μόνο όσο περπατάς ήσυχα στους διαδρόμους
+var wait := 15.0                # μετράει μόνο όσο περπατάς ήσυχα στους διαδρόμους
 var deck: Array = []
 var kind := ""                  # ποια παίζει τώρα
 var t := 0.0
@@ -22,7 +22,7 @@ func _ready() -> void:
 
 ## Σε κάθε νέα αρχή ή συνέχεια.
 func reset() -> void:
-	stop(); wait = randf_range(25.0, 40.0)
+	stop(); wait = randf_range(8.0, 15.0)
 	if prop: prop.queue_free(); prop = null
 	if not lamp.is_empty(): lamp.dead = 0.0; lamp = {}
 
@@ -41,17 +41,20 @@ func step(d: float) -> void:
 	if m.opt.calm or int(m.g.get("scares", 0)) >= MOST or not _quiet(): return
 	wait -= d
 	if wait > 0: return
+	var n := int(m.g.get("scares", 0))
+	if n == 2 and play("door"): _count(n); return
 	if deck.is_empty(): deck = KINDS.duplicate(); deck.shuffle()
 	for i in deck.size():
-		if play(deck[i]):
-			deck.remove_at(i); m.g.scares = int(m.g.get("scares", 0)) + 1; wait = randf_range(60.0, 110.0); return
-	wait = 3.0                    # δεν υπάρχει χώρος εδώ, ξαναδοκιμάζει
+		if play(deck[i]): deck.remove_at(i); _count(n); return
+	wait = 1.0                    # δεν υπάρχει χώρος εδώ, ξαναδοκιμάζει
+
+func _count(n: int) -> void: m.g.scares = n + 1; wait = randf_range(20.0, 40.0)
 
 ## Ποτέ πάνω σε κουβέντα ή όσο το τέρας είναι κοντά.
 func _quiet() -> bool:
 	if m.state != "play" or m.hud.screen != "play" or m.frozen or m.hud.line != "" or not m.hud.choices.is_empty() or m.hud.rec: return false
-	if m.plan.room(m.pos) != "." or m.fear > .12 or m.world.power != "on": return false
-	return m.sub.mode == "off" or m.sub.position.distance_to(m.pos) > 12.0
+	if m.plan.room(m.pos) != "." or m.fear > .35: return false
+	return m.sub.mode == "off" or m.sub.position.distance_to(m.pos) > 9.0
 
 ## Ως πόσα μέτρα μπροστά σου είναι ανοιχτός διάδρομος.
 func _ahead(most: float) -> float:
@@ -76,6 +79,7 @@ func play(k: String) -> bool:
 			for x in [-.83, .83]: Kit.cyl(.12, .07, Vector3(x, 0, 0), rust, prop, Vector3(0, 0, PI / 2), 12)
 			vel = 0.0; bounces = 0; m.sfx.at("metal1", prop.position, 1.6, 1.5)
 		"lamp":
+			if m.world.power != "on": return false
 			lamp = {}; var best := 1e9
 			for L in m.world.lamps:
 				var far: float = Vector2(L.pos.x - m.pos.x, L.pos.z - m.pos.z).length()

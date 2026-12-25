@@ -19,6 +19,7 @@ const VOICES := {"manos": ["manos", false], "sarri": ["sarri", true], "sarrif": 
 const SYL := 14
 
 func _ready() -> void:
+	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -.5; AudioServer.add_bus_effect(0, lim)     # ό,τι κι αν παίζει μαζί, δεν σπάει ο ήχος
 	for b in [["World", .32], ["Far", .5]]:
 		var i := AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, b[0])
 		if b[0] == "Far": var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 620; AudioServer.add_bus_effect(i, lp)
