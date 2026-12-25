@@ -50,11 +50,22 @@ func _http(done: Callable) -> HTTPRequest:
 	h.request_completed.connect(func(result: int, code: int, _hd: PackedStringArray, body: PackedByteArray): done.call(result == HTTPRequest.RESULT_SUCCESS, code, body); h.queue_free())
 	return h
 
+## Στον browser (Safari) το πρόχειρο δεν δουλεύει από το παιχνίδι, οπότε ανοίγει παράθυρο του browser με το κείμενο.
+func copy_out(text: String, ok: String) -> String:
+	if not OS.has_feature("web"): DisplayServer.clipboard_set(text); return ok
+	JavaScriptBridge.eval("window.prompt(%s, %s)" % [JSON.stringify(L10n.t("Κράτα πατημένο, «Επιλογή όλων» και «Αντιγραφή».")), JSON.stringify(text)])
+	return ""
+
+func paste_in() -> String:
+	if not OS.has_feature("web"): return DisplayServer.clipboard_get()
+	var r: Variant = JavaScriptBridge.eval("window.prompt(%s) || ''" % JSON.stringify(L10n.t("Κάνε επικόλληση τον κωδικό εδώ.")))
+	return r if r is String else ""
+
 ## Στέλνει μόνο όταν το πατήσει ο παίκτης. done(μήνυμα)
 func send_feedback(comment: String, done: Callable) -> void:
 	var text := comment.strip_edges().left(1000)
 	if FORM_URL == "":
-		DisplayServer.clipboard_set(text + "\n\n" + details()); done.call("Αντιγράφηκε. Κάνε επικόλληση όπου θέλεις να το στείλεις."); return
+		done.call(copy_out(text + "\n\n" + details(), "Αντιγράφηκε. Κάνε επικόλληση όπου θέλεις να το στείλεις.")); return
 	var body := "%s=%s&%s=%s" % [FORM_COMMENT, text.uri_encode(), FORM_DETAILS, details().uri_encode()]
 	var h := _http(func(ok: bool, code: int, _b: PackedByteArray):
 		if ok and code < 400: count("feedback"); done.call("Στάλθηκε. Ευχαριστώ!")

@@ -79,6 +79,7 @@ func _ready() -> void:
 	app = App.new(); app.m = self; add_child(app); apply_opt(); get_tree().set_quit_on_go_back(false)
 	for k in ["manos", "sarri", "vergou", "maria"]: Person.body_of(k)      # έτοιμα από την αρχή, να μην κομπιάζει όταν εμφανίζονται
 	title(); app.count("open")
+	if OS.has_feature("web"): get_window().size_changed.connect(_turned)
 
 func merge_opt(o: Dictionary) -> void:
 	for k in opt:
@@ -100,7 +101,13 @@ func _notification(what: int) -> void:
 		elif hud.screen == "pause": _pressed("resume")
 		elif hud.screen in MENUS or hud.screen == "chapters": _pressed("back")
 		elif hud.screen == "title": get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("web") and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
 	elif what == NOTIFICATION_APPLICATION_PAUSED and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
+
+## Browser: αν γυρίσεις το κινητό όρθιο, η σελίδα ζητά να το ξαναγυρίσεις και το παιχνίδι περιμένει.
+func _turned() -> void:
+	var s := get_window().size
+	if s.y > s.x and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
 
 # ---------------------------------------------------------------- ροή
 const CAUGHT := 7.2            # πόσο κρατάει το πιάσιμο αν δεν το παραλείψεις

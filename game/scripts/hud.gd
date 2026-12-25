@@ -297,13 +297,15 @@ func _settings() -> void:
 	_stepper("sens", Rect2(x, 291, w, 66), "Ταχύτητα ματιάς", str(o.sens))
 	_stepper("size", Rect2(x, 369, w, 66), "Μέγεθος γραμμάτων", L10n.t(["Κανονικό", "Μεγάλο", "Πολύ μεγάλο"][o.size]))
 	btn("voices", Rect2(x, 447, w, 66), "Φωνές: ανοιχτές" if o.voice else "Φωνές: κλειστές", 34, f, CREAM, 4)
-	btn("vib", Rect2(x, 525, (w - 12) / 2, 66), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 30, f, CREAM, 4); btn("calm", Rect2(x + (w + 12) / 2, 525, (w - 12) / 2, 66), "Τρομάρες: λιγότερες" if o.calm else "Τρομάρες: όλες", 30, f, CREAM, 4)
+	var web := OS.has_feature("web"); if not web: btn("vib", Rect2(x, 525, (w - 12) / 2, 66), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 30, f, CREAM, 4)
+	btn("calm", Rect2(x if web else x + (w + 12) / 2, 525, w if web else (w - 12) / 2, 66), "Τρομάρες: λιγότερες" if o.calm else "Τρομάρες: όλες", 30, f, CREAM, 4)
+	var up := 78 if web else 0
 	btn("stats", Rect2(x2, 135, w, 66), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
-	btn("download" if m.app.update_ready else "update", Rect2(x2, 213, w, 66), "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
-	btn("export", Rect2(x2, 291, (w - 12) / 2, 66), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, 291, (w - 12) / 2, 66), "Επαναφορά", 30, f, CREAM, 4)
-	btn("feedback", Rect2(x2, 369, w, 66), "Στείλε σχόλια", 34, f, CREAM, 4)
-	btn("privacy", Rect2(x2, 447, w, 66), "Απόρρητο", 34, f, CREAM, 4)
-	btn("delete", Rect2(x2, 525, w, 66), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
+	if not web: btn("download" if m.app.update_ready else "update", Rect2(x2, 213, w, 66), "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
+	btn("export", Rect2(x2, 291 - up, (w - 12) / 2, 66), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, 291 - up, (w - 12) / 2, 66), "Επαναφορά", 30, f, CREAM, 4)
+	btn("feedback", Rect2(x2, 369 - up, w, 66), "Στείλε σχόλια", 34, f, CREAM, 4)
+	btn("privacy", Rect2(x2, 447 - up, w, 66), "Απόρρητο", 34, f, CREAM, 4)
+	btn("delete", Rect2(x2, 525 - up, w, 66), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
 	txt(note if note != "" else m.app.update_msg, Vector2(size.x / 2, 644), 32, Color(1, .75, .45), HORIZONTAL_ALIGNMENT_CENTER)
 	txt(L10n.t("Έκδοση %s") % App.VERSION, Vector2(size.x - 24, size.y - 24), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -359,9 +361,9 @@ func menu(a: PackedStringArray) -> bool:
 		"calm": o.calm = not o.calm
 		"update": note = ""; m.app.check_update()
 		"download": m.app.download()
-		"export": DisplayServer.clipboard_set(m.app.export_code()); note = "Ο κωδικός αντιγράφηκε. Φύλαξέ τον κάπου."
+		"export": note = m.app.copy_out(m.app.export_code(), "Ο κωδικός αντιγράφηκε. Φύλαξέ τον κάπου.")
 		"import":
-			pending = m.app.read_code(DisplayServer.clipboard_get())
+			pending = m.app.read_code(m.app.paste_in())
 			if pending.is_empty(): note = "Αντίγραψε πρώτα τον κωδικό και μετά πάτα «Επαναφορά»."
 			else: ask = "import"; screen = "confirm"
 		"delete": ask = "delete"; screen = "confirm"

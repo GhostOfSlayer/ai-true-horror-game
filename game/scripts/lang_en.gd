@@ -341,6 +341,8 @@ const T := {
 	"Στον χάρτη πατάς δωμάτιο για να σε οδηγήσει το βέλος, ή τηλέφωνο για να χτυπήσει και να το τραβήξεις εκεί.": "On the map, tap a room to have the arrow lead you, or a phone to make it ring and draw it there.",
 	"Ό,τι πεις στο τηλέφωνο, το μαθαίνει. Πρόσεχε ποιον πιστεύεις.": "Whatever you say on the phone, it learns. Be careful who you believe.",
 	"Το παιχνίδι δεν ζητάει όνομα, email ή λογαριασμό και δεν έχει διαφημίσεις. Η πρόοδός σου μένει στο κινητό.": "The game asks for no name, email or account and has no ads. Your progress stays on your phone.",
+	"Κράτα πατημένο, «Επιλογή όλων» και «Αντιγραφή».": "Press and hold, then Select All and Copy.",
+	"Κάνε επικόλληση τον κωδικό εδώ.": "Paste the code here.",
 	"Μικρόφωνο: αν δεχτείς, η φράση σου γράφεται μόνο στο κινητό και σβήνεται στη νέα βάρδια και στο τέλος. Δεν στέλνεται πουθενά.": "Microphone: if you allow it, your phrase is recorded only on your phone and deleted on a new shift and at the end. It is never sent anywhere.",
 	"Ανώνυμη μέτρηση (GoatCounter): μόνο ότι άνοιξε το παιχνίδι, ξεκίνησε βάρδια ή φάνηκε ένα τέλος. Κλείνει από τις Ρυθμίσεις.": "Anonymous counting (GoatCounter): only that the game was opened, a shift was started or an ending was reached. You can turn it off in Settings.",
 	"Σχόλια: στέλνονται μόνο όταν πατήσεις «Αποστολή», και βλέπεις πριν τι περιέχουν.": "Feedback: sent only when you tap \"Send\", and you see beforehand what it contains.",
