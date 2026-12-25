@@ -297,7 +297,7 @@ func _settings() -> void:
 	_stepper("sens", Rect2(x, 291, w, 66), "Ταχύτητα ματιάς", str(o.sens))
 	_stepper("size", Rect2(x, 369, w, 66), "Μέγεθος γραμμάτων", L10n.t(["Κανονικό", "Μεγάλο", "Πολύ μεγάλο"][o.size]))
 	btn("voices", Rect2(x, 447, w, 66), "Φωνές: ανοιχτές" if o.voice else "Φωνές: κλειστές", 34, f, CREAM, 4)
-	btn("vib", Rect2(x, 525, w, 66), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 34, f, CREAM, 4)
+	btn("vib", Rect2(x, 525, (w - 12) / 2, 66), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 30, f, CREAM, 4); btn("calm", Rect2(x + (w + 12) / 2, 525, (w - 12) / 2, 66), "Τρομάρες: λιγότερες" if o.calm else "Τρομάρες: όλες", 30, f, CREAM, 4)
 	btn("stats", Rect2(x2, 135, w, 66), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
 	btn("download" if m.app.update_ready else "update", Rect2(x2, 213, w, 66), "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
 	btn("export", Rect2(x2, 291, (w - 12) / 2, 66), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, 291, (w - 12) / 2, 66), "Επαναφορά", 30, f, CREAM, 4)
@@ -356,6 +356,7 @@ func menu(a: PackedStringArray) -> bool:
 		"voices": o.voice = not o.voice
 		"vib": o.vib = not o.vib; m.buzz(60)
 		"stats": o.stats = not o.stats
+		"calm": o.calm = not o.calm
 		"update": note = ""; m.app.check_update()
 		"download": m.app.download()
 		"export": DisplayServer.clipboard_set(m.app.export_code()); note = "Ο κωδικός αντιγράφηκε. Φύλαξέ τον κάπου."
@@ -376,7 +377,7 @@ func menu(a: PackedStringArray) -> bool:
 			elif box and box.text.strip_edges() == "": note = "Γράψε πρώτα ένα σχόλιο."
 		_: return false
 	m.sfx.play("tap")
-	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats"]: m.apply_opt(); m._write_opt()
+	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats", "calm"]: m.apply_opt(); m._write_opt()
 	return true
 
 func _end() -> void:

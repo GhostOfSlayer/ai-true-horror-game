@@ -31,6 +31,10 @@ func run() -> void:
 	await go("monwalk", 9, 9.2, 0.0, 0.0, func(): g.sub.place(Plan.pos(Vector2i(9, 7)), "script", 0.0); g.sub.go(Plan.pos(Vector2i(9, 9)), 1.8, "script"))
 	await go("monhunt", 9, 9.6, 0.0, 0.0, func(): g.sub.place(Plan.pos(Vector2i(9, 7)) - Vector3(0, 0, 1.0), "script", 0.0); g.sub.go(Plan.pos(Vector2i(9, 9)), 3.4, "script"))
 	await go("grab", 9, 10.0, 0.0, 0.0, func(): g.g = g.fresh(); g.has_torch = true; g.sub.place(g.pos, "stand", 0.0); g.state = "caught"; g.ct = 0.0; g._caught(.4); g.ct = .1)
+	for i in 3: await go("lunge%d" % i, 9, 10.0, 0.0, 0.0, func(): g.g = g.fresh(); g.has_torch = true; g.sub.place(g.pos, "stand", 0.0); g.state = "caught"; g.ct = [.1, .2, .6][i] - .75; g._caught(.05))
+	await go("s_pipe", 9, 13.6, 0.0, -.2, func(): g.scares.play("pipe"); for i in 9: g.scares._run(.05))
+	await go("s_lamp", 9, 10.9, 0.0, .15, func(): g.scares.play("lamp"); g.scares._run(.05))
+	await go("s_figure", 9, 13.6, 0.0, 0.0, func(): g.scares.play("figure"))
 	await go("people", 9, 10.0, 0.0, -.08, func():
 		for i in 4: g.add_person(["manos", "sarri", "vergou", "maria"][i], i == 2, Plan.pos(Vector2i(9, 9)) + Vector3(-.95 + i * .63, 0, .3), 0.0))
 	await go("pback", 9, 10.0, 0.0, -.08, func():
@@ -58,6 +62,7 @@ func run() -> void:
 	await go("u_file", 9, 12, 0.4, 0.0, func(): g.hud.file_text = Data.FILE_IT; g.hud.file_note = Data.FILE_IT_NOTE; g.hud.screen = "file")
 	await go("u_file2", 9, 12, 0.4, 0.0, func(): g.hud.file_text = Data.FILE_TRY; g.hud.file_note = Data.FILE_TRY_NOTE; g.hud.screen = "file")
 	await go("u_pause", 9, 12, 0.4, 0.0, func(): g.hud.screen = "pause")
+	await go("u_set", 9, 12, 0.4, 0.0, func(): g.hud.screen = "settings")
 	await go("u_rec", 12.25, 12.2, 0.0, -.25, func(): g.hud.rec = true; g.hud.rec_level = .7; g.hud.use_label = "ΚΡΑΤΑ ΚΑΙ ΠΕΣ ΤΟ"; g.hud.use_hold = 5.0; g.hud.hint = "Δεν ακούστηκε. Κράτα το κουμπί όση ώρα μιλάς.")
 	await go("u_teach", 9, 12, 0.0, 0.0, func(): g.hud.show_stick = true; g.hud.teach = "sneak"; g.hud.show_map = true; g.hud.show_line = true; g.hud.objective = "Φέρε τη Σαρρή στο ασανσέρ."; g.hud.speaker = "ΔΡ. ΣΑΡΡΗ"; g.hud.line = Data.L.s3[1]; g.hud.line_t = 99.0; g.goal = Plan.pos(Vector2i(3, 3)))
 	await go("u_two", 9, 13.0, PI, -.05, func():

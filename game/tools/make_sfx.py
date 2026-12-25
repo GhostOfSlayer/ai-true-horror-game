@@ -92,3 +92,22 @@ t=T(.5); save('off',echo(np.where(t<.12,np.sin(2*np.pi*110*t),0)*2+click(2600,.5
 t=T(7.); hb=sum(np.sin(2*np.pi*f*t*(1+.004*np.sin(2*np.pi*.19*t*k)))*a for k,(f,a) in enumerate(((65.4,1),(98.3,.5),(130.1,.45),(155.7,.35),(233.4,.15)),1)); save('hope',loop(hb*(.7+.3*np.sin(2*np.pi*.14*t)),.9),.4)
 for i in range(3):
     t=T(1.8); f=R.uniform(180,420); g=reson(np.where(t<.004,1.,0.)+R.normal(size=t.size)*.002,f,9)+reson(np.where(t<.004,1.,0.),f*2.71,16)*.6; save(f'metal{i}',echo(g/np.abs(g).max()*np.exp(-t*2.2),tail=1.4),.6)
+# ---------- τρομάρες ----------
+# κραυγή: δύο φωνές που ανεβαίνουν παράφωνα, τρίξιμο και χτύπημα, κορεσμένα για να ακούγονται δυνατά
+t=T(1.5); n=t.size; wob=1+lp(R.normal(size=n),60)*5
+sc=sum(np.sign(np.sin(2*np.pi*np.cumsum(f*(1+.5*np.minimum(t/.12,1)+.04*np.sin(2*np.pi*31*t))*wob)/SR))*a for f,a in ((410,1),(437,.9),(820,.5),(1230,.35)))
+sc=bp(sc,500,5200)*(.7+.3*np.sign(np.sin(2*np.pi*73*t)))+bp(R.normal(size=n),1200,6500)*1.3+np.sin(2*np.pi*55*t)*np.exp(-t*3)*4
+save('scream',np.tanh(sc*2.6)*np.minimum(1,t/.006)*np.minimum(1,(1.5-t)/.35),.99)
+# σωλήνας στο πάτωμα
+def clang(d,fs,dec):
+    t=T(d); return sum(np.sin(2*np.pi*f*t)*np.exp(-t*dec*(1+i*.4)) for i,f in enumerate(fs))+bp(R.normal(size=t.size),500,7000)*np.exp(-t*30)*3
+c=clang(1.3,(233,601,1147,1873,2741),3.5); c2=clang(1.3,(241,619,1171,1931),6); k=int(.19*SR); c[k:]+=c2[:-k]*.5
+save('crash',np.tanh(echo(c,tail=.8)*1.1),.97)
+# λάμπα που σκάει: κρότος, γυαλιά, ρεύμα
+t=T(1.1); br=bp(R.normal(size=t.size),900,9000)*(np.exp(-t*45)*4+(R.random(t.size)<.01)*np.exp(-t*4)*6)+np.sign(np.sin(2*np.pi*100*t))*np.exp(-t*7)*(R.random(t.size)<.7)+np.sin(2*np.pi*70*t)*np.exp(-t*25)*4
+save('burst',np.tanh(br*1.2),.97)
+# πόρτα που βροντάει τρεις φορές
+t=T(1.0); bg=np.zeros(t.size)
+for s,g in ((0,1),(.2,.75),(.37,.9)):
+    q=T(.45); h=np.sin(2*np.pi*(78-40*q)*q)*np.exp(-q*11)*3+lp(R.normal(size=q.size),600)*np.exp(-q*18)*5+reson(np.where(q<.003,1.,0.),310,14)*9*np.exp(-q*8); i=int(s*SR); bg[i:i+h.size]+=h*g
+save('bang',np.tanh(echo(bg,tail=.8)),.97)

@@ -324,6 +324,8 @@ const T := {
 	"Φωνές: κλειστές": "Voices: off",
 	"Δόνηση: ναι": "Vibration: on",
 	"Δόνηση: όχι": "Vibration: off",
+	"Τρομάρες: όλες": "Scares: all",
+	"Τρομάρες: λιγότερες": "Scares: fewer",
 	"Ανώνυμη μέτρηση: ναι": "Anonymous counting: on",
 	"Ανώνυμη μέτρηση: όχι": "Anonymous counting: off",
 	"Κατέβασε τη νέα έκδοση": "Download the new version",
