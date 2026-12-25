@@ -163,7 +163,7 @@ func _play() -> void:
 	if dark > 0: draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, dark))
 	if big != "": txt(big, Vector2(size.x / 2, size.y * .47), 62, big_col, HORIZONTAL_ALIGNMENT_CENTER)
 	if m.state == "caught" and m.ct > 1.2: hot.append([Rect2(Vector2.ZERO, size), "again"]); txt("Πάτα για να συνεχίσεις", Vector2(size.x / 2, size.y - 50), 34, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_CENTER)
-	if dark > .98: return
+	if dark > .98 or m.state == "caught": return     # τίποτα πάνω στο πρόσωπο του τέρατος
 	if whisper_t > 0 and line == "" and choices.is_empty(): txt(whisper, Vector2(size.x / 2, size.y * .66), 44, Color(.95, .32, .22, minf(1, whisper_t) * .95), HORIZONTAL_ALIGNMENT_CENTER, -1, hand)
 	# στόχος
 	if objective != "":

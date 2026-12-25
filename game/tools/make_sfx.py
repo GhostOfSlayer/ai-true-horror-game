@@ -97,7 +97,7 @@ for i in range(3):
 t=T(1.5); n=t.size; wob=1+lp(R.normal(size=n),60)*5
 sc=sum(np.sign(np.sin(2*np.pi*np.cumsum(f*(1+.5*np.minimum(t/.12,1)+.04*np.sin(2*np.pi*31*t))*wob)/SR))*a for f,a in ((410,1),(437,.9),(820,.5),(1230,.35)))
 sc=bp(sc,500,5200)*(.7+.3*np.sign(np.sin(2*np.pi*73*t)))+bp(R.normal(size=n),1200,6500)*1.3+np.sin(2*np.pi*55*t)*np.exp(-t*3)*4
-save('scream',np.tanh(sc*2.6)*np.minimum(1,t/.006)*np.minimum(1,(1.5-t)/.35),.99)
+save('scream',np.tanh(sc/np.abs(sc).max()*3.2)*np.minimum(1,t/.006)*np.minimum(1,(1.5-t)/.35),.99)
 # σωλήνας στο πάτωμα
 def clang(d,fs,dec):
     t=T(d); return sum(np.sin(2*np.pi*f*t)*np.exp(-t*dec*(1+i*.4)) for i,f in enumerate(fs))+bp(R.normal(size=t.size),500,7000)*np.exp(-t*30)*3
