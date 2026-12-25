@@ -11,6 +11,7 @@ var sfx: Sfx
 var story: Story
 var app: App
 var mic: Mic
+var scares: Scares
 var cam: Camera3D
 var torch: SpotLight3D
 var face: OmniLight3D
@@ -22,7 +23,7 @@ var uses: Array = []
 var state := "title"            # title, play, caught, end
 var g := {}
 const MENUS := ["pause", "settings", "how", "privacy", "confirm", "feedback"]
-var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true}
+var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true, "calm": false}
 var pos := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
@@ -63,6 +64,7 @@ func _ready() -> void:
 	fill = OmniLight3D.new(); fill.light_color = Color(1, .9, .78); fill.omni_range = 3.2; fill.light_energy = .22; fill.light_specular = 0.0; cam.add_child(fill)
 	var dust := CPUParticles3D.new(); dust.amount = 36; dust.lifetime = 7; dust.preprocess = 7; dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; dust.emission_box_extents = Vector3(2, 1.2, 2.5); dust.gravity = Vector3(0, -.01, 0); dust.initial_velocity_max = .06; dust.position = Vector3(0, 0, -2.6)
 	var qm := QuadMesh.new(); qm.size = Vector2(.011, .011); var dm := Kit.glow(Color(.5, .42, .32)); dm.albedo_texture = Kit.tex("halo"); dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; dm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; qm.material = dm; dust.mesh = qm; cam.add_child(dust)
+	scares = Scares.new(); scares.m = self; add_child(scares)
 	var cl := CanvasLayer.new(); add_child(cl); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
 	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .5 + ln * .35) * (1.0 - v), v * .86 + .04 + fear * .04 + ln * .28); }"
@@ -113,6 +115,7 @@ func title() -> void:
 func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
 func reset() -> void:
+	scares.reset()
 	if story: story.queue_free(); story = null
 	for p in people: p.queue_free()
 	people.clear(); uses.clear(); sub.hide_away(); sub.auto_roam = true; sub.kill = true; sub.body.visible = true; sub.deaf = 0; sub.heat = 0; sub.help = help(); sfx.stop_loops(); mic.stop(); hud.clear(); hud.dark = 0; world.power = "on"; world.set_window("dark"); world.lift_glow(false)
@@ -147,7 +150,9 @@ func help() -> int: return clampi(int(g.get("stuck", 0)) - 1, 0, 4)
 func caught(how := "") -> void:
 	if state != "play" or frozen: return
 	caught_by = how if how != "" else sub.mode
-	_face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", 1.0); sfx.play("sting", 1.0, 1.35); buzz(500)
+	scares.stop(); _face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", 1.0); sfx.play("sting", 1.0, 1.35)
+	if opt.calm: buzz(500)
+	else: sfx.loop("dread", 0.0); sfx.play("scream", 1.4); sfx.play("crash", .8, .7); buzz(900)
 
 ## Πόσο ελεύθερος χώρος υπάρχει μπροστά, ως 2 μέτρα.
 func _free(a: float) -> float:
@@ -266,7 +271,7 @@ func step(d: float) -> void:
 	if state == "play" and hud.screen != "file": 
 		_control(d); ring_cd = maxf(0, ring_cd - d); story.step(d)
 		if state != "play": return
-		sub.step(d, pos, vel, still_for); _use(d); _bodies(d); _warn()
+		sub.step(d, pos, vel, still_for); _use(d); _bodies(d); _warn(); scares.step(d)
 	elif state == "caught": _caught(d)
 	elif state == "title": yaw = PI / 2 - .1 + sin(t * .13) * .05; sub.step(d, pos, 0, 9)
 	for p in people:
@@ -350,8 +355,15 @@ func _warn() -> void:
 	if (sub.position - pos).length() < 7.5 and plan.sees(sub.position, pos): story.hint("Σταμάτα. Μην κουνηθείς.", 1.5)
 
 func _caught(d: float) -> void:
-	ct += d; var fw := Vector3(-sin(yaw), 0, -cos(yaw)); sub.position = Vector3(pos.x, EYE - 2.24, pos.z) + fw * maxf(1.02, 1.5 - ct * 1.4); sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub.t += d; sub.grab = true; sub._pose(d, 0)
-	pitch = lerpf(pitch, 0.0, minf(1, d * 14)); var sk := .02 if ct < .8 else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk); torch.visible = ct < .8 and fmod(ct, .12) < .08; face.light_energy = 1.5 if ct < .9 else 0.0
+	ct += d; var fw := Vector3(-sin(yaw), 0, -cos(yaw)); var wild: bool = not opt.calm
+	# ορμάει πάνω σου: από τα δύο μέτρα στα μούτρα σου σε ένα πέμπτο του δευτερολέπτου
+	var far: float = lerpf(2.0, .5, minf(1.0, pow(ct / .2, 2))) - maxf(0.0, ct - .2) * .08 if wild else maxf(1.02, 1.5 - ct * 1.4)
+	sub.position = Vector3(pos.x, EYE - 2.24, pos.z) + fw * far; sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub.t += d * (2.5 if wild else 1.0); sub.grab = true; sub._pose(d, 0)
+	if wild:       # το κεφάλι του στο ύψος των ματιών σου, όποια στάση κι αν έχει
+		var head: Vector3 = sub.sk.global_transform * sub.sk.get_bone_global_pose(sub.sk.find_bone("head")).origin
+		sub.position += Vector3(pos.x, EYE + .12, pos.z) + fw * far - head
+	pitch = lerpf(pitch, 0.0, minf(1, d * 14)); var sk := (.075 if wild else .02) if ct < (.95 if wild else .8) else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk)
+	torch.visible = ct < (.95 if wild else .8) and fmod(ct, .12) < (.1 if wild else .08); face.light_energy = (2.4 if wild else 1.5) if ct < .95 else 0.0
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
 	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; hud.big = "«%s»" % L10n.t(Data.P[g.p]); sfx.say("it", L10n.t(Data.P[g.p]), opt.voice)
