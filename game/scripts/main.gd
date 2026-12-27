@@ -43,6 +43,7 @@ var frozen := false
 var t := 0.0
 var caught_by := ""
 var ct := 0.0                   # χρόνος μέσα στο caught
+var roll := 0.0                 # γέρσιμο της κάμερας όσο σε κρατάει
 var blink := 0.0
 var torch_k := 1.0
 var heart := 0.0
@@ -119,7 +120,7 @@ func title() -> void:
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18)
 
-func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
+func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "said": [], "quoted": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
 func reset() -> void:
 	scares.reset()
@@ -157,9 +158,21 @@ func help() -> int: return clampi(int(g.get("stuck", 0)) - 1, 0, 4)
 func caught(how := "") -> void:
 	if state != "play" or frozen: return
 	caught_by = how if how != "" else sub.mode
+	roll = 0.0
 	scares.stop(); _face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", .3); sfx.play("sting", .3, 1.35)
 	if opt.calm: buzz(500)
 	else: sfx.loop("dread", 0.0); sfx.play("scream", .55); sfx.play("crash", .2, .7); buzz(900)
+
+## Γωνία σε κάθε πιάσιμο της βάρδιας: [κοίταγμα πάνω/κάτω, γέρσιμο]. Ίσια, γερτά, από ψηλά, από χαμηλά.
+const ANGLES := [[0.0, 0.0], [0.0, .38], [.42, -.12], [-.36, .14]]
+
+## Τι σου λέει όταν σε πιάνει: κάτι που είπες στο τηλέφωνο και δεν το έχει ξαναπεί. Αλλιώς το πιο παλιό.
+func death_line() -> String:
+	var pool: Array = [Data.P[g.p]] + g.said
+	var best: String = pool[0]
+	for s: String in pool:
+		if g.quoted.find(s) < g.quoted.find(best): best = s
+	g.quoted.erase(best); g.quoted.append(best); return best
 
 ## Πόσο ελεύθερος χώρος υπάρχει μπροστά, ως 2 μέτρα.
 func _free(a: float) -> float:
@@ -285,7 +298,7 @@ func step(d: float) -> void:
 		var ds: float = (sub.position - p.position).length() if sub.mode != "off" and sub.body.visible and plan.sees(sub.position, p.position) else 99.0
 		p.scared = clampf((11.0 - ds) / 7.0, 0, 1); p.step(d, pos, trail, has_torch and torch.visible and aim(p.mask_pos()) < .3 and (p.position - pos).length() < 6); _make_way(p, d)
 	_ambient(d); world.step(d, pos)
-	cam.position = Vector3(pos.x, EYE + sin(bob * 2) * .03, pos.z); cam.rotation = Vector3(pitch, yaw, sin(bob) * .006)
+	cam.position = Vector3(pos.x, EYE + sin(bob * 2) * .03, pos.z); cam.rotation = Vector3(pitch, yaw, sin(bob) * .006 + (roll if state == "caught" else 0.0))
 
 func _control(d: float) -> void:
 	var k = (1.1 + opt.sens * .42) / maxf(hud.size.x, 1.0); yaw -= hud.look.x * k * 1.25; pitch = clampf(pitch - hud.look.y * k, -1.0, .9); hud.look = Vector2.ZERO
@@ -363,17 +376,18 @@ func _warn() -> void:
 
 func _caught(d: float) -> void:
 	ct += d; var fw := Vector3(-sin(yaw), 0, -cos(yaw)); var wild: bool = not opt.calm
+	var v: int = int(g.deaths) % ANGLES.size(); var tilt: float = ANGLES[v][0]; roll = ANGLES[v][1] * minf(1.0, ct / .15)
 	# ορμάει πάνω σου: από τα δύο μέτρα στα μούτρα σου σε ένα πέμπτο του δευτερολέπτου
 	var far: float = lerpf(2.0, .5, minf(1.0, pow(ct / .2, 2))) - maxf(0.0, ct - .2) * .08 if wild else maxf(1.02, 1.5 - ct * 1.4)
 	sub.position = Vector3(pos.x, EYE - 2.24, pos.z) + fw * far; sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub.t += d * (2.5 if wild else 1.0); sub.grab = true; sub._pose(d, 0)
-	if wild:       # το κεφάλι του στο ύψος των ματιών σου, όποια στάση κι αν έχει
+	if wild or tilt != 0.0:       # το κεφάλι του εκεί που κοιτάς, όποια στάση κι αν έχει
 		var head: Vector3 = sub.sk.global_transform * sub.sk.get_bone_global_pose(sub.sk.find_bone("head")).origin
-		sub.position += Vector3(pos.x, EYE + .12, pos.z) + fw * far - head
-	pitch = lerpf(pitch, 0.0, minf(1, d * 14)); var sk := (.075 if wild else .02) if ct < (.95 if wild else .8) else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk)
+		sub.position += Vector3(pos.x, EYE + .12 * cos(tilt), pos.z) + (fw * cos(tilt) + Vector3.UP * sin(tilt)) * far - head
+	pitch = lerpf(pitch, tilt, minf(1, d * 14)); var sk := (.075 if wild else .02) if ct < (.95 if wild else .8) else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk)
 	torch.visible = ct < (.95 if wild else .8) and fmod(ct, .12) < (.1 if wild else .08); face.light_energy = (2.4 if wild else 1.5) if ct < .95 else 0.0
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
-	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; hud.big = "«%s»" % L10n.t(Data.P[g.p]); sfx.say("it", L10n.t(Data.P[g.p]), opt.voice)
+	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; var said := L10n.t(death_line()); hud.big = "«%s»" % said; sfx.say("it", said, opt.voice)
 	if ct > 4.4 and ct - d <= 4.4: hud.big_col = Hud.CREAM; hud.big = Data.tip(caught_by, int(g.stuck))
 	if ct > CAUGHT:
 		g.deaths += 1; g.stuck += 1; g.known = g.base.duplicate()

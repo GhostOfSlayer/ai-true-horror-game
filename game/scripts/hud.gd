@@ -185,8 +185,8 @@ func _play() -> void:
 		if on and loud and teach_noise(): draw_arc(c, R + 12 + fmod(t * 70, 34), 0, TAU, 48, Color(RED, .5 * (1 - fmod(t * 70, 34) / 34)), 3, true)
 	if teach == "look" and looked < 1.0:
 		var q := Vector2(size.x * .73, size.y * .52); draw_line(q - Vector2(130, 0), q + Vector2(130, 0), Color(CREAM, .3), 4); draw_circle(q + Vector2(sin(t * 2.4) * 110, 0), 38, Color(CREAM, .6)); _tip("Σύρε εδώ για να κοιτάξεις γύρω", q - Vector2(0, 70))
-	if teach == "move" and moved < 1.5: _tip("Σύρε εδώ για να περπατήσεις", Vector2(maxf(origin.x if move_id >= 0 else 230.0, 300), size.y - 200 - R - 30))
-	if teach == "sneak": _tip("Λίγο: σιγά.   Τέρμα: σε ακούει.", Vector2(330, size.y - 200 - R - 30))
+	if teach == "move" and moved < 1.5: _stick_tip("Σύρε εδώ για να περπατήσεις")
+	if teach == "sneak": _stick_tip("Λίγο: σιγά.   Τέρμα: σε ακούει.")
 	if hint != "":
 		var hp := int(46 * scale_k); var full := L10n.t(hint); var most := minf(1100, size.x - 160)
 		var box_ := sofia.get_multiline_string_size(full, HORIZONTAL_ALIGNMENT_CENTER, most, hp); var one := sofia.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, hp).x
@@ -205,7 +205,19 @@ func _play() -> void:
 	_dialogue()
 
 func teach_noise() -> bool: return m.noise_matters
-func _tip(s: String, p: Vector2) -> void: txt(s, p, 38, CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+## Οδηγία σε πλαίσιο. Το p είναι το κάτω μέσο του. Τα τρία κενά αλλάζουν γραμμή.
+func _tip(s: String, p: Vector2) -> void:
+	var px := int(50 * minf(scale_k, 1.15)); var rows := L10n.t(s).split("   "); var w := 0.0
+	for row in rows: w = maxf(w, sofia.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+	var lh := px * 1.15; var box := Rect2(clampf(p.x - w / 2 - 24, 20, size.x - w - 68), p.y - rows.size() * lh - 20, w + 48, rows.size() * lh + 20)
+	draw_rect(box, Color(.05, .03, .03, .8))
+	for i in rows.size(): txt(rows[i], Vector2(box.get_center().x, box.position.y + px + 4 + i * lh), px, CREAM, HORIZONTAL_ALIGNMENT_CENTER, -1, null, false)
+
+## Πάνω από το χειριστήριο, πιο ψηλά και από τον κόκκινο κύκλο του θορύβου. Αν ο αντίχειρας είναι ψηλά, δίπλα του.
+func _stick_tip(s: String) -> void:
+	var c := origin if move_id >= 0 else Vector2(230, size.y - 200)
+	var y := c.y - R - 56
+	_tip(s, Vector2(c.x, y) if y > 330 else Vector2(c.x + R + 330, c.y))
 
 func _rec() -> void:
 	var w := 860.0; var r := Rect2(size.x / 2 - w / 2, size.y * .27, w, 250); draw_rect(r, Color(.03, .02, .02, .86)); txt("«Εδώ κέντρο. Σας ακούω.»", Vector2(size.x / 2, r.position.y + 84), 68, CREAM, HORIZONTAL_ALIGNMENT_CENTER)
