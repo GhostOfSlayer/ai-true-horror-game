@@ -75,7 +75,8 @@ func choose(opts: Array, secs := 0.0) -> int:
 	m.hud.choices = []; m.hud.choice_left = -1; m.sfx.play("tap"); return picked
 
 ## Λες κάτι: φαίνεται, και το ακούει.
-func me(s: String) -> void:
+func me(s: String, on_phone := false) -> void:
+	if on_phone and not s in m.g.said: m.g.said.append(s)
 	m.hud.speaker = "ΕΣΥ"; m.hud.line = s; m.hud.line_t = 9; m.sub.hear(m.pos, 7.0); await wait(1.3); m.hud.line = ""; m.hud.speaker = ""
 
 func answer(label := "ΣΗΚΩΣΕ ΤΟ") -> void:
@@ -195,9 +196,9 @@ func _open_when(u: Dictionary, r: String) -> void: await done(u); open(r)
 ## Δοκιμή γραμμής με το μικρόφωνο. Αν δεν θέλει ή δεν γίνεται, η ιστορία συνεχίζει ίδια.
 func _line_test() -> void:
 	var c := await choose(["Μίλα στο μικρόφωνο", "Συνέχισε χωρίς φωνή"])
-	if c != 0: await me("Εδώ κέντρο. Σας ακούω."); await talk("t3"); return
+	if c != 0: await me("Εδώ κέντρο. Σας ακούω.", true); await talk("t3"); return
 	m.mic.ask(); await until(func(): return m.mic.allowed(), 25)
-	if not m.mic.allowed(): await me("Εδώ κέντρο. Σας ακούω."); await talk("t3"); return
+	if not m.mic.allowed(): await me("Εδώ κέντρο. Σας ακούω.", true); await talk("t3"); return
 	m.mic.arm(); m.hud.rec = true; var ok := false
 	for tries in 2:
 		var u: Dictionary = m.use(null, "ΚΡΑΤΑ ΚΑΙ ΠΕΣ ΤΟ", 99.0); var held := 0.0
@@ -213,7 +214,8 @@ func _line_test() -> void:
 		u.done = true; m.hud.holding = false; ok = m.mic.finish()
 		if ok: break
 		if tries == 0: hint("Δεν ακούστηκε. Κράτα το κουμπί όση ώρα μιλάς.", 3.5)
-	m.hud.rec = false; m.mic.stop(); await talk("t2" if ok else "t3")
+	m.hud.rec = false; m.mic.stop(); if ok: m.g.said.append("Εδώ κέντρο. Σας ακούω.")
+	await talk("t2" if ok else "t3")
 
 func _prove(p: Person, bad: String, good: String) -> void:
 	var opts := [[Data.P[m.g.p], bad], ["Με έστειλε η Μαρία.", "m2y"], ["Πεινάω.", good]]; opts.shuffle()
@@ -240,9 +242,9 @@ func _steps(p: Person) -> void:
 func ch_sarri() -> void:
 	gear(); start_gates(); m.world.set_gate("west", false, true); m.world.snap_door("K", true)
 	if fresh_ck: stand(9, 13.9, 0)
-	await wait(1.2); await answer(); gate("mid", true); await talk("r10"); await talk("s1"); var c := await choose(["Πείτε μου κάτι που δεν έχει ακουστεί.", "Τι έχετε γύρω σας;"]); await me(["Πείτε μου κάτι που δεν έχει ακουστεί.", "Τι έχετε γύρω σας;"][maxi(0, c)]); await talk("s2b" if c == 1 else "s2a")
+	await wait(1.2); await answer(); gate("mid", true); await talk("r10"); await talk("s1"); var c := await choose(["Πείτε μου κάτι που δεν έχει ακουστεί.", "Τι έχετε γύρω σας;"]); await me(["Πείτε μου κάτι που δεν έχει ακουστεί.", "Τι έχετε γύρω σας;"][maxi(0, c)], true); await talk("s2b" if c == 1 else "s2a")
 	await talk("s3"); await talk("s4"); await talk("s5"); await talk("s6c")
-	var o := ["Η Μαρία πίνει τον καφέ της σκέτο.", "Όχι από το τηλέφωνο."]; c = maxi(0, await choose(o)); await me(o[c]); if c == 0: learn("coffee")
+	var o := ["Η Μαρία πίνει τον καφέ της σκέτο.", "Όχι από το τηλέφωνο."]; c = maxi(0, await choose(o)); await me(o[c], true); if c == 0: learn("coffee")
 	await talk(["s6a", "s6b"][c])
 
 func ch_key() -> void:
@@ -325,7 +327,7 @@ func ch_lines() -> void:
 		for w in order: await talk(w + "2", null, no[w])
 		var qs := [["Πώς σε λένε;", "3"], ["Ποιον ξέρεις εδώ κάτω;", "4"], ["Τι σου έδωσε το πρωί η γιατρός;", "5"], ["Πώς είσαι;", "6"]]; qs.shuffle()
 		for i in 2:
-			hint("Δύο ερωτήσεις." if i == 0 else "Μία ακόμα."); var c := maxi(0, await choose(qs.map(func(q): return q[0]))); hint(""); var q: Array = qs[c]; qs.remove_at(c); await me(q[0])
+			hint("Δύο ερωτήσεις." if i == 0 else "Μία ακόμα."); var c := maxi(0, await choose(qs.map(func(q): return q[0]))); hint(""); var q: Array = qs[c]; qs.remove_at(c); await me(q[0], true)
 			for w in order: await talk(w + q[1] + (["x", "y"][m.g.w % 2] if w == "b" and q[1] == "5" else ""), null, no[w])
 			if q[1] == "5": learn("apple")
 		mark("lines", "Γραμμή 1: κρεβάτια.\nΓραμμή 2: ράφια και φάκελοι." if room[order[0]] == "D" else "Γραμμή 1: ράφια και φάκελοι.\nΓραμμή 2: κρεβάτια.")
@@ -371,7 +373,7 @@ func ch_dark() -> void:
 	if fresh_ck: stand(9, 13.9, 0)
 	obj(""); await wait(1.5); power_off(); gate("east", false); await wait(2.2)
 	if not m.g.has("dark"):
-		await answer(); await talk("r13"); var o := ["Πώς ξέρω ότι είσαι άνθρωπος;", "Έρχομαι."]; var c := maxi(0, await choose(o)); await me(o[c]); await talk(["r14a", "r14b"][c]); await talk("r15"); mark("dark", 1)
+		await answer(); await talk("r13"); var o := ["Πώς ξέρω ότι είσαι άνθρωπος;", "Έρχομαι."]; var c := maxi(0, await choose(o)); await me(o[c], true); await talk(["r14a", "r14b"][c]); await talk("r15"); mark("dark", 1)
 	obj("Πήγαινε στη Μαρία, στη Γεννήτρια.", Plan.pos(Plan.DOORS.G[0]))
 	for q in [["manos", 9.3, 11.0], ["sarri", 11.0, 8.72], ["vergou", 14.0, 9.28]]: var f: Person = m.add_person(q[0], true, P(q[1], q[2]), randf() * TAU, true); f.face_player = false; f.set_meta("whisper", true)
 	roam_from(3, 9); m.sub.deaf = 6.0; _your_voice(); await done(door("G", "ΧΤΥΠΑ")); m.g.heard = 1; await _exam(); open("G"); var w: Person = m.add_person("maria", false, P(15.4, 6.9), PI / 2); dismiss()
@@ -413,7 +415,7 @@ func ch_choose() -> void:
 	m.world.set_gate("mid", false, true); m.phones_on = false; m.noise_matters = false
 	for p in m.people.duplicate(): m.drop(p)
 	friend = null; m.sub.hide_away(); power_off(); if fresh_ck: stand(12.6, 14, PI / 2)
-	m.has_torch = false; m.sfx.play("off", .8, 1.3); obj("Σταμάτησε να σε κυνηγάει. Η Μαρία δεν είναι πίσω σου."); await wait(2.6); await answer(); await talk("c1"); var co := ["Λέω τη λέξη.", "Όχι στο τηλέφωνο."]; var cc := maxi(0, await choose(co)); await me(Data.WORDS[m.g.w] + "." if cc == 0 else co[1]); if cc == 0: learn("word")
+	m.has_torch = false; m.sfx.play("off", .8, 1.3); obj("Σταμάτησε να σε κυνηγάει. Η Μαρία δεν είναι πίσω σου."); await wait(2.6); await answer(); await talk("c1"); var co := ["Λέω τη λέξη.", "Όχι στο τηλέφωνο."]; var cc := maxi(0, await choose(co)); await me(Data.WORDS[m.g.w] + "." if cc == 0 else co[1], true); if cc == 0: learn("word")
 	await talk(["c2a", "c2b"][cc]); m.sfx.play("hang", .8); m.world.power = "red"; m.world.lift_glow(true); hint("Ο φακός σου έσβησε. Σου μένουν οι ερωτήσεις.", 4.0)
 	var left := randf() < .5; var a: Person = m.add_person("maria", not left, P(9.28, 14.22), PI); var b: Person = m.add_person("maria", left, P(8.72, 14.22), PI)      # a: η αριστερή όπως τις βλέπεις από τον διάδρομο
 	for p: Person in [a, b]: p.quiet = true
