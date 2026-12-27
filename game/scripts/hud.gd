@@ -178,7 +178,7 @@ func _play() -> void:
 	# χάρτης και φορητό
 	if show_map: btn("map", Rect2(size.x - 236, 20, 210, 88), "ΧΑΡΤΗΣ", 42, CREAM if teach == "map" and fmod(t, .9) < .5 else Color(.06, .035, .035, .82), INK if teach == "map" and fmod(t, .9) < .5 else CREAM)
 	if show_line: _scope(Rect2(size.x - 236, 118, 210, 44))
-	if show_stick and not m.frozen:
+	if show_stick and not m.frozen and choices.is_empty():      # όχι κάτω από τις επιλογές διαλόγου
 		var c := origin if move_id >= 0 else Vector2(230, size.y - 200); var on := move_id >= 0; var loud := move.length() > SNEAK
 		draw_arc(c, R, 0, TAU, 48, Color(CREAM, .5 if on else .3), 4, true); draw_arc(c, R * SNEAK, 0, TAU, 40, Color(CREAM, .4 if on else .22), 2, true)
 		draw_circle(c + move * R, 46, Color(RED if on and loud and teach_noise() else CREAM, .5 if on else .22))
