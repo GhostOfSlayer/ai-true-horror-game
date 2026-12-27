@@ -311,7 +311,66 @@ func ch_escort() -> void:
 	_normal(); m.world.snap_door("L", true); m.world.key_item.visible = false; target_text = "τη Σαρρή"
 	if fresh_ck: stand(3, 2.6, PI); m.add_person("sarri", false, P(2.6, 2.2), PI); roam_from(15, 9)
 	elif m.sub.mode == "off": roam_from(15, 9)
-	_meet(func(): return m.pos.z < 5 * C and m.pos.x > 5.2 * C or m.pos.z > 5.2 * C, Vector2i(9, 10), "s16"); m.hud.teach = "sneak"; _unteach(12); follow(m.people.back()); await lift_up(friend, "s14", "s15")
+	m.hud.teach = "sneak"; _unteach(12); follow(m.people.back()); await _fake_call(); await lift_up(friend, "s14", "s15")
+
+## Το παραπλανητικό τηλεφώνημα. Η «Μαρία» σου λέει να πας από δυτικά, και αποφασίζεις με τα πόδια σου.
+## Στην πρώτη βάρδια είναι πάντα το τέρας, μετά 50-50. Λέει ό,τι θα έλεγε και η αληθινή: τις ξεχωρίζει μόνο η κάμερα.
+func _fake_call() -> void:
+	await until(func(): return m.plan.room(m.pos) == ".")
+	m.sub.hide_away(); obj("")
+	if not m.g.has("call"):
+		var fake: bool = not m.opt.called or randf() < .5
+		m.frozen = true; await answer(); await talk("h1"); await talk("h2")
+		if knows("coffee"): await talk("h2c")
+		var o := ["Κλείσε.", "Τι βλέπεις στην κάμερα;"]; var asked := maxi(0, await choose(o)) == 1
+		if asked: await me(o[1], true); await talk("h3f" if fake else "h3r"); m.sfx.at("listen", P(9, 7) + Vector3(0, 2, 0), 1.6)
+		m.sfx.play("hang"); m.frozen = false; m.opt.called = true; m._write_opt(); mark("call", {"fake": fake, "asked": asked})
+	else: hint("Στο φορητό είπε: «Πήγαινε από δυτικά.»", 7.0)
+	obj("Φέρε τη Σαρρή στο ασανσέρ.")        # χωρίς βέλος: τον δρόμο τον διαλέγεις εσύ
+	var way := {"v": ""}
+	await until(func(): way.v = _route(); return way.v != "" or far(P(9, 14)) < 2.6)
+	if way.v != "": _outcome(way.v == "west", m.g.call.fake, 2.2 if m.g.call.asked else 1.7)
+
+## Ποιον δρόμο πήρες: "west" αν την πίστεψες, "other" από τη μέση (ή από ανατολικά).
+func _route() -> String:
+	var x: float = m.pos.x / C; var y: float = m.pos.z / C
+	if x < 1.5 and y > 10.3: return "west"
+	if (absf(x - 9) < .6 or x > 16.5) and (y > 5.6 and y < 8.4 or y > 9.6 and y < 13.4): return "other"
+	return ""
+
+func _outcome(west: bool, fake: bool, sp: float) -> void:
+	m.app.note("call %s %s" % ["fake" if fake else "real", "west" if west else "other"])
+	if fake and west:            # το ρολό κλείνει πίσω σου και έρχεται από μπροστά
+		gate("west", false); m.buzz(200)
+		if m.help() > 2: return
+		m.sub.place(P(5, 14), "roam", -PI / 2); _close_in(sp, true)
+	elif fake:                   # άδειος δρόμος, και πίσω σου ένα τηλέφωνο με τη δική του φωνή
+		var y0: float = m.pos.z; await until(func(): return chapter != "escort" or absf(m.pos.z - y0) > 1.3 * C, 20); if chapter != "escort": return
+		var ph: Dictionary = m.world.phones[0]
+		for q in m.world.phones: if q.pos.z < m.pos.z and far(q.pos) < far(ph.pos): ph = q
+		ph.handset.position.y = 1.02; ph.handset.position.z = .2; m.sfx.at("pick", ph.pos, 1.8); await wait(.6)
+		var s := L10n.t(Data.P[m.g.p]); m.sfx.play("sting", .6, .8); m.sfx.say("it", s, m.opt.voice, ph.pos + Vector3(0, 1.5, 0), 1.6); m.hud.whisper = "«%s»" % s; m.hud.whisper_t = 3.6
+	elif west:                   # η αληθινή: το βλέπεις να περνάει μακριά
+		await until(func(): return chapter != "escort" or m.pos.z > 8.6 * C); if chapter != "escort" or m.pos.x > 2 * C: return
+		m.sub.place(P(7, 9), "script", PI / 2); m.sub.go(P(17, 9), 1.75, "script"); m.sfx.play("sting", .6, .8); talk("s17", friend)
+		await until(func(): return m.sub.mode != "script" or m.sub.way.is_empty(), 20); if chapter == "escort" and m.sub.mode == "script": m.sub.hide_away()
+	else:                        # η αληθινή, και δεν την άκουσες: πέφτεις πάνω του
+		if m.help() > 2: return
+		var c := Plan.cell(m.pos); m.sub.place(Plan.pos(Vector2i(c.x, 9 if c.y < 9 else 14)), "roam", PI if c.y < 9 else 0.0); talk("s16", friend); _close_in(sp, false)
+
+## Έρχεται προς τα πάνω σου. Αν μείνεις ακίνητος όταν σκύψει, φεύγει.
+func _close_in(sp: float, whispers: bool) -> void:
+	var home: Vector3 = m.sub.position; m.sub.deaf = 0.0; m.noise_matters = true; var e := now + 26; var said_it := false
+	while chapter == "escort" and now < e and m.sub.mode in ["roam", "hunt"]:
+		if m.sub.mode == "roam": m.sub.go(Plan.pos(m.plan.corridor_of(m.pos)), sp, "roam")
+		if not said_it and m.sub.position.distance_to(m.pos) < 6.5:
+			said_it = true; hint("Μην κουνηθείς. Ακούει.", 6.0)
+			if whispers: murmur(m.sub.position + Vector3(0, 1.8, 0))
+		await wait(.2)
+	await until(func(): return chapter != "escort" or m.sub.mode != "listen")
+	if chapter != "escort" or m.sub.mode == "off": return
+	m.sub.bend_to = 0; m.sub.go(home, 2.0, "script")        # γυρίζει από εκεί που ήρθε, να μη σε κρατάει ακίνητο ξανά και ξανά
+	await until(func(): return chapter != "escort" or m.sub.mode != "script" or m.sub.way.is_empty(), 15); if chapter == "escort" and m.sub.mode == "script": m.sub.hide_away()
 
 func _unteach(s: float) -> void: await wait(s); if m.hud.teach == "sneak": m.hud.teach = ""
 

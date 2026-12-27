@@ -23,7 +23,7 @@ var uses: Array = []
 var state := "title"            # title, play, caught, end
 var g := {}
 const MENUS := ["pause", "settings", "how", "privacy", "confirm", "feedback"]
-var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true, "calm": false}
+var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true, "calm": false, "called": false}
 var pos := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
@@ -235,7 +235,7 @@ func _pressed(id: String) -> void:
 
 ## Σβήνει την πρόοδο, κρατάει τις ρυθμίσεις.
 func wipe() -> void:
-	opt.far = 0; opt.ends = []; opt.last = -1; mic.forget(); _write_opt()
+	opt.far = 0; opt.ends = []; opt.last = -1; opt.called = false; mic.forget(); _write_opt()
 	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	title(); hud.screen = "settings"; hud.back_to = "title"
 
