@@ -144,7 +144,7 @@ const T := {
 	"ΠΕΣ ΤΟ ΣΥΝΘΗΜΑ": "SAY THE SIGNAL",
 	"ΠΙΑΣΕ ΤΟ ΧΕΡΙ ΤΗΣ": "TAKE HER HAND",
 	"Τη φώναξε με όσα άκουσε στη γραμμή. Πιάσε της το χέρι πριν φτάσει.": "It called her with what it heard on the line. Take her hand before she gets there.",
-	"Περπάτα σιγά. Εκείνη πάει πιο αργά από σένα.": "Walk softly. She is slower than you.",
+	"Μόλις φύγει, πήγαινε αμέσως πίσω της. Αν αυτό πλησιάσει, μην κουνηθείς.": "Go after her the moment she leaves. If it comes close, don't move.",
 	"Χτύπα ένα τηλέφωνο μακριά, να φύγει αυτό από κοντά της.": "Ring a phone far away, to draw it off her.",
 	"Είναι πίσω μας. Μην τρέξεις.": "It's behind us. Don't run.",
 	"Όταν τη βρεις, ρώτα την κάτι δικό της. Όχι από το τηλέφωνο.": "When you find her, ask her something only she would know. Not from the phone.",

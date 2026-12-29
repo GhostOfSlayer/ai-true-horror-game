@@ -451,10 +451,10 @@ func _lured(v: Person, from: Vector2i) -> void:
 	for i in range(1, way.size()): pts.append(Vector3(way[i].x * C, 0, way[i].y * C))
 	if level == 1: pts = pts.slice(0, 2)
 	else: pts[-1] = at_phone
-	var secs: float = way.size() * C / .75 - 3.5; v.follow = false; v.pace = 1.5 if level == 2 else .9; v.dest = pts.pop_front(); v.route = pts
-	m.sub.place(Plan.pos(cell), "roam"); m.sub.deaf = 2.0; m.noise_matters = true; var on := {"v": true}; _to_phone(on, at_phone, clampf(m.plan.dist(Plan.pos(cell), at_phone) / (secs + 1.5), .9, 2.4))
+	var slow := .5 - .1 * mini(int(m.g.stuck), 3); var secs: float = maxf(0.0, way.size() * C - 5.0) / slow + 3.5; v.follow = false; v.pace = 1.5 if level == 2 else .9; v.dest = pts.pop_front(); v.route = pts
+	m.sub.place(Plan.pos(cell), "roam"); m.sub.deaf = 2.0; m.noise_matters = true; var on := {"v": true}; _to_phone(on, at_phone, m.plan.dist(Plan.pos(cell), at_phone), secs + 1.5)
 	talk("n6" if level == 2 else "n4", v); obj("Φέρε πίσω τη Βέργου.", v.position); hint("Δεν είσαι εσύ αυτός. Πιάσε της το χέρι πριν φτάσει." if level == 2 else "Η φωνή βγαίνει από το τηλέφωνο. Πες της το σύνθημα.", 6.0)
-	if level == 2: var a := v.position; await until(func(): return (v.position - a).length() > 5.0 or v.dest == null, 6); v.pace = .75      # σε προσπερνά, και μετά διστάζει
+	if level == 2: var a := v.position; await until(func(): return (v.position - a).length() > 5.0 or v.dest == null, 6); v.pace = slow      # σε προσπερνά, και μετά διστάζει. Πιο αργά μετά από κάθε πιάσιμο εδώ
 	var u: Dictionary = m.use(v.position, "ΠΙΑΣΕ ΤΟ ΧΕΡΙ ΤΗΣ" if level == 2 else "ΠΕΣ ΤΟ ΣΥΝΘΗΜΑ", 0, 1.5 if level == 2 else 2.6)
 	while not u.done:
 		u.pos = v.position; m.goal = v.position
@@ -491,8 +491,8 @@ func _beyond(p: Vector3) -> Vector2i:
 	return best
 
 ## Ξαναγυρίζει στο τηλέφωνο, εκτός αν το τραβήξει κάτι άλλο: βήμα σου ή άλλο κουδούνι. Αν σε άκουσε και έμεινες ακίνητος, αργεί να ξαναγυρίσει και προλαβαίνεις.
-func _to_phone(on: Dictionary, p: Vector3, sp: float) -> void:
-	var free := 0.0
+func _to_phone(on: Dictionary, p: Vector3, way: float, secs: float) -> void:
+	var sp := clampf(way / secs, .9, 2.4); var free := now + maxf(0.0, secs - way / sp)      # φτάνει μαζί της, όσο αργά κι αν πάει
 	while on.v and chapter == "dorms":
 		if m.sub.mode in ["hunt", "listen"]: free = now + 7.0
 		if m.sub.mode == "roam" and now > free and (m.sub.target - p).length() > .1: m.sub.go(p, sp, "roam")
