@@ -39,6 +39,15 @@ var heat := 0.0                # 0 αδιάφορο, 1 σε ψάχνει: ακο
 var ahead: PackedVector2Array = []   # ο δρόμος που έχει μπροστά του ο παίκτης
 var auto_roam := true         # μετά το άκουσμα φεύγει μόνο του
 
+## Δέρμα πτώματος: πιο βαθιές σκιές στις ζάρες, σκουραίνει στις άκρες, υγρό εκεί που είναι λείο.
+const SKIN := "shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic; uniform sampler2D rgh : filter_linear_mipmap;
+void fragment(){
+	vec3 a = texture(tex, UV).rgb; float l = dot(a, vec3(.3, .59, .11)); a = mix(vec3(l) * vec3(1.02, 1.0, .90), a, .62); a *= mix(.42, 1.12, smoothstep(.02, .17, l)); vec3 n = texture(nrm, UV).rgb;
+	float f = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0); float r = texture(rgh, UV).r; a *= 1.0 - .62 * smoothstep(.25, 1.0, f); a *= 1.0 - .8 * smoothstep(.10, .45, length(n.xy - .5));
+	ALBEDO = pow(a, vec3(1.3, 1.36, 1.42)) * .6; NORMAL_MAP = n; NORMAL_MAP_DEPTH = 1.35; ROUGHNESS = clamp(r * .88, .2, 1.0); SPECULAR = .5;
+}"
+
 func pivot(p: Vector3, parent: Node3D) -> Node3D:
 	var n := Node3D.new(); n.position = p; parent.add_child(n); return n
 
@@ -48,13 +57,16 @@ func _ready() -> void:
 	mat.albedo_color = Color(.014, .011, .012); mat.roughness = .5; mat.metallic_specular = .36; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	body = pivot(Vector3.ZERO, self)
 	# σώμα, κεφάλι και κινήσεις από το Blender
-	var skin := Person._skin("sub"); skin.metallic_specular = .5; skin.albedo_color = Color(.74, .72, .72); var bake := Person._skin("subhead"); bake.metallic_specular = .28; bake.cull_mode = BaseMaterial3D.CULL_DISABLED; skin.normal_scale = 1.0; bake.normal_scale = 1.0
+	var skin := Person._shader(SKIN)
+	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: skin.set_shader_parameter(q[0], load("res://people/sub%s.webp" % q[1]))
+	var bake := Person._skin("subhead"); bake.metallic_specular = .28; bake.albedo_color = Color(.62, .57, .54); bake.cull_mode = BaseMaterial3D.CULL_DISABLED; bake.normal_scale = 1.0
 	var B := Person.read("res://people/sub.bin", {"sub": skin, "subhead": bake}); H = B[1]; clips = B[2]; sk = Skeleton3D.new(); body.add_child(sk); var nb: int = H.bones.size()
 	for i in nb: rest.append(Vector3(H.rest[i][0], H.rest[i][1], H.rest[i][2])); sk.add_bone(H.bones[i]); pose.append(Quaternion.IDENTITY); tmp.append(Quaternion.IDENTITY)
 	for i in nb:
 		if H.up[i] >= 0: sk.set_bone_parent(i, int(H.up[i]))
 		sk.set_bone_rest(i, Transform3D(Basis(), rest[i] - (rest[int(H.up[i])] if H.up[i] >= 0 else Vector3.ZERO)))
 	sk.reset_bone_poses(); var mi := MeshInstance3D.new(); mi.mesh = B[0]; sk.add_child(mi); mi.skin = sk.create_skin_from_rest_transforms(); mi.skeleton = mi.get_path_to(sk); mi.custom_aabb = AABB(Vector3(-1.6, -.2, -1.6), Vector3(3.2, 3.4, 3.2))
+	Kit.blob(self, .75)
 	var hp := []; var hr := []
 	for i in 13: hp.append(Vector3(cos(i * TAU / 6) * .03, .034 + sin(i * TAU / 6) * .03, (i / 12.0 - .5) * GAP * 1.12)); hr.append(.0085)
 	cord.transform_format = MultiMesh.TRANSFORM_3D; cord.mesh = Kit.tube(hp, hr, 4, false); cord.instance_count = TRAIL; cord.visible_instance_count = 0

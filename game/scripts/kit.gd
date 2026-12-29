@@ -68,3 +68,9 @@ static func tube(p: Array, r: Array, sides := 10, cap := true) -> ArrayMesh:
 	return st.commit()
 
 static func ao(d: float) -> float: return lerpf(.38, 1.0, smoothstep(-.1, .8, d))
+
+## Μαλακή σκιά κάτω από μια μορφή.
+static var _blob: ShaderMaterial
+static func blob(parent: Node3D, r: float) -> MeshInstance3D:
+	if _blob == null: _blob = ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, depth_draw_never, shadows_disabled; void fragment(){ float d = length(UV - .5) * 2.0; ALBEDO = vec3(0.0); ALPHA = .72 * pow(max(1.0 - d, 0.0), 1.4); }"; _blob.shader = sh
+	var q := PlaneMesh.new(); q.size = Vector2(r, r) * 2.0; var m := inst(q, _blob, parent, Vector3(0, .012, 0)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m

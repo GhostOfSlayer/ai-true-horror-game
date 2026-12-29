@@ -191,6 +191,7 @@ func _ready() -> void:
 			var k := i / 219.0; var c := Vector3(0, .1, -.1).lerp(Vector3(0, -.5, -.32), minf(1, k * 3)) if k < .33 else Vector3(sin((k - .33) * 5) * .25, -.5 - minf(.39, (k - .33) * 3), -.32 - (k - .33) * 2.6)
 			pts.append(c + Vector3(cos(i * .9), sin(i * .9), sin(i * .9) * .4) * .026); rad.append(.0075)
 		Kit.inst(Kit.tube(pts, rad, 4), Kit.mat("", .4, Color("0c0a0a")), chest, Vector3(0, rest[ix.neck].y - .02, 0))
+	Kit.blob(self, .5)
 	_layers(self); t = randf() * 6.0; phase = randf(); last_yaw = rotation.y; _pose(0.0)
 
 func _layers(n: Node) -> void:

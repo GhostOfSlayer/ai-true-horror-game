@@ -27,12 +27,13 @@ var ward_lamp: OmniLight3D
 var power := "on"              # on, off, red
 var t := 0.0
 var eye := Vector3.ZERO
+var level: Level
 const LAYER := {".": 1, "L": 2, "D": 4, "A": 8, "I": 16, "G": 32, "W": 64, "K": 128, "E": 256}
 
 func _init(p: Plan) -> void: plan = p
 
 func _ready() -> void:
-	_shell(); _doors(); _gates(); _phones(); _lamps(); _pipes(); _signs()
+	level = Level.new(); add_child(level); plan.solids.append_array(level.solids); _shell(); _doors(); _gates(); _phones(); _lamps(); _signs()
 	for r in Plan.ROOMS: 
 		rooms[r] = Node3D.new(); add_child(rooms[r])
 	_office(); _pumps(); _laundry(); _infirmary(); _dorms(); _archive(); _generator(); _lift()
@@ -66,7 +67,7 @@ func _shell() -> void:
 	for y in Plan.MAP.size():
 		for x in 19:
 			var c := Vector2i(x, y); var ch := Plan.at(c)
-			if ch == "#": continue
+			if ch in ["#", "."]: continue      # οι διάδρομοι έρχονται από το Level
 			var s := _style(ch, c); var o := Plan.pos(c)
 			var ck := "%s|%d|%d" % [ch, x / 3, y / 3]
 			if not tools.has(ck): tools[ck] = {}
@@ -210,10 +211,11 @@ func _lamps() -> void:
 	for y in [6, 11]: spots.append(Vector2i(9, y))
 	var rng := RandomNumberGenerator.new(); rng.seed = 4
 	for c: Vector2i in spots:
-		var p := Plan.pos(c); var L := _lamp(p, Color(1, .70, .42), 5.4, 1, self)
+		var p := Plan.pos(c); var L := _lamp(p, Color(1, .84, .64), 5.4, 1, self)
 		L.base = rng.randf_range(.65, 1.05); L.flick = rng.randf() < .25; L.path = plan.path(c, Vector2i(9, 14)).size()
 		L.along = plan.edge(c, c + Vector2i(1, 0)) == ""
 		if not L.along: L.box.rotation.y = PI / 2
+		L.box.visible = false
 		lamps.append(L)
 
 func _lamp(p: Vector3, col: Color, rng: float, layer: int, parent: Node3D) -> Dictionary:
@@ -227,26 +229,6 @@ func _lamp(p: Vector3, col: Color, rng: float, layer: int, parent: Node3D) -> Di
 
 func _room_lamp(r: String, c: Vector3, col: Color, e: float, rng := 7.5) -> void:
 	var L := _lamp(c, col, rng, LAYER[r], rooms[r]); L.base = e; L.on = 1.0; room_lamps[r] = L
-
-func _pipes() -> void:
-	var m := Kit.mat("", .45, Color("3d322b"), .5); var rust := Kit.mat("", .6, Color("4b2a1a"), .3)
-	for y in [4, 9, 14]:
-		for seg in 4:
-			var x := (1 + seg * 4 + 2) * C; var z: float = y * C
-			for p in [[-1.02, 2.72, .075, m], [-.8, 2.8, .04, rust], [1.05, 2.76, .05, m]]:
-				var c := Kit.cyl(p[2], 4 * C, Vector3(x, p[1], z + p[0]), p[3], self, Vector3(0, 0, PI / 2), 8); c.layers = 1; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for x in [1, 9, 17]:
-		for seg in 2:
-			var c := Kit.cyl(.06, 5 * C, Vector3(x * C - 1.05, 2.74, (4 + seg * 5 + 2.5) * C), m, self, Vector3(PI / 2, 0, 0), 8); c.layers = 1; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# χαρτιά, σκουπίδια, σταγόνες
-	var paper := Kit.mat("", .9, Color("9b917f")); var rng := RandomNumberGenerator.new(); rng.seed = 9
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var bm := BoxMesh.new(); bm.size = Vector3(.21, .004, .29); mm.mesh = bm; mm.instance_count = 90
-	var i := 0
-	while i < 90:
-		var c := Vector2i(rng.randi_range(1, 17), rng.randi_range(4, 14))
-		if Plan.at(c) != ".": continue
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Plan.pos(c) + Vector3(rng.randf_range(-1.1, 1.1), .004 + i * .00006, rng.randf_range(-1.1, 1.1)))); i += 1
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = paper; mi.layers = 1; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 func _signs() -> void:
 	var board := Kit.mat("", .5, Color("17110f"))
@@ -406,12 +388,12 @@ func _generator() -> void:
 func _lift() -> void:
 	var n: Node3D = rooms.E; var steel := Kit.mat("", .3, Color("7a7468"), .7)
 	Kit.cyl(.025, 2.2, P(9, 15) + Vector3(0, .95, 1.2), steel, n, Vector3(0, 0, PI / 2), 8)
-	_room_lamp("E", P(9, 15), Color(1, .9, .72), 1.3, 5.0); room_lamps.E.light.light_cull_mask |= 1
+	_room_lamp("E", P(9, 15), Color(1, .9, .72), 1.3, 5.0); room_lamps.E.light.light_cull_mask |= 1 | Level.LAYER
 	var bp := Vector3(9 * C + 1.06, 1.3, 14.5 * C - .05); var st := Kit.mat("", .4, Color("5c564e"), .5); Kit.box(Vector3(.36, .52, .07), bp, st, self); plate = Kit.glow(Color(.5, .12, .05))
 	Kit.box(Vector3(.27, .34, .02), bp + Vector3(0, -.04, -.035), plate, self); var blk := Kit.glow(Color(.03, .02, .02))
 	Kit.box(Vector3(.1, .1, .012), bp + Vector3(0, -.1, -.044), blk, self); for f in 4: Kit.box(Vector3(.018, .1 - absf(f - 1.4) * .012, .012), bp + Vector3(-.036 + f * .024, -.0, -.044), blk, self)
 	Kit.box(Vector3(.016, .07, .012), bp + Vector3(.07, -.08, -.044), blk, self).rotation.z = -.6; Kit.text("ΧΕΡΙ", bp + Vector3(0, .185, -.04), PI, 44, Color("d9c7a4"), self)
-	ward_lamp = OmniLight3D.new(); ward_lamp.light_color = Color(1, .66, .34); ward_lamp.light_energy = 0.0; ward_lamp.omni_range = 4.6; ward_lamp.position = Vector3(11 * C, 1.6, 13.5 * C + .7); ward_lamp.light_cull_mask = 1 | (1 << 12); add_child(ward_lamp)
+	ward_lamp = OmniLight3D.new(); ward_lamp.light_color = Color(1, .66, .34); ward_lamp.light_energy = 0.0; ward_lamp.omni_range = 4.6; ward_lamp.position = Vector3(11 * C, 1.6, 13.5 * C + .7); ward_lamp.light_cull_mask = 1 | Level.LAYER | (1 << 12); add_child(ward_lamp)
 
 func set_window(k: String) -> void:
 	window.material_override = win_mats[k]
@@ -434,7 +416,9 @@ func step(d: float, player: Vector3) -> void:
 		if power == "red":
 			col = Color(1, .1, .05); on = .3 + .8 * pow(maxf(0, sin(t * 4.5 + L.path * .8)), 3.0)
 		L.light.visible = near and on > .02; L.light.light_color = col; L.light.light_energy = on * 1.35
+		level.light(i, col * on)
 		L.mat.albedo_color = Color(col.r, col.g * 1.15, col.b * 1.3) * maxf(on, .03); L.halo.albedo_color = col * on * .5; L.hnode.visible = near and on > .05
+	level.flush(player)
 	for r in room_lamps:
 		var L: Dictionary = room_lamps[r]; var vis: bool = here == r or doors[r].open > .02
 		var on: float = L.base * L.on

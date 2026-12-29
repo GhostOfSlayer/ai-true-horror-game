@@ -26,6 +26,9 @@ func run() -> void:
 	await go("lobby", 9, 12.9, PI); await go("pumps", 2.2, 12.3, -PI / 2 - .2); await go("laundry", 3.2, 3.3, .3)
 	await go("ward", 10.2, 7.3, -PI / 2 + .3); await go("dorms", 12.4, 2.7, .5); await go("archive", 4.2, 8.2, .25); await go("gen", 16.2, 7.0, PI / 2 + .6)
 	await go("mon", 9, 8.7, 0.0, 0.0, func(): g.sub.place(Plan.pos(Vector2i(9, 7)) + Vector3(.2, 0, .4), "stand", 0.4))
+	await go("show", 9, 9.35, .02, .06, func(): g.sub.place(Plan.pos(Vector2i(9, 8)) + Vector3(.12, 0, .25), "stand", -.12))
+	await go("show2", 9, 9.0, .12, .16, func(): g.sub.place(Plan.pos(Vector2i(9, 8)) + Vector3(-.05, 0, .55), "stand", .1); g.cam.fov = 48)
+	g.cam.fov = 70
 	await go("monfar", 5, 9, PI / 2, 0.0, func(): g.sub.place(Plan.pos(Vector2i(2, 9)), "stand", PI / 2 - .4))
 	await go("monlisten", 9, 8.7, 0.0, .1, func(): g.sub.place(Plan.pos(Vector2i(9, 8)) + Vector3(0, 0, .05), "stand", 0.0); g.sub.bend_to = 1.0; g.sub.bend = 1.0)
 	await go("monwalk", 9, 9.2, 0.0, 0.0, func(): g.sub.place(Plan.pos(Vector2i(9, 7)), "script", 0.0); g.sub.go(Plan.pos(Vector2i(9, 9)), 1.8, "script"))
