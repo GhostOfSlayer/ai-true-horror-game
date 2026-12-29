@@ -396,7 +396,7 @@ func ch_lines() -> void:
 	m.hud.teach = "map"; obj("Ποια είναι η αληθινή Βέργου; Πάτα το δωμάτιό της στον χάρτη."); var tr := {"sprung": false}
 	_open_when(door(home), home); _trap(tr, lure, home); _lines_roam(); _meet(func(): return m.pos.z < 12.4 * C and m.pos.z > 5 * C, Vector2i(14, 4) if home == "D" else Vector2i(3, 9), "", 1.9); _lines_help()
 	var v: Person = m.add_person("vergou", false, P(SPOT[home].x, SPOT[home].y), 0); await until(func(): return at(home)); m.hud.teach = ""; m.map_note = ""; obj("Βρες τη Βέργου εδώ μέσα.", v.position); await until(func(): return at(home) and far(v.position) < 3.2); obj(""); tr.off = true
-	await talk("v1", v); await talk("v2", v); var o := ["Η Μαρία με οδηγεί από την αρχή.", "Ίσως να μην ήταν η Μαρία."]; var c := maxi(0, await choose(o)); await me(o[c]); await talk(["v3a", "v3b"][c], v); await talk("v4", v)
+	await talk("v1", v); await talk("v2", v); var o := ["Η Μαρία με οδηγεί από την αρχή.", "Ίσως να μην ήταν η Μαρία."]; var c := maxi(0, await choose(o)); await me(o[c]); await talk(["v3a", "v3b"][c], v)
 
 func _lines_roam() -> void: await wait(5); if chapter == "lines" and m.sub.mode == "off": roam_from(17, 12) if m.pos.x < 12 * C else roam_from(1, 6)
 func _lines_help() -> void:
@@ -422,9 +422,82 @@ func ch_dorms() -> void:
 		else: stand(4, 7.5, PI); m.add_person("vergou", false, P(3.7, 7.0), PI)
 	if m.sub.mode == "off": roam_from(3 if home == "D" else 15, 9)
 	for p in m.people: if p.kind == "vergou" and not p.copy: follow(p)
-	if home == "D": _meet(func(): return m.pos.z < 5 * C and m.pos.x < 11.3 * C, Vector2i(17, 7), "v7", 2.1)
-	else: _meet(func(): return m.pos.z > 8.5 * C and m.pos.x > 5.2 * C, Vector2i(9, 5), "v7", 1.9)
-	await lift_up(friend, "v5", "v6")
+	if not m.g.has("sign"): await _agree(friend)
+	obj("Φέρε τη Βέργου στο ασανσέρ.", P(9, 14)); await _lured(friend, Plan.DOORS[home][1]); await lift_up(friend, "v5", "v6")
+
+## Συμφωνείτε σύνθημα. Αν έχει ακουστεί σε γραμμή, το ξέρει κι εκείνο.
+func _agree(v: Person) -> void:
+	await talk("n1", v); var o := ["apple", "steps", "phrase"]; o.shuffle(); hint("Διάλεξε σύνθημα.")
+	var c := maxi(0, await choose(o.map(func(k): return _sign(k)))); hint(""); await me(_sign(o[c])); await talk("n2", v); await talk("v4", v); mark("sign", o[c])
+
+func _sign(k: String) -> String: return Data.SIGNS.get(k, Data.P[m.g.p])
+
+## Τη φωνάζει από ένα τηλέφωνο με ό,τι του έμαθες εσύ. Τίποτα: δεν πάει. Κάποιο μυστικό: διστάζει. Το σύνθημα: φεύγει προς τα εκεί.
+func _lured(v: Person, from: Vector2i) -> void:
+	if not m.plan.sees(m.sub.position, m.pos): m.sub.hide_away()        # ησυχία ως τη φωνή
+	var ph := {}
+	while ph.is_empty():
+		if far(P(9, 14)) < 2.6: return
+		if m.plan.room(m.pos) == "." and m.plan.room(v.position) == "." and (v.position - m.pos).length() < 3.5 and m.hud.line == "" and m.plan.dist(Plan.pos(from), m.pos) > 9.0 and (m.sub.mode == "off" or m.sub.mode == "roam" and not m.plan.sees(m.sub.position, m.pos)): ph = _side_phone()
+		await tick
+	var k: String = m.g.sign; var level := 2 if k == "phrase" or knows(k) else 1 if not m.g.known.is_empty() else 0
+	if level == 2 and m.help() > 2: level = 1        # μετά από πολλά πιασίματα μόνο διστάζει
+	m.app.note("lure %s %d" % [k, level]); var at_phone: Vector3 = ph.stand; var cell := _beyond(at_phone)
+	m.sub.hide_away(); ph.handset.position.y = 1.02; ph.handset.position.z = .2; m.sfx.at("pick", ph.pos, 1.8); await wait(.7)
+	await _call_out("Νίκη.", ph.pos); m.sfx.play("sting", .6, .8)
+	await _call_out(_sign(k) if level == 2 else Data.ECHO["apple"] if knows("apple") else Data.ECHO["coffee"] if knows("coffee") else Data.P[m.g.p], ph.pos)
+	if level == 0: await talk("n3", v); m.sub.place(Plan.pos(cell), "roam"); _meet(func(): return true, cell, "v7", 1.9); return
+	var way: PackedVector2Array = m.plan.path(Plan.cell(v.position), ph.cell, true); var pts := []
+	for i in range(1, way.size()): pts.append(Vector3(way[i].x * C, 0, way[i].y * C))
+	if level == 1: pts = pts.slice(0, 2)
+	else: pts[-1] = at_phone
+	var secs: float = way.size() * C / .75 - 3.5; v.follow = false; v.pace = 1.5 if level == 2 else .9; v.dest = pts.pop_front(); v.route = pts
+	m.sub.place(Plan.pos(cell), "roam"); m.sub.deaf = 2.0; m.noise_matters = true; var on := {"v": true}; _to_phone(on, at_phone, clampf(m.plan.dist(Plan.pos(cell), at_phone) / (secs + 1.5), .9, 2.4))
+	talk("n6" if level == 2 else "n4", v); obj("Φέρε πίσω τη Βέργου.", v.position); hint("Δεν είσαι εσύ αυτός. Πιάσε της το χέρι πριν φτάσει." if level == 2 else "Η φωνή βγαίνει από το τηλέφωνο. Πες της το σύνθημα.", 6.0)
+	if level == 2: var a := v.position; await until(func(): return (v.position - a).length() > 5.0 or v.dest == null, 6); v.pace = .75      # σε προσπερνά, και μετά διστάζει
+	var u: Dictionary = m.use(v.position, "ΠΙΑΣΕ ΤΟ ΧΕΡΙ ΤΗΣ" if level == 2 else "ΠΕΣ ΤΟ ΣΥΝΘΗΜΑ", 0, 1.5 if level == 2 else 2.6)
+	while not u.done:
+		u.pos = v.position; m.goal = v.position
+		if level == 2 and v.dest == null and m.sub.mode in ["roam", "listen", "hunt"] and (m.sub.position - v.position).length() < 1.6: u.done = true; on.v = false; await _taken(v); return
+		await tick
+	v.route = []; v.dest = null; v.pace = 1.35; obj("Φέρε τη Βέργου στο ασανσέρ.", P(9, 14))
+	if level == 1: await me(_sign(k))
+	v.follow = true; on.v = false; await talk("n7" if level == 2 else "n5", v)
+	if level == 2: hint("Το σύνθημα είχε ακουστεί στη γραμμή.", 4.0)
+
+func _call_out(s: String, p: Vector3) -> void:
+	var say := L10n.t(s); m.hud.whisper = "«%s»" % say; m.hud.whisper_t = 3.2; await wait(m.sfx.say("it", say, m.opt.voice, p, 1.6) + .5)
+
+## Έφτασε πριν από σένα.
+func _taken(v: Person) -> void:
+	lamps(v.position, 5.0, 1.0); m.sfx.play("sting", 1.0, 1.2); m.sfx.at("yank", v.position + Vector3.UP, 2.4); v.yank_v = Vector3(0, 3.4, 0); m.buzz(350); m.sub.hide_away(); await wait(.8); friend = null; m.drop(v); await wait(1.4); m.caught("lure")
+
+## Ένα τηλέφωνο που το βλέπεις στο βάθος και δεν είναι πάνω στον δρόμο σου.
+func _side_phone() -> Dictionary:
+	var road: PackedVector2Array = m.plan.path(Plan.cell(m.pos), Vector2i(9, 14)); var best := {}; var bd := 5.3 * C
+	for q in m.world.phones:
+		var d := far(q.stand)
+		if d > 2.6 * C and d < bd and q.ringing <= 0 and not road.has(Vector2(q.cell)) and m.plan.sees(m.pos, Plan.pos(q.cell)): best = q; bd = d
+	return best
+
+## Από πού έρχεται: κελί διαδρόμου πέρα από το τηλέφωνο, που δεν το βλέπεις.
+func _beyond(p: Vector3) -> Vector2i:
+	var best := Vector2i(17, 14); var bs := 1e9
+	for y in range(4, 15):
+		for x in range(1, 18):
+			var c := Vector2i(x, y); var q := Plan.pos(c)
+			if Plan.at(c) != "." or m.plan.sees(q, m.pos) or m.plan.dist(q, m.pos) < m.plan.dist(q, p) + C: continue
+			var s := absf(m.plan.dist(q, p) - 14.0); if s < bs: bs = s; best = c
+	return best
+
+## Ξαναγυρίζει στο τηλέφωνο, εκτός αν το τραβήξει κάτι άλλο: βήμα σου ή άλλο κουδούνι. Αν σε άκουσε και έμεινες ακίνητος, αργεί να ξαναγυρίσει και προλαβαίνεις.
+func _to_phone(on: Dictionary, p: Vector3, sp: float) -> void:
+	var free := 0.0
+	while on.v and chapter == "dorms":
+		if m.sub.mode in ["hunt", "listen"]: free = now + 7.0
+		if m.sub.mode == "roam" and now > free and (m.sub.target - p).length() > .1: m.sub.go(p, sp, "roam")
+		if m.sub.mode == "roam": m.sub.wait = maxf(m.sub.wait, 1.0)
+		await wait(.2)
 
 # ---------------------------------------------------------------- 4. Μαρία
 func power_off() -> void: m.world.power = "off"; m.sfx.play("off", 1.0, .7); m.buzz(250)
