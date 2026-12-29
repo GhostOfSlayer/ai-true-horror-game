@@ -33,6 +33,8 @@ var dazzled := 0.0        # πόση ώρα συνολικά τον τυφλών
 var quiet := false          # στο φινάλε: κρατά την ανάσα, χωρίς κάρτα, κανένα σημάδι
 var follow := false
 var dest: Variant = null   # πάει ευθεία εκεί
+var route: Array = []         # και μετά από εκεί, σημείο σημείο
+var pace := 1.35              # πόσο γρήγορα πάει στο dest
 var phase := 0.0
 var face_player := true
 var limp := 0.0
@@ -246,8 +248,8 @@ func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
 			if tn.length() > .01: position += tn.normalized() * minf(v * d, tn.length()); rotation.y = lerp_angle(rotation.y, atan2(tn.x, tn.z), minf(1, d * 7))
 	if dest != null:
 		var to: Vector3 = dest - position; to.y = 0
-		if to.length() < .06: dest = null
-		else: v = 1.35; position += to.normalized() * minf(v * d, to.length()); rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 6))
+		if to.length() < .06: dest = route.pop_front()
+		else: v = pace; position += to.normalized() * minf(v * d, to.length()); rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 6))
 	if v < .05 and face_player:
 		var to := player - position; rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 2.5))
 	# στροφή επιτόπου: μικρά βήματα αντί να γλιστρά

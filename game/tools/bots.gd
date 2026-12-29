@@ -1,6 +1,6 @@
 extends SceneTree
 ## Αυτόματος παίκτης από την αρχή ως το τέλος, χωρίς οθόνη.
-## godot --headless --path . -s tools/bots.gd -- τέλος(good|bad|alone) στυλ(careful|reckless|learner) λάθος(0|1) [read] [κεφάλαιο]
+## godot --headless --path . -s tools/bots.gd -- τέλος(good|bad|alone) στυλ(careful|reckless|learner) λάθος(0|1) [read] [κεφάλαιο] [knows=apple] [sign=apple|steps|phrase] [real=D|A]
 const DT := 1.0 / 30
 var g: Node
 var end_want := "good"
@@ -54,7 +54,7 @@ func think() -> void:
 	if h.screen == "map": g._pressed("close"); return
 	if not h.choices.is_empty():
 		wait_c += DT; if wait_c < (2.5 if read else .3): return
-		wait_c = 0; var n: int = h.choices.size(); var i := randi() % n; var safe := ["Όχι από το τηλέφωνο.", "Όχι στο τηλέφωνο.", "Πεινάω.", "Η Μαρία πίνει τον καφέ της σκέτο.", "Ο Μάνος μετράει τα βήματά του."]
+		wait_c = 0; var n: int = h.choices.size(); var i := randi() % n; var safe := ["Όχι από το τηλέφωνο.", "Όχι στο τηλέφωνο.", "Πεινάω.", "Η Μαρία πίνει τον καφέ της σκέτο.", "Ο Μάνος μετράει τα βήματά του.", "Δώδεκα. Δεκατρία."]
 		if not wrong: for q in safe: if q in h.choices: i = h.choices.find(q); break
 		if wrong and n >= 2: i = h.choices.find(Data.P[g.g.p]) if Data.P[g.g.p] in h.choices else i
 		g._pressed("choice:%d" % maxi(0, i)); return
@@ -115,7 +115,11 @@ func run() -> void:
 	var st := "start"
 	for c in Story.ORDER: if c in a: st = c
 	var gap := {}; var heard := {}; var seen := {}; g.sub.heard.connect(func(): heard[ck] = heard.get(ck, 0) + 1)
-	g.g = g.fresh(); g.begin(st); var ct := 0.0; var deaths := 0
+	g.g = g.fresh()
+	for q in a:       # π.χ. knows=apple sign=apple real=D, για να δοκιμάσεις ένα κεφάλαιο με ό,τι έχει ήδη ακουστεί
+		if q.begins_with("knows="): g.g.known.append(q.substr(6))
+		if q.begins_with("sign=") or q.begins_with("real="): g.g[q.get_slice("=", 0)] = q.get_slice("=", 1)
+	g.begin(st); var ct := 0.0; var deaths := 0
 	while g.state in ["play", "caught"] and total < 2600:
 		if g.state == "play": think()
 		if g.state == "play" and g.story and g.story.chapter != ck: print("%7.1f  %s" % [total, g.story.chapter]); ck = g.story.chapter
