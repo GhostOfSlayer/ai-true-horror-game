@@ -93,6 +93,7 @@ func think() -> void:
 		return
 	h.holding = false
 	if goal == null and best != null: goal = best.pos
+	if goal == null and h.objective.begins_with("Φέρε τη Σαρρή"): goal = Plan.pos(Vector2i(9, 12 if g.pos.z < 11.5 * Plan.C else 14))     # μετά το τηλεφώνημα δεν υπάρχει βέλος
 	if goal == null:
 		if h.objective.begins_with("Ψάξε"): goal = Plan.pos(Vector2i(1, 2))
 		else: return
