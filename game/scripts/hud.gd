@@ -74,6 +74,7 @@ var hand: Font = load("res://fonts/mansalva.ttf")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	L10n.desk = false
+	if OS.has_feature("windows"): _desk(true)
 	if OS.has_feature("web") and JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches") == true: _desk(true)
 
 func _desk(on: bool) -> void:
@@ -150,9 +151,11 @@ func _key(e: InputEventKey) -> void:
 	_desk(true)
 	var using: bool = screen == "play" and m.state == "play" and use_label != "" and choices.is_empty()
 	match k:
+		KEY_F11:
+			if OS.has_feature("windows"): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		KEY_ESCAPE, KEY_P:
 			# το ίδιο Esc που ξεκλείδωσε το ποντίκι (και έκανε παύση) δεν πρέπει να τη βγάλει
-			if screen != "title" and Time.get_ticks_msec() - esc_at > 300: m._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+			if (screen != "title" or OS.has_feature("windows") and k == KEY_ESCAPE) and Time.get_ticks_msec() - esc_at > 300: m._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 		KEY_M, KEY_TAB:
 			if screen == "map": pressed.emit("close")
 			elif screen == "play" and m.state == "play" and show_map: pressed.emit("map")
