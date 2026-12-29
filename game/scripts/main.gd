@@ -73,14 +73,14 @@ func _ready() -> void:
 	sub.stepped.connect(func(): sfx.at("step", sub.position, 1.5 if sub.speed > 2 else 1.0, 1.0, not plan.sees(sub.position, pos)))
 	sub.heard.connect(func(): sfx.at("listen", sub.position + Vector3(0, 2.4, 0), 2.0, .8); if noise_matters and hud.objective != "": hud.hint = "Σε άκουσε. Σταμάτα."; story.clear_hint(2.6))
 	sub.caught.connect(caught)
-	if FileAccess.file_exists("user://options.json"):
-		var o: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://options.json"))
-		if o is Dictionary: merge_opt(o)
+	var saved: Variant = read_safe("user://options.json")
+	if saved != null: merge_opt(saved)
 	if opt.lang == "": opt.lang = "el" if OS.get_locale_language() == "el" else "en"
 	app = App.new(); app.m = self; add_child(app); apply_opt(); get_tree().set_quit_on_go_back(false)
 	for k in ["manos", "sarri", "vergou", "maria"]: Person.body_of(k)      # έτοιμα από την αρχή, να μην κομπιάζει όταν εμφανίζονται
 	title(); app.count("open")
 	if OS.has_feature("web"): get_window().size_changed.connect(_turned)
+	if FileAccess.file_exists("user://update/trying"): DirAccess.remove_absolute("user://update/trying")      # η ενημέρωση άνοιξε κανονικά
 
 func merge_opt(o: Dictionary) -> void:
 	for k in opt:
@@ -113,7 +113,29 @@ func _turned() -> void:
 # ---------------------------------------------------------------- ροή
 const CAUGHT := 7.2            # πόσο κρατάει το πιάσιμο αν δεν το παραλείψεις
 func chapters_open() -> int: return Story.ORDER.size() - 1 if not opt.ends.is_empty() else int(opt.far)
-func has_save() -> bool: return FileAccess.file_exists(SAVE)
+func has_save() -> bool: return FileAccess.file_exists(SAVE) or FileAccess.file_exists(SAVE + ".bak")
+
+## Η πρόοδος δεν γράφεται ποτέ πάνω στην παλιά: πρώτα σε νέο αρχείο, και κρατιέται αντίγραφο.
+static func write_safe(path: String, text: String) -> void:
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f == null: return
+	f.store_string(text); f.close()
+	if FileAccess.get_file_as_string(path + ".tmp") != text: return
+	if read_json(path) != null: DirAccess.copy_absolute(path, path + ".bak")
+	DirAccess.rename_absolute(path + ".tmp", path)
+
+static func read_json(path: String) -> Variant:
+	if not FileAccess.file_exists(path): return null
+	var j := JSON.new()
+	return j.data if j.parse(FileAccess.get_file_as_string(path)) == OK and j.data is Dictionary else null
+
+static func read_safe(path: String) -> Variant:
+	var o: Variant = read_json(path)
+	return o if o != null else read_json(path + ".bak")
+
+func drop_save() -> void:
+	for p in [SAVE, SAVE + ".bak", SAVE + ".tmp"]:
+		if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
 
 func title() -> void:
 	reset(); state = "title"; hud.screen = "title"; g = fresh()
@@ -142,11 +164,10 @@ func begin(ck: String) -> void:
 func save(ck: String) -> void:
 	g.ck = ck; g.base = g.known.duplicate(); var far := Story.ORDER.find(ck)
 	if far > int(opt.far): opt.far = far; _write_opt()
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(g))
+	write_safe(SAVE, JSON.stringify(g))
 
 func load_save() -> bool:
-	var o: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	var o: Variant = read_safe(SAVE)
 	if not o is Dictionary or not o.has("ck") or not o.ck in Story.ORDER: return false
 	g = fresh(); g.merge(o, true); for k in ["p", "deaths", "stuck", "files", "w", "first"]: g[k] = int(g[k])
 	return true
@@ -196,7 +217,7 @@ func ending(pages: Array, n := 0) -> void:
 	if n > 0 and not n in opt.ends: opt.ends.append(n)
 	if n > 0: opt.last = int(g.p); _write_opt()
 	state = "end"; hud.screen = "end"; hud.pages = pages; hud.page = 0; hud.page_t = 0; hud.release(); sub.hide_away(); mic.forget()
-	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	drop_save()
 
 func buzz(ms: int) -> void: if opt.vib: Input.vibrate_handheld(ms)
 
@@ -211,7 +232,7 @@ func _pressed(id: String) -> void:
 		"continue":
 			sfx.play("tap")
 			if load_save(): begin(g.ck)
-			else: DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+			else: drop_save()
 		"chapters": sfx.play("tap"); hud.screen = "chapters"
 		"back": sfx.play("tap"); hud.screen = "title"
 		"chapter":
@@ -236,18 +257,16 @@ func _pressed(id: String) -> void:
 ## Σβήνει την πρόοδο, κρατάει τις ρυθμίσεις.
 func wipe() -> void:
 	opt.far = 0; opt.ends = []; opt.last = -1; opt.called = false; mic.forget(); _write_opt()
-	if FileAccess.file_exists(SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	drop_save()
 	title(); hud.screen = "settings"; hud.back_to = "title"
 
 func restore(o: Dictionary) -> void:
 	wipe(); merge_opt(o.opt); apply_opt(); _write_opt()
 	if o.get("save") is Dictionary:
-		var f := FileAccess.open(SAVE, FileAccess.WRITE)
-		if f: f.store_string(JSON.stringify(o.save))
+		write_safe(SAVE, JSON.stringify(o.save))
 
 func _write_opt() -> void:
-	var f := FileAccess.open("user://options.json", FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(opt))
+	write_safe("user://options.json", JSON.stringify(opt))
 
 ## Νέα βάρδια από την αρχή (-1) ή από κεφάλαιο. Αν υπάρχει αποθηκευμένη, πρώτα ρωτάει.
 func ask_new(i: int) -> void: sfx.play("tap"); hud.ask = "new"; hud.chapter = i; hud.back_to = hud.screen; hud.screen = "confirm"

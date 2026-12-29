@@ -4,6 +4,7 @@ extends Node
 const VERSION := "2.10"
 const CODE := 13
 const REPO := "https://github.com/GhostOfSlayer/ai-true-horror-game"
+const PLAY := "https://ghostofslayer.github.io/ai-true-horror-game/play/"
 const UPDATE_URL := "https://raw.githubusercontent.com/GhostOfSlayer/ai-true-horror-game/main/version.json"
 ## Google Form με δύο ερωτήσεις «Παράγραφος». Όσο είναι άδεια, η αναφορά αντιγράφεται στο πρόχειρο.
 const FORM_URL := ""           # https://docs.google.com/forms/d/e/<ID>/formResponse
@@ -16,6 +17,10 @@ const BACKUP := "SYN1."
 var m: Node
 var update_msg := ""
 var update_ready := false
+var update_done := false      # κατέβηκε, μένει η επανεκκίνηση
+var busy := false
+var latest: Dictionary = {}
+const DIR := "user://update/"
 var moves: Array = []
 var errors: Catch
 
@@ -72,7 +77,82 @@ func send_feedback(comment: String, done: Callable) -> void:
 		else: done.call("Δεν στάλθηκε. Έχεις internet;"))
 	if h.request(FORM_URL, ["Content-Type: application/x-www-form-urlencoded"], HTTPClient.METHOD_POST, body) != OK: h.queue_free(); done.call("Δεν στάλθηκε. Έχεις internet;")
 
-func check_update() -> void:
+## Πότε χτίστηκε αυτό που τρέχει τώρα (το γράφει το addons/buildstamp).
+static func build() -> int: return int(FileAccess.get_file_as_string("res://build.txt"))
+
+## Η σελίδα του παιχνιδιού. Στον browser, ο φάκελος από τον οποίο άνοιξε.
+func page() -> String:
+	if OS.has_feature("web"): return str(JavaScriptBridge.eval("new URL('.', location.href).href"))
+	return PLAY
+
+func _engine_fits() -> bool:
+	var v := Engine.get_version_info()
+	return OS.has_feature("web") or str(latest.get("engine", "")) == "%d.%d" % [v.major, v.minor]
+
+## Υπολογιστής και online: σύγκριση με το version.json δίπλα στο παιχνίδι.
+func _check_page() -> void:
+	update_msg = "Ψάχνω…"; update_ready = false; busy = true
+	var h := _http(func(ok: bool, code: int, body: PackedByteArray):
+		busy = false
+		var o: Variant = JSON.parse_string(body.get_string_from_utf8()) if ok and code == 200 else null
+		if not o is Dictionary or not o.has("build"): update_msg = "Δεν μπόρεσα να ελέγξω."
+		elif int(o.build) > build():
+			latest = o; update_ready = true
+			update_msg = "Υπάρχει νέα έκδοση." if _engine_fits() else "Η νέα έκδοση θέλει νέο exe."
+		else: update_msg = "Έχεις την τελευταία έκδοση.")
+	if h.request(page() + "version.json?t=%d" % Time.get_unix_time_from_system()) != OK: h.queue_free(); busy = false; update_msg = "Δεν μπόρεσα να ελέγξω."
+
+const FAILED := "Η ενημέρωση απέτυχε. Έμεινε η προηγούμενη έκδοση."
+
+## Κατεβάζει σε προσωρινό αρχείο. Η τρέχουσα έκδοση αλλάζει μόνο αφού ελεγχθεί ολόκληρο. Η πρόοδος δεν αγγίζεται.
+func _download_pack() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR); busy = true; update_msg = "Κατεβαίνει…"
+	var tmp := DIR + "download.tmp"
+	var want := latest.duplicate()
+	var h := _http(func(ok: bool, code: int, _b: PackedByteArray):
+		busy = false
+		if not ok or code != 200 or FileAccess.get_size(tmp) != int(want.size) or FileAccess.get_sha256(tmp) != str(want.sha256):
+			DirAccess.remove_absolute(tmp); update_msg = FAILED; return
+		var name := "pack-%d.pck" % int(want.build)
+		if DirAccess.rename_absolute(tmp, DIR + name) != OK: update_msg = FAILED; return
+		m.write_safe(DIR + "current.json", JSON.stringify({"file": name, "build": int(want.build), "size": int(want.size)}))
+		for old in DirAccess.get_files_at(DIR):
+			if old.ends_with(".pck") and old != name: DirAccess.remove_absolute(DIR + old)
+		update_done = true; update_msg = "Κατέβηκε. Η πρόοδός σου μένει.")
+	h.timeout = 300; h.download_file = tmp
+	if h.request(page() + "index.pck?v=%d" % int(want.build)) != OK: h.queue_free(); busy = false; update_msg = FAILED
+
+## Online: κατεβάζει πρώτα όλα τα νέα αρχεία, μετά τα βάζει στην cache του browser και ξαναφορτώνει.
+func _update_web() -> void:
+	busy = true; update_msg = "Κατεβαίνει…"
+	JavaScriptBridge.eval(WEB_UPDATE % JSON.stringify(str(latest.sha256)))
+
+func _process(_d: float) -> void:
+	if busy and OS.has_feature("web") and str(JavaScriptBridge.eval("window.synUpd || ''")) == "fail":
+		busy = false; update_msg = FAILED; JavaScriptBridge.eval("window.synUpd = ''")
+
+const WEB_UPDATE := """(async () => { window.synUpd = 'busy'; try {
+	const now = () => '?u=' + Date.now(), get = async f => { const r = await fetch(f + now(), {cache: 'reload'}); if (!r.ok) throw f; return r; };
+	const sw = await (await get('index.service.worker.js')).text();
+	const name = /CACHE_PREFIX = '([^']*)'/.exec(sw)[1] + /CACHE_VERSION = '([^']*)'/.exec(sw)[1];
+	const files = ['CACHED_FILES', 'CACHEABLE_FILES'].flatMap(k => JSON.parse(new RegExp(k + ' = (\\\\[.*?\\\\])').exec(sw)[1]));
+	const got = [];
+	for (const f of files) {
+		const r = await get(f), body = await r.arrayBuffer();
+		if (f === 'index.pck') { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', body)); if (Array.from(h, b => b.toString(16).padStart(2, '0')).join('') !== %s) throw 'sha'; }
+		got.push([f, new Response(body, {status: 200, headers: r.headers})]);
+	}
+	const cache = await caches.open(name);
+	for (const [f, r] of got) { if (f === 'index.html') await cache.put('./', r.clone()); await cache.put(f, r); }
+	const reg = await navigator.serviceWorker.getRegistration();
+	if (!reg) { location.reload(); return; }
+	await reg.update();
+	const next = reg.installing;
+	if (next) await new Promise((ok, no) => next.addEventListener('statechange', () => { if (next.state === 'installed') ok(); if (next.state === 'redundant') no('sw'); }));
+	if (reg.waiting) reg.waiting.postMessage('update'); else location.reload();
+} catch (e) { console.warn('update', e); window.synUpd = 'fail'; } })()"""
+
+func _check_apk() -> void:
 	update_msg = "Ψάχνω…"; update_ready = false
 	var h := _http(func(ok: bool, code: int, body: PackedByteArray):
 		var o: Variant = JSON.parse_string(body.get_string_from_utf8()) if ok and code == 200 else null
@@ -81,7 +161,18 @@ func check_update() -> void:
 		else: update_msg = "Έχεις την τελευταία έκδοση.")
 	if h.request(UPDATE_URL) != OK: h.queue_free(); update_msg = "Δεν μπόρεσα να ελέγξω."
 
-func download() -> void: OS.shell_open(REPO + "/raw/main/download/syndromitis" + ("-windows.zip" if OS.has_feature("windows") else ".apk"))
+func check_update() -> void:
+	if busy or update_done: return
+	if OS.has_feature("android"): _check_apk()
+	else: _check_page()
+
+func download() -> void:
+	if busy: return
+	if update_done: OS.set_restart_on_exit(true); get_tree().quit()
+	elif OS.has_feature("android"): OS.shell_open(REPO + "/raw/main/download/syndromitis.apk")
+	elif OS.has_feature("web"): _update_web()
+	elif _engine_fits(): _download_pack()
+	else: OS.shell_open(REPO + "/raw/main/download/syndromitis-windows.zip")
 
 ## Ανώνυμη μέτρηση: μόνο το όνομα του γεγονότος. Ποτέ από τον υπολογιστή όπου φτιάχνεται.
 func count(event: String) -> void:

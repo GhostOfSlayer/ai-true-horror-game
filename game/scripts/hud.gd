@@ -406,15 +406,14 @@ func _settings() -> void:
 	btn("voices", Rect2(x, 447, w, 66), "Φωνές: ανοιχτές" if o.voice else "Φωνές: κλειστές", 34, f, CREAM, 4)
 	var web := OS.has_feature("web"); if not web: btn("vib", Rect2(x, 525, (w - 12) / 2, 66), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 30, f, CREAM, 4)
 	btn("calm", Rect2(x if web else x + (w + 12) / 2, 525, w if web else (w - 12) / 2, 66), "Τρομάρες: λιγότερες" if o.calm else "Τρομάρες: όλες", 30, f, CREAM, 4)
-	var up := 78 if web else 0
 	btn("stats", Rect2(x2, 135, w, 66), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
-	if not web: btn("download" if m.app.update_ready else "update", Rect2(x2, 213, w, 66), "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
-	btn("export", Rect2(x2, 291 - up, (w - 12) / 2, 66), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, 291 - up, (w - 12) / 2, 66), "Επαναφορά", 30, f, CREAM, 4)
-	btn("feedback", Rect2(x2, 369 - up, w, 66), "Στείλε σχόλια", 34, f, CREAM, 4)
-	btn("privacy", Rect2(x2, 447 - up, w, 66), "Απόρρητο", 34, f, CREAM, 4)
-	btn("delete", Rect2(x2, 525 - up, w, 66), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
+	btn("download" if m.app.update_ready else "update", Rect2(x2, 213, w, 66), "Επανεκκίνηση τώρα" if m.app.update_done else "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
+	btn("export", Rect2(x2, 291, (w - 12) / 2, 66), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, 291, (w - 12) / 2, 66), "Επαναφορά", 30, f, CREAM, 4)
+	btn("feedback", Rect2(x2, 369, w, 66), "Στείλε σχόλια", 34, f, CREAM, 4)
+	btn("privacy", Rect2(x2, 447, w, 66), "Απόρρητο", 34, f, CREAM, 4)
+	btn("delete", Rect2(x2, 525, w, 66), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
 	txt(note if note != "" else m.app.update_msg, Vector2(size.x / 2, 644), 32, Color(1, .75, .45), HORIZONTAL_ALIGNMENT_CENTER)
-	txt(L10n.t("Έκδοση %s") % App.VERSION, Vector2(size.x - 24, size.y - 24), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_RIGHT)
+	txt(L10n.t("Έκδοση %s") % App.VERSION + (" · " + Time.get_datetime_string_from_unix_time(App.build(), true).left(16) + " UTC" if App.build() > 0 else ""), Vector2(size.x - 24, size.y - 24), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _text_page(title: String, parts: Array) -> void:
 	_sheet(title); var y := 170.0; var w := size.x - 120; var px := int(32 * minf(scale_k, 1.15))
@@ -429,7 +428,7 @@ const PRIVACY := ["Το παιχνίδι δεν ζητάει όνομα, email �
 	"Μικρόφωνο: αν δεχτείς, η φράση σου γράφεται μόνο στο κινητό και σβήνεται στη νέα βάρδια και στο τέλος. Δεν στέλνεται πουθενά.",
 	"Ανώνυμη μέτρηση (GoatCounter): μόνο ότι άνοιξε το παιχνίδι, ξεκίνησε βάρδια ή φάνηκε ένα τέλος. Κλείνει από τις Ρυθμίσεις.",
 	"Σχόλια: στέλνονται μόνο όταν πατήσεις «Αποστολή», και βλέπεις πριν τι περιέχουν.",
-	"Ο έλεγχος ενημέρωσης διαβάζει ένα μικρό αρχείο από το GitHub, μόνο όταν τον πατήσεις."]
+	"Η ενημέρωση ρωτάει και κατεβάζει από το GitHub, μόνο όταν την πατήσεις."]
 
 func _how() -> void: _text_page("Πώς παίζεται", HOW)
 func _privacy() -> void: _text_page("Απόρρητο", PRIVACY)
