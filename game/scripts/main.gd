@@ -102,7 +102,7 @@ func _notification(what: int) -> void:
 		elif hud.screen == "pause": _pressed("resume")
 		elif hud.screen in MENUS or hud.screen == "chapters": _pressed("back")
 		elif hud.screen == "title": get_tree().quit()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("web") and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and (OS.has_feature("web") or OS.has_feature("windows")) and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
 	elif what == NOTIFICATION_APPLICATION_PAUSED and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
 
 ## Browser: αν γυρίσεις το κινητό όρθιο, η σελίδα ζητά να το ξαναγυρίσεις και το παιχνίδι περιμένει.
