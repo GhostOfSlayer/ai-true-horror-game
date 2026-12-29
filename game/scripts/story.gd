@@ -311,7 +311,9 @@ func ch_escort() -> void:
 	_normal(); m.world.snap_door("L", true); m.world.key_item.visible = false; target_text = "τη Σαρρή"
 	if fresh_ck: stand(3, 2.6, PI); m.add_person("sarri", false, P(2.6, 2.2), PI); roam_from(15, 9)
 	elif m.sub.mode == "off": roam_from(15, 9)
-	m.hud.teach = "sneak"; _unteach(12); follow(m.people.back()); await _fake_call(); await lift_up(friend, "s14", "s15")
+	m.hud.teach = "sneak"; _unteach(12); follow(m.people.back())
+	if m.plan.room(m.pos) == "L": obj("Βγες από τα Πλυντήρια με τη Σαρρή.", Plan.pos(Plan.DOORS.L[1]))
+	await _fake_call(); await lift_up(friend, "s14", "s15")
 
 ## Το παραπλανητικό τηλεφώνημα. Η «Μαρία» σου λέει να πας από δυτικά, και αποφασίζεις με τα πόδια σου.
 ## Στην πρώτη βάρδια είναι πάντα το τέρας, μετά 50-50. Λέει ό,τι θα έλεγε και η αληθινή: τις ξεχωρίζει μόνο η κάμερα.

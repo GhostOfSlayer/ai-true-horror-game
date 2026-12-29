@@ -420,4 +420,9 @@ const T := {
 	"κράτα πατημένο το E ή το κλικ": "hold E or the mouse button",
 	"Δεν ακούστηκε. Κράτα το E όση ώρα μιλάς.": "Didn't catch that. Hold E while you speak.",
 	"Κάνε κλικ για να κοιτάς με το ποντίκι": "Click to look with the mouse",
+	"Κάνε κλικ σε ένα δωμάτιο και το βέλος σε οδηγεί εκεί.": "Click a room and the arrow will lead you there.",
+	"Κάνε κλικ σε ένα κόκκινο τηλέφωνο για να χτυπήσει.": "Click a red phone to make it ring.",
+	"Κάνε κλικ σε ένα κόκκινο τηλέφωνο, μακριά από τα Πλυντήρια.": "Click a red phone, far from the Laundry.",
+	"Ποια είναι η αληθινή Βέργου; Κάνε κλικ στο δωμάτιό της στον χάρτη.": "Which Vergou is real? Click her room on the map.",
+	"Βγες από τα Πλυντήρια με τη Σαρρή.": "Leave the Laundry with Sarri.",
 }
