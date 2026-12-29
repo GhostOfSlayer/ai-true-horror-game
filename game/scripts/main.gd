@@ -108,7 +108,7 @@ func _notification(what: int) -> void:
 ## Browser: αν γυρίσεις το κινητό όρθιο, η σελίδα ζητά να το ξαναγυρίσεις και το παιχνίδι περιμένει.
 func _turned() -> void:
 	var s := get_window().size
-	if s.y > s.x and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
+	if not hud.desk and s.y > s.x and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
 
 # ---------------------------------------------------------------- ροή
 const CAUGHT := 7.2            # πόσο κρατάει το πιάσιμο αν δεν το παραλείψεις

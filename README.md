@@ -15,7 +15,9 @@ A first-person 3D horror game for Android, in English and Greek.
 </div>
 
 **iPhone:** play in Safari at https://ghostofslayer.github.io/ai-true-horror-game/play/ (Share → Add to Home Screen for full screen).  
-**iPhone:** παίξε στο Safari από το ίδιο link (Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας).
+**iPhone:** παίξε στο Safari από το ίδιο link (Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας).  
+**Computer:** the same link plays in a desktop browser. WASD or arrows to walk, Shift to run, mouse to look, E or click to use, M map, Esc or P pause, 1-4 answers, Space skips speech.  
+**Υπολογιστής:** το ίδιο link παίζει και στον browser του υπολογιστή. WASD ή βελάκια για περπάτημα, Shift τρέξιμο, ποντίκι για ματιά, E ή κλικ για χρήση, M χάρτης, Esc ή P παύση, 1-4 απαντήσεις, Space προσπερνά τα λόγια.
 
 ## The story
 
