@@ -75,7 +75,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	L10n.desk = false
 	if OS.has_feature("windows"): _desk(true)
-	if OS.has_feature("web") and JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches") == true: _desk(true)
+	if OS.has_feature("web") and int(JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches ? 1 : 0")) == 1: _desk(true)
 
 func _desk(on: bool) -> void:
 	if desk == on: return

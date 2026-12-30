@@ -342,6 +342,7 @@ def pvs():
             seen|={CK((int(x),int(y))) for x,y in np.unique(q,axis=0)}
         out['%d,%d'%c]=sorted(seen)
     return out
+QU=A([4096]*3+[128]*7+[4096]*2+[8192]*2+[256]*4,float)       # στρογγύλεμα σε δυαδικά κλάσματα, για μικρότερο αρχείο
 def write(pos,W,HH,VL,k):
     """Κομμάτια των 3×3 κελιών. Κάθε κορυφή: θέση, κάθετος, εφαπτομένη, υφή, χάρτης φωτός, φως, λάμπες, χρώμα."""
     S={}
@@ -353,7 +354,7 @@ def write(pos,W,HH,VL,k):
             P,N,T,U,K,lm,ii,hh=[np.concatenate(x) for x in(m.P,m.N,m.T,m.U,m.K,m.L,m.I,m.H)]; v=len(P); u2=np.zeros((v,2)); mp=lm[:,0]>=0
             for r in np.unique(lm[mp,0]).astype(int): e=lm[:,0]==r; x,y=pos[r]; w_,h_=RECT[r]; u2[e]=np.stack([(x+.5+lm[e,1]*(w_-1))/W,(y+.5+lm[e,2]*(h_-1))/HH],1)
             u2[~mp]=-1; li=VL.get((mat,c)); li=np.concatenate([np.sqrt(np.clip(li[:,:3]/k,0,1)),li[:,3:]],1) if li is not None else np.ones((v,4)); b=np.cross(N,T); R.append(np.concatenate([P,N,T,hh[:,None],U,u2,li],1).astype('<f4')); z=np.zeros((v,4),'u1'); z[:,:3]=lamps_at(c); q8=np.round(np.sqrt(np.clip(K/1.3,0,1))*255); z=z.astype('f4'); z[:,3]=q8@A([1,256,65536]); I.append((ii+n,z)); n+=v
-        V=np.concatenate(R); ii=np.concatenate([x[0] for x in I])[:,::-1]; z=np.concatenate([x[1] for x in I]); f=lambda a,b:V[:,a:b].tobytes(); raw+=f(0,3)+f(3,6)+f(6,10)+f(10,12)+f(12,14)+f(14,18)+z.astype('<f4').tobytes()+ii.astype('<i4').tobytes(); head.append([mat,list(ck),n,int(ii.size)]); tot+=ii.size//3
+        V=np.concatenate(R).astype(float); V=(np.round(V*QU)/QU).astype('<f4'); ii=np.concatenate([x[0] for x in I])[:,::-1]; z=np.concatenate([x[1] for x in I]); f=lambda a,b:V[:,a:b].tobytes(); raw+=f(0,3)+f(3,6)+f(6,10)+f(10,12)+f(12,14)+f(14,18)+z.astype('<f4').tobytes()+ii.astype('<i4').tobytes(); head.append([mat,list(ck),n,int(ii.size)]); tot+=ii.size//3
     h=json.dumps(dict(surfaces=head,lamps=[[l[0]*C,FL,l[1]*C,int(alongx(l)),'']for l in LAMPS]+[[*e[2],e[3],e[0]] for e in EXTRA],see=pvs(),solids=SOLID)).encode(); h+=b' '*(-len(h)%4); d=struct.pack('<I',len(h))+h+raw; z=zlib.compress(d,9); open(OUT+'/corridors.bin','wb').write(struct.pack('<I',len(d))+z); print('τρίγωνα',tot,'κομμάτια',len(head),len(z)//1024,'KB')
 if __name__=='__main__':
     import pickle; q=os.environ.get('KEEP','/tmp/level_bake.pkl'); pc='/tmp/props.pkl'

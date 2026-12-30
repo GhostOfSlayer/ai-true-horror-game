@@ -13,7 +13,11 @@ static func _open(p: String) -> Image:
 	return im
 static func open_all() -> void:
 	var L := []; for d in ["res://level/", "res://people/"]: for f in DirAccess.get_files_at(d): if f.ends_with(".webp"): L.append(d + f)
-	var im := []; im.resize(L.size()); WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int) -> void: im[i] = _open(L[i]), L.size(), -1, true))
+	var im := []; im.resize(L.size())
+	# ο browser δεν έχει νήματα: εκεί μία μία, και το WorkerThreadPool ούτε να αναφέρεται με το όνομά του
+	var wp: Object = Engine.get_singleton("WorkerThreadPool") if not OS.has_feature("web") else null
+	if wp: wp.wait_for_group_task_completion(wp.add_group_task(func(i: int) -> void: im[i] = _open(L[i]), L.size(), -1, true))
+	else: for i in L.size(): im[i] = _open(L[i])
 	for i in L.size(): _pics[L[i]] = ImageTexture.create_from_image(im[i])
 static func pic(p: String) -> Texture2D:
 	if not _pics.has(p): _pics[p] = ImageTexture.create_from_image(_open(p))

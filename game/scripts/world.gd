@@ -223,7 +223,7 @@ func step(d: float, player: Vector3) -> void:
 		var col: Color = L.col
 		if power == "red":
 			col = Color(1, .1, .05); on = .3 + .8 * pow(maxf(0, sin(t * 4.5 + L.path * .8)), 3.0)
-		L.light.visible = near and on > .02; L.light.light_color = col; L.light.light_energy = on * 1.35
+		L.light.visible = near and on > .02; L.light.light_color = col; L.light.light_energy = on * (3.4 if power == "red" else 1.35)
 		level.light(i, col * on)
 		L.mat.albedo_color = Color(col.r, col.g * 1.15, col.b * 1.3) * maxf(on, .03); L.halo.albedo_color = col * on * .5; L.hnode.visible = near and on > .05
 	for r in level.keys:

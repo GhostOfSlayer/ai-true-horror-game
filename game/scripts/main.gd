@@ -53,7 +53,7 @@ var ring_next := 0.0
 var auto := true                # false: τα bots οδηγούν το step μόνα τους
 
 func _ready() -> void:
-	Kit.small = OS.has_feature("mobile") or OS.has_feature("web") and JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches") != true; Kit.open_all()
+	Kit.small = OS.has_feature("mobile") or OS.has_feature("web") and int(JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches ? 1 : 0")) == 0; Kit.open_all()
 	plan = Plan.new(); env = Environment.new()
 	env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(.5, .38, .36); env.ambient_light_energy = .10; env.fog_enabled = true; env.fog_light_color = Color(.02, .013, .012); env.fog_density = .05; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.25; env.tonemap_white = 4.0
