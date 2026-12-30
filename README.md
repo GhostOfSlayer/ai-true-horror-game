@@ -60,8 +60,7 @@ Ten chapters, three endings, progress saved on your phone.
 - Ελληνικά και αγγλικά
 - Παίζεται χωρίς internet, αποθήκευση στο κινητό, αντίγραφο και επαναφορά προόδου
 - Ένταση ήχου, δόνηση, μέγεθος γραμμάτων
-- Κουμπί σχολίων, που σου δείχνει πρώτα τι στέλνει
-- Προαιρετικό μικρόφωνο: η φωνή σου μένει μόνο στο κινητό
+- Προαιρετικό μικρόφωνο: η φωνή σου μένει μόνο στη συσκευή σου, και τη σβήνεις όποτε θέλεις
 
 ## Install · Εγκατάσταση
 
@@ -71,19 +70,19 @@ Android 7 και πάνω, arm64, οριζόντια οθόνη. Κατέβασ�
 
 ## Privacy · Απόρρητο
 
-No account, no ads. Anonymous, cookie-free counts go to GoatCounter and can be turned off in Settings. Feedback is sent only when you tap Send.
+No account, no ads, no statistics. The game sends nothing about you or how you play. Your progress stays on your device. The microphone is optional: one phrase is recorded only on your device, is never sent anywhere, and Settings has a button that deletes it. "Check for updates" asks GitHub, only when you tap it. The online version loads from GitHub Pages, which sees your connection like any website does.
 
-Χωρίς λογαριασμό και διαφημίσεις. Ανώνυμη μέτρηση χωρίς cookies (GoatCounter), που κλείνει από τις Ρυθμίσεις. Τα σχόλια φεύγουν μόνο όταν πατήσεις «Αποστολή».
+Χωρίς λογαριασμό, διαφημίσεις και στατιστικά. Το παιχνίδι δεν στέλνει τίποτα για εσένα ή για το πώς παίζεις. Η πρόοδός σου μένει στη συσκευή σου. Το μικρόφωνο είναι προαιρετικό: μία φράση γράφεται μόνο στη συσκευή σου, δεν στέλνεται πουθενά, και οι Ρυθμίσεις έχουν κουμπί που τη σβήνει. Ο «Έλεγχος για ενημέρωση» ρωτάει το GitHub, μόνο όταν τον πατήσεις. Η online έκδοση φορτώνει από το GitHub Pages, που βλέπει τη σύνδεσή σου όπως κάθε σελίδα.
 
 ## Credits · Συντελεστές
 
-See [CREDITS.md](CREDITS.md). Inspired by the [SCP Foundation](https://scp-wiki.wikidot.com) (unofficial).
+See [CREDITS.md](CREDITS.md).
 
 ## License · Άδεια
 
-The code is MIT. The story, text, art and sound are CC BY-SA 3.0, because the game builds on the SCP Foundation. See [LICENSE](LICENSE).
+The code is MIT. The story, text, art and sound are CC BY-SA 3.0. See [LICENSE](LICENSE).
 
-Ο κώδικας είναι MIT. Η ιστορία, τα κείμενα, τα γραφικά και οι ήχοι είναι CC BY-SA 3.0, επειδή το παιχνίδι βασίζεται στο SCP. Δες το [LICENSE](LICENSE).
+Ο κώδικας είναι MIT. Η ιστορία, τα κείμενα, τα γραφικά και οι ήχοι είναι CC BY-SA 3.0. Δες το [LICENSE](LICENSE).
 
 ---
 
@@ -99,7 +98,7 @@ The code is MIT. The story, text, art and sound are CC BY-SA 3.0, because the ga
 | `game/scripts/story.gd`, `data.gd` | What happens, and the words |
 | `game/scripts/lang_en.gd`, `l10n.gd` | English |
 | `game/scripts/main.gd`, `hud.gd` | Player, saving, screen and menus |
-| `game/scripts/app.gd` | Version, update check, backup, feedback, anonymous counts |
+| `game/scripts/app.gd` | Version, update check, backup |
 | `game/scripts/world.gd`, `plan.gd` | Level −3 |
 | `game/scripts/subscriber.gd`, `person.gd` | The thing that listens, and the people |
 

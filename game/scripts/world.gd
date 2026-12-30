@@ -36,7 +36,16 @@ func _ready() -> void:
 	for r in Plan.ROOMS: 
 		rooms[r] = Node3D.new(); add_child(rooms[r])
 	_office(); _pumps(); _laundry(); _infirmary(); _dorms(); _archive(); _generator(); _lift()
+	_papers()
 	for r in rooms: _layer(rooms[r], LAYER[r])
+
+## Οι φάκελοι που δεν είναι ήδη πάνω σε κάποιο γραφείο: ντοσιέ με κλιπ, κρεμασμένα στον τοίχο ή ακουμπισμένα.
+func _papers() -> void:
+	for q in [["K", P(12, 11) + Vector3(-.12, .815, -.5), Vector3(-PI / 2, .25, 0)], ["W", P(3, 13.5) + Vector3(0, 1.5, -.03), Vector3(0, PI, .04)], ["L", P(4.6, 3.5) + Vector3(0, 1.5, -.03), Vector3(0, PI, -.05)], ["D", P(13.4, .5) + Vector3(0, 1.5, .03), Vector3(0, 0, .03)]]:
+		var n := Node3D.new(); n.position = q[1]; n.rotation = q[2]; rooms[q[0]].add_child(n)
+		Kit.box(Vector3(.25, .35, .012), Vector3.ZERO, Kit.mat("", .8, Color(.20, .11, .06)), n); Kit.box(Vector3(.215, .30, .004), Vector3(0, -.012, .008), Kit.mat("", .95, Color(.80, .74, .60)), n)
+		Kit.box(Vector3(.10, .03, .02), Vector3(0, .155, .012), Kit.mat("", .35, Color(.45, .45, .46), .8), n); Kit.box(Vector3(.05, .05, .001), Vector3(.06, -.12, .0105), Kit.mat("", .9, Color(.55, .10, .07)), n)
+		for i in 7: Kit.box(Vector3(.17 - .05 * float(i % 3 == 2), .005, .001), Vector3(-.01 - .025 * float(i % 3 == 2), .09 - i * .025, .0105), Kit.mat("", .9, Color(.16, .13, .11)), n)
 
 func _layer(n: Node, l: int) -> void:
 	if n is VisualInstance3D and not n is Light3D: n.layers = l

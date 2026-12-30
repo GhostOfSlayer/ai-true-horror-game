@@ -146,7 +146,7 @@ func title() -> void:
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18)
 
-func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "said": [], "quoted": [], "did": {}, "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
+func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "read": [], "known": [], "base": [], "said": [], "quoted": [], "did": {}, "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
 func reset() -> void:
 	scares.reset()
@@ -173,7 +173,7 @@ func save(ck: String) -> void:
 func load_save() -> bool:
 	var o: Variant = read_safe(SAVE)
 	if not o is Dictionary or not o.has("ck") or not o.ck in Story.ORDER: return false
-	g = fresh(); g.merge(o, true); for k in ["p", "deaths", "stuck", "files", "w", "first"]: g[k] = int(g[k])
+	g = fresh(); g.merge(o, true); for k in ["p", "deaths", "stuck", "w", "first"]: g[k] = int(g[k])
 	return true
 
 ## Βοήθεια για όποιον κολλάει: 0 στα δύο πρώτα πιασίματα στο ίδιο κεφάλαιο, μετά ανεβαίνει ως το 4.
@@ -293,7 +293,7 @@ func use(p: Variant, label: String, hold := 0.0, r := 1.55, look_y := 1.2) -> Di
 	var u := {"pos": p, "label": label, "hold": hold, "r": r, "y": look_y, "prog": 0.0, "done": false}; uses.append(u); return u
 
 func add_person(k: String, copy: bool, p: Vector3, yaw_v := 0.0, cord := false) -> Person:
-	var S: Array = {"manos": ["Λ. ΜΑΝΟΣ", "ΣΥΝΤΗΡΗΣΗ"], "sarri": ["Ι. ΣΑΡΡΗ", "ΙΑΤΡΟΣ"], "vergou": ["Ν. ΒΕΡΓΟΥ", "ΒΟΗΘΟΣ"], "maria": ["Μ. ΔΟΥΚΑ", "ΑΣΦΑΛΕΙΑ"]}[k]
+	var S: Array = {"manos": ["Λ. ΜΑΝΟΣ", "ΣΥΝΤΗΡΗΣΗ"], "sarri": ["Ι. ΣΑΡΡΗ", "ΙΑΤΡΟΣ"], "vergou": ["Ν. ΒΕΡΓΟΥ", "ΒΟΗΘΟΣ"], "maria": ["Χ. ΔΟΥΚΑ", "ΑΣΦΑΛΕΙΑ"]}[k]
 	var q := Person.make(k, S[0], S[1], copy, cord); add_child(q); q.position = p; q.rotation.y = yaw_v; people.append(q)
 	q.stepped.connect(func(): sfx.at("foot2", q.position, .7, randf_range(.9, 1.1))); return q
 

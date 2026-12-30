@@ -55,7 +55,7 @@ func think() -> void:
 	if h.screen == "map": g._pressed("close"); return
 	if not h.choices.is_empty():
 		wait_c += DT; if wait_c < (2.5 if read else .3): return
-		wait_c = 0; var n: int = h.choices.size(); var i := randi() % n; var safe := ["Όχι από το τηλέφωνο.", "Όχι στο τηλέφωνο.", "Πεινάω.", "Η Μαρία πίνει τον καφέ της σκέτο.", "Ο Μάνος μετράει τα βήματά του.", "Δώδεκα. Δεκατρία."]
+		wait_c = 0; var n: int = h.choices.size(); var i := randi() % n; var safe := ["Όχι από το τηλέφωνο.", "Όχι στο τηλέφωνο.", "Πεινάω.", "Η Χρύσα πίνει τον καφέ της σκέτο.", "Ο Μάνος μετράει τα βήματά του.", "Δώδεκα. Δεκατρία."]
 		if not wrong: for q in safe: if q in h.choices: i = h.choices.find(q); break
 		if wrong and n >= 2: i = h.choices.find(Data.P[g.g.p]) if Data.P[g.g.p] in h.choices else i
 		g._pressed("choice:%d" % maxi(0, i)); return

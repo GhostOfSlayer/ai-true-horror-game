@@ -42,6 +42,7 @@ var show_line := false
 var buzz := false
 var rec := false                  # δοκιμή γραμμής με το μικρόφωνο
 var rec_level := 0.0
+var mic_note := false             # εξήγηση πριν ζητηθεί άδεια για το μικρόφωνο
 var teach := ""                   # look, move, map, still, sneak
 var looked := 0.0
 var moved := 0.0
@@ -84,7 +85,7 @@ func _desk(on: bool) -> void:
 
 func clear() -> void:
 	move = Vector2.ZERO; look = Vector2.ZERO; move_id = -1; look_id = -1; use_id = -1; holding = false; objective = ""; hint = ""; use_label = ""; speaker = ""; line = ""; choices = []; whisper_t = 0
-	choice_left = -1; chevron = false; show_map = false; show_line = false; buzz = false; teach = ""; big = ""; pages = []; rec = false; show_stick = true; static_k = 0; use_prog = 0
+	choice_left = -1; chevron = false; show_map = false; show_line = false; buzz = false; teach = ""; big = ""; pages = []; rec = false; mic_note = false; show_stick = true; static_k = 0; use_prog = 0
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey: _key(e)
@@ -239,8 +240,7 @@ func _title() -> void:
 	if m.chapters_open() > 0: btn("chapters", Rect2(x, y, 420, 80), "Κεφάλαια", 48, dim); y += 93
 	btn("how", Rect2(x, y, 320, 74), "Πώς παίζεται", 36, dim, CREAM, 6); btn("settings", Rect2(x + 336, y, 320, 74), "Ρυθμίσεις", 36, dim, CREAM, 6)
 	txt(L10n.t("Έκδοση %s") % App.VERSION, Vector2(size.x - 24, size.y - 26), 24, Color(CREAM, .5), HORIZONTAL_ALIGNMENT_RIGHT)
-	txt("Φόρα ακουστικά.", Vector2(x, size.y - 62), 32, Color(CREAM, .75))
-	txt("Ανεπίσημο έργο, εμπνευσμένο από το SCP Foundation. CC BY-SA 3.0", Vector2(x, size.y - 26), 24, Color(CREAM, .5))
+	txt("Φόρα ακουστικά.", Vector2(x, size.y - 40), 32, Color(CREAM, .75))
 
 func _chapters() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, .8)); txt("Κεφάλαια", Vector2(60, 92), 72, CREAM); btn("back", Rect2(size.x - 290, 30, 230, 84), "Πίσω", 44, CREAM, INK)
@@ -297,6 +297,7 @@ func _play() -> void:
 		hot.append([r.grow(24), "use"])
 	if desk and m.state == "play" and choices.is_empty() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: txt("Κάνε κλικ για να κοιτάς με το ποντίκι", Vector2(size.x / 2, size.y * .56), 34, Color(CREAM, .8), HORIZONTAL_ALIGNMENT_CENTER)
 	if rec: _rec()
+	if mic_note: _mic_note()
 	_dialogue()
 
 func teach_noise() -> bool: return m.noise_matters
@@ -317,7 +318,13 @@ func _stick_tip(s: String) -> void:
 func _rec() -> void:
 	var w := 860.0; var r := Rect2(size.x / 2 - w / 2, size.y * .27, w, 250); draw_rect(r, Color(.03, .02, .02, .86)); txt("«Εδώ κέντρο. Σας ακούω.»", Vector2(size.x / 2, r.position.y + 84), 68, CREAM, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 41: var h := 4.0 + rec_level * 70.0 * absf(sin(i * 1.3 + t * 9)) * (1 - absf(i - 20) / 22.0); draw_rect(Rect2(size.x / 2 - 328 + i * 16, r.position.y + 150 - h / 2, 8, h), Color(1, .66, .36) if holding else Color(CREAM, .35))
-	txt("Η ηχογράφηση μένει μόνο στο κινητό σου και σβήνεται όταν τελειώσεις το παιχνίδι.", Vector2(size.x / 2, r.end.y - 22), 28, Color(CREAM, .75), HORIZONTAL_ALIGNMENT_CENTER)
+	txt("Η ηχογράφηση μένει μόνο σε αυτή τη συσκευή και σβήνεται όταν τελειώσεις το παιχνίδι.", Vector2(size.x / 2, r.end.y - 22), 28, Color(CREAM, .75), HORIZONTAL_ALIGNMENT_CENTER)
+
+## Πριν ζητηθεί άδεια για το μικρόφωνο: τι θα γίνει με τη φωνή σου.
+func _mic_note() -> void:
+	var w := 1000.0; var body := "Αν δεχτείς, γράφεται μία φράση και ακούγεται αργότερα μέσα στο παιχνίδι. Δεν στέλνεται πουθενά. Τη σβήνεις όποτε θέλεις από τις Ρυθμίσεις."; var px := int(34 * minf(scale_k, 1.15))
+	var h := sofia.get_multiline_string_size(L10n.t(body), HORIZONTAL_ALIGNMENT_CENTER, w - 80, px).y; var r := Rect2(size.x / 2 - w / 2, size.y * .2, w, h + 130); draw_rect(r, Color(.03, .02, .02, .9)); draw_rect(Rect2(r.position, Vector2(8, r.size.y)), Color(1, .66, .36))
+	txt("Η φωνή σου μένει μόνο σε αυτή τη συσκευή", Vector2(size.x / 2, r.position.y + 62), 48, CREAM, HORIZONTAL_ALIGNMENT_CENTER); draw_multiline_string(sofia, Vector2(r.position.x + 40, r.position.y + 112), L10n.t(body), HORIZONTAL_ALIGNMENT_CENTER, w - 80, px, -1, Color(CREAM, .85))
 
 func _scope(r: Rect2) -> void:
 	draw_rect(r, Color(.03, .02, .02, .8)); var pts := PackedVector2Array()
@@ -419,12 +426,15 @@ func _settings() -> void:
 	var web := OS.has_feature("web"); if not web: btn("vib", Rect2(x, y.call(6), (w - 12) / 2, 62), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 30, f, CREAM, 4)
 	btn("calm", Rect2(x if web else x + (w + 12) / 2, y.call(6), w if web else (w - 12) / 2, 62), "Τρομάρες: λιγότερες" if o.calm else "Τρομάρες: όλες", 30, f, CREAM, 4)
 	btn("gfx", Rect2(x2, y.call(0), w, 62), "Γραφικά: γρήγορα" if o.fast else "Γραφικά: αυτόματα", 34, f, CREAM, 4)
-	btn("stats", Rect2(x2, y.call(1), w, 62), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
+	btn("unvoice", Rect2(x2, y.call(1), w, 62), "Σβήσε τη φωνή μου", 34, f, CREAM if m.mic.clip != null else Color(CREAM, .45), 4)
 	btn("download" if m.app.update_ready else "update", Rect2(x2, y.call(2), w, 62), "Επανεκκίνηση τώρα" if m.app.update_done else "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
 	btn("export", Rect2(x2, y.call(3), (w - 12) / 2, 62), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, y.call(3), (w - 12) / 2, 62), "Επαναφορά", 30, f, CREAM, 4)
-	btn("feedback", Rect2(x2, y.call(4), w, 62), "Στείλε σχόλια", 34, f, CREAM, 4)
-	btn("privacy", Rect2(x2, y.call(5), w, 62), "Απόρρητο", 34, f, CREAM, 4)
-	btn("delete", Rect2(x2, y.call(6), w, 62), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
+	# όσα δεν είναι συνδεδεμένα (App.FORM_URL, App.STATS) δεν φαίνονται
+	if App.FORM_URL != "" and App.STATS != "": btn("feedback", Rect2(x2, y.call(4), (w - 12) / 2, 62), "Στείλε σχόλια", 30, f, CREAM, 4); btn("stats", Rect2(x2 + (w + 12) / 2, y.call(4), (w - 12) / 2, 62), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 28, f, CREAM, 4)
+	elif App.FORM_URL != "": btn("feedback", Rect2(x2, y.call(4), w, 62), "Στείλε σχόλια", 34, f, CREAM, 4)
+	elif App.STATS != "": btn("stats", Rect2(x2, y.call(4), w, 62), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
+	btn("privacy", Rect2(x2, y.call(5 if App.FORM_URL + App.STATS != "" else 4), w, 62), "Απόρρητο", 34, f, CREAM, 4)
+	btn("delete", Rect2(x2, y.call(6 if App.FORM_URL + App.STATS != "" else 5), w, 62), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
 	txt(note if note != "" else m.app.update_msg, Vector2(size.x / 2, 656), 30, Color(1, .75, .45), HORIZONTAL_ALIGNMENT_CENTER)
 	txt(L10n.t("Συνθετικές φωνές: Supertonic") + " · " + L10n.t("Έκδοση %s") % App.VERSION + (" · " + Time.get_datetime_string_from_unix_time(App.build(), true).left(16) + " UTC" if App.build() > 0 else ""), Vector2(size.x - 24, size.y - 24), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -437,14 +447,21 @@ const HOW := ["Είσαι στο κέντρο, στον όροφο −3. Βρε�
 	"Αυτό δεν βλέπει, ακούει. Λίγο τον μοχλό: περπατάς σιγά. Αν είναι κοντά, μην κουνηθείς.",
 	"Στον χάρτη πατάς δωμάτιο για να σε οδηγήσει το βέλος, ή τηλέφωνο για να χτυπήσει και να το τραβήξεις εκεί.",
 	"Ό,τι πεις στο τηλέφωνο, το μαθαίνει. Πρόσεχε ποιον πιστεύεις."]
-const PRIVACY := ["Το παιχνίδι δεν ζητάει όνομα, email ή λογαριασμό και δεν έχει διαφημίσεις. Η πρόοδός σου μένει στο κινητό.",
-	"Μικρόφωνο: αν δεχτείς, η φράση σου γράφεται μόνο στο κινητό και σβήνεται στη νέα βάρδια και στο τέλος. Δεν στέλνεται πουθενά.",
-	"Ανώνυμη μέτρηση (GoatCounter): μόνο ότι άνοιξε το παιχνίδι, ξεκίνησε βάρδια ή φάνηκε ένα τέλος. Κλείνει από τις Ρυθμίσεις.",
-	"Σχόλια: στέλνονται μόνο όταν πατήσεις «Αποστολή», και βλέπεις πριν τι περιέχουν.",
-	"Η ενημέρωση ρωτάει και κατεβάζει από το GitHub, μόνο όταν την πατήσεις."]
+const PRIVACY := ["Το παιχνίδι δεν ζητάει όνομα, email ή λογαριασμό και δεν έχει διαφημίσεις. Η πρόοδός σου μένει σε αυτή τη συσκευή.",
+	"Μικρόφωνο: αν δεχτείς, η φράση σου γράφεται μόνο σε αυτή τη συσκευή. Δεν στέλνεται πουθενά. Σβήνεται στη νέα βάρδια, στο τέλος, ή όποτε πατήσεις «Σβήσε τη φωνή μου» στις Ρυθμίσεις."]
+## Μπαίνουν στο «Απόρρητο» μόνο αν είναι στ' αλήθεια συνδεδεμένα.
+const PRIVACY_OFF := "Δεν μετράμε τίποτα και δεν στέλνουμε τίποτα: ούτε στατιστικά, ούτε αναφορές, ούτε τι έκανες στο παιχνίδι."
+const PRIVACY_STATS := 	"Ανώνυμη μέτρηση (GoatCounter): μόνο ότι άνοιξε το παιχνίδι, ξεκίνησε βάρδια ή φάνηκε ένα τέλος. Κλείνει από τις Ρυθμίσεις."
+const PRIVACY_FORM := "Σχόλια: στέλνονται μόνο όταν πατήσεις «Αποστολή», και βλέπεις πριν τι περιέχουν."
+const PRIVACY_NET := ["Η ενημέρωση ρωτάει και κατεβάζει από το GitHub, μόνο όταν την πατήσεις.", "Η online έκδοση φορτώνει από το GitHub Pages, που βλέπει τη σύνδεσή σου όπως κάθε σελίδα."]
 
 func _how() -> void: _text_page("Πώς παίζεται", HOW)
-func _privacy() -> void: _text_page("Απόρρητο", PRIVACY)
+func _privacy() -> void:
+	var p := PRIVACY.duplicate()
+	if App.STATS == "" and App.FORM_URL == "": p.append(PRIVACY_OFF)
+	if App.STATS != "": p.append(PRIVACY_STATS)
+	if App.FORM_URL != "": p.append(PRIVACY_FORM)
+	_text_page("Απόρρητο", p + PRIVACY_NET)
 
 func _confirm() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(.02, .014, .012, .96)); var x := size.x / 2 - 420
@@ -479,6 +496,7 @@ func menu(a: PackedStringArray) -> bool:
 		"voices": o.voice = not o.voice
 		"vib": o.vib = not o.vib; m.buzz(60)
 		"stats": o.stats = not o.stats
+		"unvoice": note = "Η φωνή σου σβήστηκε από τη συσκευή." if m.mic.clip != null else "Δεν υπάρχει ηχογράφηση της φωνής σου."; m.mic.forget()
 		"calm": o.calm = not o.calm
 		"update": note = ""; m.app.check_update()
 		"download": m.app.download()

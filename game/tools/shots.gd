@@ -17,7 +17,7 @@ func go(n: String, x: float, y: float, yaw: float, pitch := 0.0, f := Callable()
 	for i in 14: g.step(.05); g.sub.step(.05, g.pos, 0.0, 9.0)
 	g.blink = -1; g.torch.visible = g.has_torch; await shot(n)
 func run() -> void:
-	var a := OS.get_cmdline_user_args(); dir = a[0]; only = Array(a.slice(1)); root.size = Vector2i(1600, 720); g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false
+	var a := OS.get_cmdline_user_args(); dir = a[0]; only = Array(a.slice(1)); root.size = Vector2i(1600, 720); g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; g.opt.lang = "en" if "en" in only else "el"; g.apply_opt()
 	if only.is_empty() or "title" in only: 
 		for i in 5: g.step(.05)
 		await shot("title")
@@ -62,11 +62,15 @@ func run() -> void:
 	await go("red", 15.5, 14, PI / 2, 0.0, func(): g.world.power = "red")
 	await go("desk", 12.25, 12.2, 0.0, -.25)
 	await go("u_map", 9, 12, 0.4, 0.0, func(): g.hud.screen = "map"; g.phones_on = true; g.marked = "I"; g.hud.objective = "Πάρε το κλειδί από το Ιατρείο."; g.world.set_gate("east", false, true))
-	await go("u_file", 9, 12, 0.4, 0.0, func(): g.hud.file_text = Data.FILE_IT; g.hud.file_note = Data.FILE_IT_NOTE; g.hud.screen = "file")
-	await go("u_file2", 9, 12, 0.4, 0.0, func(): g.hud.file_text = Data.FILE_TRY; g.hud.file_note = Data.FILE_TRY_NOTE; g.hud.screen = "file")
+	await go("u_file", 9, 12, 0.4, 0.0, func(): g.hud.file_text = Data.FILES.it[0]; g.hud.file_note = Data.FILES.it[1]; g.hud.screen = "file")
+	await go("u_file2", 9, 12, 0.4, 0.0, func(): g.hud.file_text = Data.FILES.try[0]; g.hud.file_note = Data.FILES.try[1]; g.hud.screen = "file")
 	await go("u_pause", 9, 12, 0.4, 0.0, func(): g.hud.screen = "pause")
 	await go("u_set", 9, 12, 0.4, 0.0, func(): g.hud.screen = "settings")
 	await go("u_rec", 12.25, 12.2, 0.0, -.25, func(): g.hud.rec = true; g.hud.rec_level = .7; g.hud.use_label = "ΚΡΑΤΑ ΚΑΙ ΠΕΣ ΤΟ"; g.hud.use_hold = 5.0; g.hud.hint = "Δεν ακούστηκε. Κράτα το κουμπί όση ώρα μιλάς.")
+	await go("u_mic", 12.25, 12.2, 0.0, -.25, func(): g.hud.mic_note = true; g.hud.choices = ["Μίλα στο μικρόφωνο", "Συνέχισε χωρίς φωνή"])
+	await go("u_priv", 9, 12, 0.4, 0.0, func(): g.hud.screen = "privacy")
+	for k in Data.FILES: await go("f_" + k, 9, 12, 0.4, 0.0, func(): g.hud.file_text = Data.FILES[k][0]; g.hud.file_note = Data.FILES[k][1]; g.hud.screen = "file")
+	await go("p_K", 12.0, 11.35, 0.1, -.55); await go("p_W", 3.0, 12.95, PI, -.05); await go("p_L", 4.6, 3.05, PI, -.05); await go("p_D", 13.4, 1.05, 0.0, -.05); await go("p_I", 10.79, 6.2, 0.0, -.5); await go("p_A", 5.5, 8.2, -PI / 2, -.5)
 	await go("u_teach", 9, 12, 0.0, 0.0, func(): g.hud.show_stick = true; g.hud.teach = "sneak"; g.hud.show_map = true; g.hud.show_line = true; g.hud.objective = "Φέρε τη Σαρρή στο ασανσέρ."; g.hud.speaker = "ΔΡ. ΣΑΡΡΗ"; g.hud.line = Data.L.s3[1]; g.hud.line_t = 99.0; g.goal = Plan.pos(Vector2i(3, 3)))
 	await go("u_two", 9, 13.0, PI, -.05, func():
 		g.has_torch = false; g.world.lift_glow(true); g.world.power = "red"; for c in [false, true]: g.add_person("maria", c, Vector3(8.72 if c else 9.28, 0, 14.22) * Plan.C, PI).quiet = true

@@ -27,6 +27,7 @@ def say(role, text, lang):
         if i < len(parts) - 1: seg.append(np.zeros(int(sr * (.45 if len(p) < 14 else .28))))
     return np.concatenate(seg), sr, fx
 
+part, parts_n = map(int, sys.argv[3].split('/')) if len(sys.argv) > 3 else (0, 1)      # 0/4, 1/4…: μοιράζει τη δουλειά σε παράλληλες εκτελέσεις
 want = set()
 with tempfile.TemporaryDirectory() as tmp:
     for lang, L in lines.items():
@@ -34,7 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for n, key in enumerate(L):
             role, text = key.split('|', 1)
             out = f'voice/{lang}/{hashlib.md5(key.encode()).hexdigest()}.ogg'; want.add(out)
-            if os.path.exists(out): continue
+            if os.path.exists(out) or n % parts_n != part: continue
             x, sr, fx = say(role, text, lang); sf.write(tmp + '/in.wav', x, sr)
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', tmp + '/in.wav', '-af', fx, '-ac', '1', tmp + '/fx.wav'], check=True)
             y, sr = sf.read(tmp + '/fx.wav'); sf.write(tmp + '/in.wav', y / max(abs(y).max(), 1e-9) * .8, sr)
