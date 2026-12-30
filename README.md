@@ -80,9 +80,9 @@ See [CREDITS.md](CREDITS.md).
 
 ## License · Άδεια
 
-The code is MIT. The story, text, art and sound are CC BY-SA 3.0. See [LICENSE](LICENSE).
+The code is MIT. The story, text, art and sound are © Dimitrios (GhostOfSlayer), all rights reserved from version 4.0 on. Videos and streams are welcome. See [LICENSE](LICENSE).
 
-Ο κώδικας είναι MIT. Η ιστορία, τα κείμενα, τα γραφικά και οι ήχοι είναι CC BY-SA 3.0. Δες το [LICENSE](LICENSE).
+Ο κώδικας είναι MIT. Η ιστορία, τα κείμενα, τα γραφικά και οι ήχοι είναι © Dimitrios (GhostOfSlayer), με επιφύλαξη παντός δικαιώματος από την έκδοση 4.0. Βίντεο και streams επιτρέπονται. Δες το [LICENSE](LICENSE).
 
 ---
 

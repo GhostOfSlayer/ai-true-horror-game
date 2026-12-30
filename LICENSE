@@ -31,19 +31,29 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-2. STORY, TEXT, ART AND SOUND: CC BY-SA 3.0
--------------------------------------------
+2. STORY, TEXT, ART AND SOUND: ALL RIGHTS RESERVED
+--------------------------------------------------
 
-The story, characters and text in every language, the textures, models, icon,
-screenshots and sounds are licensed under CC BY-SA 3.0:
-https://creativecommons.org/licenses/by-sa/3.0/
+From version 4.0 on, the story, characters and text in every language, the
+textures, models, icon, screenshots, voices and sounds belong to Dimitrios
+(GhostOfSlayer). All rights reserved. You may play the game, but you may not
+copy, change, sell or reuse this material in another work without written
+permission.
 
-When you share or adapt them, credit "GhostOfSlayer, The Subscriber", link
-to the license, say what you changed, and use the same license.
+You may record, stream, review and post videos and screenshots of the game,
+and earn money from them, as long as you name the game.
+
+Versions up to 3.4 were published under CC BY-SA 3.0
+(https://creativecommons.org/licenses/by-sa/3.0/). Copies of those versions
+keep that license.
 
 
 3. MATERIAL BY OTHERS
 ---------------------
+
+Section 2 does not cover material made by others. CREDITS.md lists it: MakeHuman
+and Poly Haven assets are CC0, and stay free for everyone. The synthetic voices
+were made with Supertonic 3 (model under OpenRAIL-M).
 
 The fonts in game/fonts/ are under the SIL Open Font License 1.1 (see the OFL
 files there). The game is made with the Godot Engine (MIT License).
