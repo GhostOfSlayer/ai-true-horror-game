@@ -84,7 +84,7 @@ const MATS := {"floor": ["MAPPED GROUND SPEC", "floor", 1.0, 1.0], "plaster": ["
 	"wood-": ["PLAIN SPEC", "wood", .9, 1.0], "cloth-": ["PLAIN", "cloth", 1.0, 1.0], "card-": ["PLAIN", "card", 1.0, .6], "glass-": ["PLAIN SPEC", "wood", .16, .05]}
 
 func _ready() -> void:
-	var f := FileAccess.open("res://level/corridors.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	var f := FileAccess.open("res://level/corridors.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_BROTLI)
 	var hn := b.decode_u32(0); var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var at := 4 + hn; var made := {}
 	cols.resize(40); poss.resize(40)
 	for i in h.lamps.size(): var q: Array = h.lamps[i]; poss[i] = Vector4(q[0], q[1], q[2], q[3]); if q[4] != "": (keys.get_or_add(q[4], []) as Array).append(i)
@@ -147,7 +147,7 @@ static var _things := {}
 static var _dyn := {}
 
 static func _load_things() -> void:
-	var f := FileAccess.open("res://level/things.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	var f := FileAccess.open("res://level/things.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_BROTLI)
 	var hn := b.decode_u32(0); var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var o := 4 + hn
 	for su in h.things:
 		var v := int(su[2]); var arr := []; arr.resize(Mesh.ARRAY_MAX)

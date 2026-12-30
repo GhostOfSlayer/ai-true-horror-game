@@ -15,6 +15,11 @@ var tmp: Array[Quaternion] = []
 var rest: Array[Vector3] = []
 var sp := 0.0
 var gait := 0.0
+var lean := Vector2.ZERO        # x: γέρνει στη στροφή, y: γέρνει μπροστά όταν ορμά
+var last_yaw := 0.0
+var ear := 0.0                 # πόσο έχει γυρίσει το κεφάλι προς τον ήχο
+var ear_to := 0.0
+var bone := {}
 var grab := false              # στο πιάσιμο: χέρια γύρω από το πρόσωπό σου
 var body: Node3D
 var cord := MultiMesh.new()
@@ -61,7 +66,7 @@ func _ready() -> void:
 	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: skin.set_shader_parameter(q[0], Kit.pic("res://people/sub%s.webp" % q[1]))
 	var bake := Person._skin("subhead"); bake.metallic_specular = .28; bake.albedo_color = Color(.62, .57, .54); bake.cull_mode = BaseMaterial3D.CULL_DISABLED; bake.normal_scale = 1.0
 	var B := Person.read("res://people/sub.bin", {"sub": skin, "subhead": bake}); H = B[1]; clips = B[2]; sk = Skeleton3D.new(); body.add_child(sk); var nb: int = H.bones.size()
-	for i in nb: rest.append(Vector3(H.rest[i][0], H.rest[i][1], H.rest[i][2])); sk.add_bone(H.bones[i]); pose.append(Quaternion.IDENTITY); tmp.append(Quaternion.IDENTITY)
+	for i in nb: rest.append(Vector3(H.rest[i][0], H.rest[i][1], H.rest[i][2])); sk.add_bone(H.bones[i]); bone[H.bones[i]] = i; pose.append(Quaternion.IDENTITY); tmp.append(Quaternion.IDENTITY)
 	for i in nb:
 		if H.up[i] >= 0: sk.set_bone_parent(i, int(H.up[i]))
 		sk.set_bone_rest(i, Transform3D(Basis(), rest[i] - (rest[int(H.up[i])] if H.up[i] >= 0 else Vector3.ZERO)))
@@ -146,6 +151,9 @@ func step(d: float, player: Vector3, moving: float, still_for: float) -> void:
 				if wait <= 0: bend_to = 0; roam(player)
 	var keep := 1.75 if mode == "listen" else .8
 	if dist < keep and mode != "script" and dist > .01: position -= to / dist * minf(keep - dist, d * 2.5 if mode == "listen" else 9.0)
+	# το κεφάλι γυρίζει προς τον ήχο: όσο ακούει προς εσένα, όσο περπατά προς εκεί που πάει
+	var at: Vector3 = to if mode == "listen" else (way[0] - position if not way.is_empty() else Vector3.ZERO)
+	ear_to = clampf(wrapf(atan2(at.x, at.z) - rotation.y, -PI, PI), -.9, .9) if at.length() > .1 else 0.0
 	bend = lerpf(bend, bend_to, minf(1, d * 2.6)); _pose(d, v)
 
 func _listen(s: float) -> void: mode = "listen"; way.clear(); wait = s
@@ -185,8 +193,22 @@ func _pose(d: float, v: float) -> void:
 		if hunt > .01: root = root.lerp(Person.sample(clips.hunt, u, nb, tmp), g * hunt); _mix(g * hunt)
 	if bend > .01: root = root.lerp(Person.sample(clips.listen, fposmod(snappedf(t, .05) / clips.listen.len, 1.0), nb, tmp), bend); _mix(bend)
 	if grab: root = Person.sample(clips.grab, fposmod(t / clips.grab.len, 1.0), nb, pose)
+	else: _weight(d, v)
 	for i in nb: sk.set_bone_pose_rotation(i, pose[i])
 	sk.set_bone_pose_position(0, rest[0] + root)
+
+## Βάρος πάνω από τη σπασμωδική κίνηση: γέρνει στις στροφές και στο ξεκίνημα, ανασαίνει βαριά, τινάζει το κεφάλι.
+func _weight(d: float, v: float) -> void:
+	var spin := wrapf(rotation.y - last_yaw, -PI, PI) / maxf(d, .001); last_yaw = rotation.y
+	lean = lean.lerp(Vector2(clampf(-spin * v * .035, -.16, .16), clampf((v - sp) * .08, -.08, .16)), minf(1, d * 4))
+	ear = lerpf(ear, ear_to, minf(1, d * 3.0)); var br := sin(t * (1.6 + gait * 2.4)) * (.035 - .015 * gait)
+	var jerk := maxf(0.0, sin(snappedf(t, .07) * .9) - .97) * 12.0      # πού και πού ένα απότομο τίναγμα
+	_turn_bone("spine", Vector3.BACK, lean.x * .6); _turn_bone("chest", Vector3.BACK, lean.x * .5); _turn_bone("spine", Vector3.RIGHT, lean.y)
+	_turn_bone("chest", Vector3.RIGHT, br); _turn_bone("clavL", Vector3.BACK, br * 1.5); _turn_bone("clavR", Vector3.BACK, -br * 1.5)
+	_turn_bone("neck", Vector3.UP, ear * .35); _turn_bone("head", Vector3.UP, ear * .5); _turn_bone("head", Vector3.BACK, ear * .25 - lean.x + jerk)
+
+func _turn_bone(n: String, axis: Vector3, a: float) -> void:
+	var i: int = bone[n]; pose[i] = Quaternion(axis, a) * pose[i]
 
 func _mix(k: float) -> void:
 	for i in pose.size(): pose[i] = pose[i].slerp(tmp[i], k)
