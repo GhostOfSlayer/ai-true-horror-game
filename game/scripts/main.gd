@@ -115,6 +115,7 @@ func _turned() -> void:
 
 # ---------------------------------------------------------------- ροή
 const CAUGHT := 7.2            # πόσο κρατάει το πιάσιμο αν δεν το παραλείψεις
+const TIP_AT := 4.4            # τότε βγαίνει η συμβουλή
 func chapters_open() -> int: return Story.ORDER.size() - 1 if not opt.ends.is_empty() else int(opt.far)
 func has_save() -> bool: return FileAccess.file_exists(SAVE) or FileAccess.file_exists(SAVE + ".bak")
 
@@ -243,7 +244,10 @@ func _pressed(id: String) -> void:
 			if i <= chapters_open():
 				if has_save(): ask_new(i)
 				else: new_shift(i)
-		"again": if state == "caught" and ct > 1.2: hud.big = ""; ct = maxf(ct, CAUGHT)
+		"again":
+			if state == "caught" and ct > 1.2:
+				if ct < TIP_AT: ct = TIP_AT - .001       # το πρώτο πάτημα πάει στη συμβουλή, δεν την προσπερνά
+				elif ct > TIP_AT + .6: hud.big = ""; ct = maxf(ct, CAUGHT)
 		"map": sfx.play("tap"); hud.release(); hud.screen = "map"
 		"pause": hud.release(); hud.screen = "pause"
 		"resume", "close": sfx.play("tap"); hud.screen = "play"; hud.objective_t = 0
@@ -427,7 +431,7 @@ func _caught(d: float) -> void:
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
 	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; var said := L10n.t(death_line()); hud.big = "«%s»" % said; sfx.say("it", said, opt.voice)
-	if ct > 4.4 and ct - d <= 4.4: hud.big_col = Hud.CREAM; hud.big = Data.tip(caught_by, int(g.stuck))
+	if ct > TIP_AT and ct - d <= TIP_AT: hud.big_col = Hud.CREAM; hud.big = Data.tip(caught_by, int(g.stuck))
 	if ct > CAUGHT:
 		g.deaths += 1; g.stuck += 1; g.known = g.base.duplicate()
 		save(g.ck); begin(g.ck)
