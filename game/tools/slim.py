@@ -1,6 +1,6 @@
 """Μικραίνει τη λήψη. Τρέχει από το game/ μετά από κάθε εξαγωγή του Blender: python3 tools/slim.py
-Πλέγματα: στρογγύλεμα και brotli αντί για deflate. Υφές: webp 82. Ψημένο φως: τα τρία κανάλια το ένα κάτω από το άλλο,
-σε γκρι (αλλιώς το webp θα ανακάτευε το φως της μιας λάμπας με της άλλης). Ό,τι έχει ήδη περάσει, το αφήνει όπως είναι.
+Πλέγματα: στρογγύλεμα και brotli αντί για deflate. Υφές: webp 82. Ψημένο φως: μένει χωρίς απώλειες (αλλιώς το webp
+θα ανακάτευε το φως της μιας λάμπας με της άλλης), μόνο στρογγυλεμένο ανά 3 στάθμες. Ό,τι έχει ήδη περάσει, το αφήνει όπως είναι.
 Θέλει numpy, pillow, brotli."""
 import glob, io, json, os, struct, zlib
 import brotli, numpy as np
@@ -37,11 +37,12 @@ for p in sorted(glob.glob('level/*.bin') + glob.glob('people/*.bin')):
 
 for p in sorted(glob.glob('level/*.webp') + glob.glob('people/*.webp')):
     n = os.path.getsize(p); im = Image.open(p); out = io.BytesIO()
+    if im.info.get('exif', b'').endswith(b'slim'): continue        # έχει ήδη περάσει
     if p == 'level/light.webp':
-        if im.mode == 'L' or im.height > im.width: continue
-        a = np.asarray(im.convert('RGB')); Image.fromarray(np.concatenate([a[..., 0], a[..., 1], a[..., 2]]), 'L').save(out, 'WEBP', quality=95, method=6)
+        a = np.asarray(im.convert('RGB'))
+        Image.fromarray((np.minimum((a.astype(int) + 1) // 3 * 3, 255)).astype('u1'), 'RGB').save(out, 'WEBP', lossless=True, quality=100, method=6, exif=b'slim')
     else:
         if n < 60000: continue
-        im.load(); im.save(out, 'WEBP', quality=82, method=6)
+        im.load(); im.save(out, 'WEBP', quality=82, method=6, exif=b'slim')
         if out.tell() > n * .8: continue             # δεν αξίζει η απώλεια
     open(p, 'wb').write(out.getvalue()); print(p, n // 1024, '->', out.tell() // 1024, 'KB')

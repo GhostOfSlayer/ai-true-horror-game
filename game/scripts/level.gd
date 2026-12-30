@@ -1,8 +1,7 @@
 class_name Level
 extends Node3D
 ## Οι διάδρομοι από το Blender (tools/blender/make_level.py). Το φως είναι ψημένο ανά λάμπα σε τρία κανάλια,
-## έτσι κάθε λάμπα τρεμοπαίζει, σβήνει ή κοκκινίζει χωρίς δυναμικά φώτα.
-## Στο light.webp τα τρία κανάλια είναι το ένα κάτω από το άλλο, σε γκρι (tools/slim.py). Ο φακός πέφτει κανονικά από πάνω.
+## έτσι κάθε λάμπα τρεμοπαίζει, σβήνει ή κοκκινίζει χωρίς δυναμικά φώτα. Ο φακός πέφτει κανονικά από πάνω.
 const LAYER := 512
 const K := 2.6            # ένταση του ψημένου φωτός
 var chunks := {}            # κομμάτι -> {node, room}
@@ -39,7 +38,7 @@ float tube(vec4 l, vec3 r, vec3 n, float a){
 void fragment(){
 	vec3 w = wp; vec4 t = texture(alb, UV); t.a = clamp((t.a - .1) / .9, 0.0, 1.0); vec3 m = texture(nm, UV).rgb;
 #ifdef MAPPED
-	vec2 lu = vec2(UV2.x, UV2.y / 3.0); vec3 lm = vec3(texture(light, lu).r, texture(light, lu + vec2(0.0, 1.0 / 3.0)).r, texture(light, lu + vec2(0.0, 2.0 / 3.0)).r); float ao = texture(light_ao, UV2).r;
+	vec3 lm = texture(light, UV2).rgb; float ao = texture(light_ao, UV2).r;
 #else
 	vec3 lm = COLOR.rgb; float ao = COLOR.a;
 #endif
