@@ -75,7 +75,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	L10n.desk = false
 	if OS.has_feature("windows"): _desk(true)
-	if OS.has_feature("web") and JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches") == true: _desk(true)
+	if OS.has_feature("web") and int(JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches ? 1 : 0")) == 1: _desk(true)
 
 func _desk(on: bool) -> void:
 	if desk == on: return
@@ -344,6 +344,7 @@ func _dialogue() -> void:
 		draw_multiline_string(sofia, Vector2(x + 30, top + (34 if speaker != "" else 0) + 46), shown if shown.length() < full.length() else full, HORIZONTAL_ALIGNMENT_CENTER, w - 60, lp, -1, CREAM)
 		if choices.is_empty(): hot.append([Rect2(x, top, w, y - top), "skip"])
 
+const WINGS := {"N": Color("d3dcbf"), "E": Color("c9d9d8"), "W": Color("ebd6a4"), "S": Color("ecd3bf")}
 func _map() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(.02, .014, .012, .93)); var s := minf((size.y - 60) / 16.2, (size.x - 480) / 18.0); var o := Vector2(36, 30) + Vector2(s, s) * -.5
 	var paper := Rect2(o + Vector2(s, s) * .5, Vector2(18, 16.2) * s); draw_rect(paper, Color("c9bb98")); for i in 5: draw_line(paper.position + Vector2(0, paper.size.y * i / 4), paper.position + Vector2(paper.size.x, paper.size.y * i / 4), Color(0, 0, 0, .05), 3)
@@ -351,7 +352,7 @@ func _map() -> void:
 	for y in Plan.MAP.size():
 		for x in 19:
 			var ch := Plan.at(Vector2i(x, y)); if ch == "#": continue
-			draw_rect(Rect2(o + Vector2(x, y) * s, Vector2(s, s)).grow(.5), Color("efe5c9") if ch == "." else Color("a8976f") if m.marked != ch else Color("d9734d"))
+			draw_rect(Rect2(o + Vector2(x, y) * s, Vector2(s, s)).grow(.5), WINGS[Plan.wing(Vector2i(x, y))] if ch == "." else Color("a8976f") if m.marked != ch else Color("d9734d"))
 	for r in Plan.ROOMS:
 		var a := Vector2(99, 99); var b := Vector2.ZERO
 		for y in Plan.MAP.size():
@@ -362,6 +363,15 @@ func _map() -> void:
 		if r == "E": txt("ΑΣΑΝΣΕΡ", o + (b + Vector2(.15, -.25)) * s, 28, INK, HORIZONTAL_ALIGNMENT_LEFT, -1, null, false)
 		else: var fw := sofia.get_string_size(L10n.t(Plan.ROOMS[r].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x; txt(Plan.ROOMS[r].name, Vector2(rc.position.x - 60, rc.get_center().y + 11), int(32 * minf(1.0, (rc.size.x - 14) / fw)), INK, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x + 120, null, false)
 		hot.append([rc.grow(4), "room:" + r])
+	# τα σημάδια των πτερύγων
+	for w in Plan.MARKS:
+		var c: Vector2 = o + (Vector2(Plan.MARKS[w]) + Vector2(.5, .5)) * s; var h := s * .36; var k: Color = {"N": Color("1f7a45"), "E": Color("1d5c8c"), "W": Color("b0741a"), "S": Color("9c2114")}[w]; draw_rect(Rect2(c - Vector2(h, h), Vector2(h, h) * 2), k)
+		var tri := func(pts: Array) -> void: draw_colored_polygon(PackedVector2Array(pts.map(func(q: Vector2) -> Vector2: return c + q * h)), CREAM)
+		match w:
+			"N": draw_rect(Rect2(c + Vector2(-.45, -.65) * h, Vector2(.9, 1.3) * h), CREAM, false, 3); draw_line(c + Vector2(-.4, -.6) * h, c + Vector2(.4, .6) * h, CREAM, 3); draw_line(c + Vector2(.4, -.6) * h, c + Vector2(-.4, .6) * h, CREAM, 3)
+			"E": tri.call([Vector2(-.3, .7), Vector2(-.3, -.1), Vector2(-.12, -.35), Vector2(-.12, -.75), Vector2(.12, -.75), Vector2(.12, -.35), Vector2(.3, -.1), Vector2(.3, .7)])
+			"W": tri.call([Vector2(-.2, .7), Vector2(-.2, -.1), Vector2(.2, -.1), Vector2(.2, .7)]); tri.call([Vector2(0, -.8), Vector2(.18, -.4), Vector2(0, -.18), Vector2(-.18, -.4)])
+			"S": tri.call([Vector2(-.6, -.1), Vector2(0, -.7), Vector2(.6, -.1)]); tri.call([Vector2(-.6, .15), Vector2(.6, .15), Vector2(0, .75)])
 	for g in Plan.GATES:
 		if not m.plan.gate_open[g]:
 			var a: Vector2 = at.call(Plan.pos(Plan.GATES[g][0])); var b: Vector2 = at.call(Plan.pos(Plan.GATES[g][1])); var c := (a + b) / 2; var v := (b - a).orthogonal() * .5; draw_line(c - v, c + v, Color("8f2a1c"), 9)
@@ -488,10 +498,24 @@ func menu(a: PackedStringArray) -> bool:
 	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats", "calm"]: m.apply_opt(); m._write_opt()
 	return true
 
+## «Όσα του έμαθες»: μία γραμμή για κάθε πράγμα, αριστερά τι είπες, δεξιά τι έκανε με αυτό.
+func _learned(P: Dictionary) -> void:
+	var n: int = P.learned.size(); var step := minf(104.0, (size.y - 330.0) / maxi(n, 1)); var y := size.y * .5 - n * step * .5 - 10; var mid := size.x * .44
+	txt("Όσα του έμαθες", Vector2(size.x / 2, y - 66), 58, Color(RED, clampf(page_t * 1.2, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+	for i in n:
+		var q: Array = P.learned[i]; var k := clampf(page_t - .9 - i * 1.1, 0, 1); var yy := y + i * step + 40; var hit := k > 0 and k < .16
+		if k <= 0: continue
+		draw_line(Vector2(size.x * .09, yy + step * .36), Vector2(lerpf(size.x * .09, size.x * .91, k), yy + step * .36), Color(CREAM, .13), 2.0)
+		txt("«%s»" % q[0], Vector2(mid - 40 + (randf_range(-7, 7) if hit else 0.0), yy), 40, Color(CREAM, k), HORIZONTAL_ALIGNMENT_RIGHT)
+		txt(q[1], Vector2(mid + 20, yy), 36, Color(Color("c9998a"), clampf(page_t - 1.4 - i * 1.1, 0, 1)))
+	txt(P.kept, Vector2(size.x / 2, y + n * step + 74), 36, Color(Color("8fa58c"), clampf(page_t - 1.4 - n * 1.1, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+	if page_t > 1.8 + n * 1.1: btn("page", Rect2(size.x - 330, size.y - 116, 280, 84), "Συνέχεια", 42, CREAM, INK)
+
 func _end() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 	if page >= pages.size(): return
 	var P: Dictionary = pages[page]; var y := size.y * .47
+	if P.has("learned"): _learned(P); return
 	var lines: Array = P.text; y -= (lines.size() - 1) * 33
 	for i in lines.size(): txt(lines[i], Vector2(size.x / 2, y + i * 68), P.get("px", 48), Color(P.get("col", CREAM), clampf(page_t * 1.1 - i * .8, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 	if page_t > 1.0 + lines.size() * .8:

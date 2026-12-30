@@ -10,13 +10,9 @@ def body(m,cover=lambda p:False,tris=2600):
         if not vis[q].any(): continue
         if not(set(q)&m.hide) and not cover(m.b[q].mean(0)): F.append(q); U.append(B['U'][i])
     u=np.unique(np.concatenate(F)); mp=-np.ones(len(m.b),int); mp[u]=range(len(u)); o=m.add('skin',m.b[u],[[int(mp[i]) for i in q] for q in F],m.W[u],skin(m),B['uv'],U,tris,1)
-    im=A(Image.open(f'{TMP}/{m.k}_hair.png'),float); c=im[im[...,3]>200][:,:3].mean(0)/255*.6; o.data.materials.append(cloth(m.k+'scalp',tuple(c),dirt=0)); v=m.fit.inv(bl.verts(o))
-    for f in o.data.polygons:
-        w=v[list(f.vertices)].mean(0)
-        if w[1]>1.722 or (w[1]>1.63 and w[2]<-.045): f.material_index=1
     return o
 def manos(m):
-    r=suit(m,'clothes/male_worksuit01',lambda c,p,q:True,'bib',5200,col=(.235,.27,.36),gain=1.1,dirt=.75); tee_split(m,r,(.50,.335,.17))
+    r=suit(m,'clothes/male_worksuit01',lambda c,p,q:True,'bib',5200,col=(.145,.155,.175),gain=1.0,dirt=.95); tee_split(m,r,(.20,.185,.155))
     suit(m,'clothes/shoes01',allf,'boots',1100,sub=0,col=(.20,.13,.09),dirt=.8,rough=.55)
 def tee_split(m,o,col):
     """Η μπλούζα κάτω από τη φόρμα παίρνει δικό της χρώμα."""
@@ -33,12 +29,12 @@ def only(o,f):       # κρατά μόνο τα κομμάτια που περν
     v=bl.verts(o); F=[list(p.vertices) for p in o.data.polygons]; c=comps(F,len(v)); bad={i for i in np.unique(c) if not f(v[c==i])}; bm=bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.verts[i] for i in range(len(v)) if c[i] in bad],context='VERTS'); bm.to_mesh(o.data); bm.free(); return o
 def sarri(m):
     H=m.J['hips'][1]; P=lambda c,p,q:True
-    a=suit(m,'clothes/female_casualsuit01',P,'jeans',2000,col=(.115,.12,.14),gain=.6,dirt=.6); only(a,lambda v:v[:,1].min()<.5*H); ankles(m,a); slim(m,a); b=suit(m,'clothes/female_casualsuit01',P,'tee',700,col=(.16,.36,.36),wipe=True,bump=140); only(b,lambda v:v[:,1].min()>.5*H); suit(m,'clothes/shoes03',allf,'shoes',1000,sub=0,dirt=.6,rough=.45,col=(.10,.09,.09))
+    a=suit(m,'clothes/female_casualsuit01',P,'jeans',2000,col=(.115,.12,.14),gain=.6,dirt=.6); only(a,lambda v:v[:,1].min()<.5*H); ankles(m,a); slim(m,a); b=suit(m,'clothes/female_casualsuit01',P,'tee',700,col=(.13,.155,.15),wipe=True,bump=140); only(b,lambda v:v[:,1].min()>.5*H); suit(m,'clothes/shoes03',allf,'shoes',1000,sub=0,dirt=.6,rough=.45,col=(.10,.09,.09))
     col=bodymesh(m); hem=H+.02; V,F=shell(m,'coat',.017,hem,m.J['neck'][1]+.012,extra=.44,rings=9,flare=.075)
     # άνοιγμα μπροστά: V ως το πρώτο κουμπί και σκίσιμο κάτω
     yb=m.J['chest'][1]+.03; V,F=opening(V,F,lambda y: np.where(y>yb,(y-yb)*.34,np.clip(hem+.04-y,0,1)*.09),lambda y:(y>yb)|(y<hem-.02))
     pin=lambda v:np.clip((v[:,1]-(m.J['chest'][1]+.10))/.10,0,1)*.9*(np.abs(v[:,0])<.2)+.0
-    V,F,_=drape(m,V,F,[col,a,b],frames=40,shrink=-.015,pin=pin,stiff=5,name='coat'); bpy.data.objects.remove(col); W=shell_w(m,V,hem); P2,F2=solid(V,F,.004); W2=np.concatenate([W,W]); o=m.add('coat',P2,F2,W2,cloth('sarricoat',(.61,.59,.52),nrm=None,dirt=.85,bump=70,scale=7),tris=5200,sub=1); o['smart']=1
+    V,F,_=drape(m,V,F,[col,a,b],frames=40,shrink=-.015,pin=pin,stiff=5,name='coat'); bpy.data.objects.remove(col); W=shell_w(m,V,hem); P2,F2=solid(V,F,.004); W2=np.concatenate([W,W]); o=m.add('coat',P2,F2,W2,cloth('sarricoat',(.40,.385,.34),nrm=None,dirt=1.0,bump=70,scale=7),tris=5200,sub=1); o['smart']=1
 def opening(V,F,half,cut):
     """Σκίζει το ύφασμα στη μέση μπροστά και τραβά τις άκρες ως half(y)."""
     bm=bmesh.new(); vs=[bm.verts.new(p) for p in V]; [bm.faces.new([vs[i] for i in f]) for f in F]; g=bm.verts[:]+bm.edges[:]+bm.faces[:]; bmesh.ops.bisect_plane(bm,geom=g,dist=.004,plane_co=(0.0,0,0),plane_no=(1,0,0))
@@ -52,13 +48,13 @@ def opening(V,F,half,cut):
     bm.verts.index_update(); P=A([x.co for x in bm.verts]); Q=[[x.index for x in f.verts] for f in bm.faces]; bm.free(); return P,Q
 def vergou(m):
     H=m.J['hips'][1]; P=lambda c,p,q:True
-    a=suit(m,'clothes/female_casualsuit01',P,'jeans',2300,col=(.20,.25,.36),keep=.25,dirt=.6); only(a,lambda v:v[:,1].min()<.5*H); ankles(m,a); suit(m,'clothes/shoes02',allf,'shoes',1200,sub=0,dirt=.6,rough=.7)
+    a=suit(m,'clothes/female_casualsuit01',P,'jeans',2300,col=(.10,.115,.145),keep=.1,dirt=.8); only(a,lambda v:v[:,1].min()<.5*H); ankles(m,a); suit(m,'clothes/shoes02',allf,'shoes',1200,sub=0,dirt=.6,rough=.7)
     m.hide|=set(mh.proxy('clothes/female_casualsuit01',m.v)[6]); col=bodymesh(m); hem=H-.075; V,F=shell(m,'hood',.026,hem,m.J['neck'][1]+.008); arm=lambda v:np.abs(v[:,0]); yw=lambda v:np.abs(v[:,0])
     hx=abs(m.J['handL'][0]); tight=lambda v:np.clip((hem+.035-v[:,1])/.02,0,1)*(yw(v)<.28)+np.clip((yw(v)-(hx-.035))/.02,0,1)
     pin=lambda v:np.clip((v[:,1]-(m.J['neck'][1]-.05))/.04,0,1)*(yw(v)<.12)
-    V,F,_=drape(m,V,F,[col,a],frames=40,shrink=-.05,pin=pin,stiff=9,name='hood',tight=tight); bpy.data.objects.remove(col); W=shell_w(m,V,hem-.2); P2,F2=solid(V,F,.005); o=m.add('hoodie',P2,F2,np.concatenate([W,W]),cloth('vhood',(.15,.285,.225),dirt=.6,bump=190),tris=4600,sub=1); o['smart']=1
+    V,F,_=drape(m,V,F,[col,a],frames=40,shrink=-.05,pin=pin,stiff=9,name='hood',tight=tight); bpy.data.objects.remove(col); W=shell_w(m,V,hem-.2); P2,F2=solid(V,F,.005); o=m.add('hoodie',P2,F2,np.concatenate([W,W]),cloth('vhood',(.085,.115,.10),dirt=.8,bump=190),tris=4600,sub=1); o['smart']=1
 def maria(m):
-    o=suit(m,'clothes/male_casualsuit01',allf,'uniform',7000,sub=0,dirt=.55); T=CL+'clothes/male_casualsuit01/textures/male_casualsuit01_'; im=A(Image.open(T+'diffuse.png').convert('RGB'),float); L=im.mean(-1,keepdims=True); q=f'{TMP}/mpants.png'; Image.fromarray(np.clip(L*A((.50,.52,.58)),0,255).astype('u1')).save(q); o.data.materials.append(cloth('mpants',img=q,nrm=T+'normal.png',dirt=.6)); v=bl.verts(o); y=m.J['hips'][1]+.045
+    o=suit(m,'clothes/male_casualsuit01',allf,'uniform',7000,sub=0,dirt=.55); T=CL+'clothes/male_casualsuit01/textures/male_casualsuit01_'; im=A(Image.open(T+'diffuse.png').convert('RGB'),float); L=im.mean(-1,keepdims=True); q=f'{TMP}/mpants.png'; Image.fromarray(np.clip(L*A((.36,.37,.39)),0,255).astype('u1')).save(q); o.data.materials.append(cloth('mpants',img=q,nrm=T+'normal.png',dirt=.6)); v=bl.verts(o); y=m.J['hips'][1]+.045
     for f in o.data.polygons:
         if v[list(f.vertices)][:,1].mean()<y and np.abs(v[list(f.vertices)][:,0]).max()<.27: f.material_index=1
     suit(m,'clothes/shoes03',allf,'boots',1100,sub=0,dirt=.6,rough=.45,col=(.075,.07,.07))
@@ -76,16 +72,11 @@ FN=dict(manos=manos,sarri=sarri,vergou=vergou,maria=maria)
 def hair(m):
     n=m.S['hair']; b=os.path.basename(n); p,F,U,uv,r,w,_=mh.proxy(n,m.v); im=A(Image.open(CL+n+f'/textures/{b}_diffuse.png').convert('RGBA'),float); im[...,:3]=np.clip(im[...,:3]*A(m.S['hairc']),0,255); q=f'{TMP}/{m.k}_hair.png'; Image.fromarray(im.astype('u1')).save(q); W=np.zeros((len(p),len(BONES))); W[:,BONES.index('head')]=1
     if 'ponytail' in n: P=m.f(p); k=np.clip((m.eye[1]-.03-P[:,1])/.12,0,1)*(P[:,2]<m.J['head'][2]-.05); W[:,BONES.index('head')]=1-k*.6; W[:,BONES.index('chest')]=k*.6
-    import gear; F_=gear.Fit(m); P=m.f(p); z=F_.inv(P); c=A((0,1.67,-.012)); ins=(z[:,1]<1.752)&(z[:,1]>1.53)&(z[:,2]>.002)&(gear.edgef(z)<.012)      # όσα μαλλιά πέφτουν μπροστά χώνονται κάτω από τη μάσκα
-    for i in np.nonzero(ins)[0]:
-        lo,hi=0.,1.
-        if gear.skull(z[i][None],.005)[0]<0: continue
-        for _ in range(14): k=(lo+hi)/2; lo,hi=(k,hi) if gear.skull((c+(z[i]-c)*k)[None],.005)[0]<0 else (lo,k)
-        z[i]=c+(z[i]-c)*lo
-    P=F_(z)
+    import scanmask; F_=scanmask.Fit(m); z=F_.inv(m.f(p)); h=z[:,1]-scanmask.rim(z); g=np.clip((h+.05)/.05,0,1); g=g*g*(3-2*g); z[:,0]*=1-.30*g; z[:,2]=-.02+(z[:,2]+.02)*(1-.22*g); ks=[i for i in range(len(F)) if h[F[i]].min()<.022]; F=[F[i] for i in ks]; U=[U[i] for i in ks]; P=F_(z)      # η μάσκα κρύβει το κεφάλι, μένουν όσα μαλλιά βγαίνουν από κάτω
+    if len(F)<30: m.hair=None; return
     o=bl.mesh('hair',P,F,uv,U,bl.material(m.k+'hair',rough=.6,img=q,alpha=True)); m.group(o,W); m.hair=o; return o
 def dress(k):
-    import gear
-    m=Man(k); FN[k](m); hair(m); c=gear.head(m); hs=lambda p:False
+    import gear,scanmask
+    m=Man(k); FN[k](m); hair(m); m.fit=scanmask.Fit(m); c=lambda p:(lambda q:q[1]>scanmask.rim(q)+.016)(m.fit.inv(p))
     if k=='manos': gear.gloves(m); hw=m.J['handL'][0]; m.hide|={i for i in range(13380) if m.W[i,[BONES.index(b+s) for s in 'LR' for b in('hand','fing','fing2','thumb')]].sum()>.8}
-    body(m,c); gear.straps(m); gear.EX[k](m); return m
+    body(m,c); gear.EX[k](m); return m

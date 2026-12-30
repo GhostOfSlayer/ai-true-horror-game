@@ -53,13 +53,14 @@ var ring_next := 0.0
 var auto := true                # false: τα bots οδηγούν το step μόνα τους
 
 func _ready() -> void:
+	Kit.small = OS.has_feature("mobile") or OS.has_feature("web") and int(JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches ? 1 : 0")) == 0; Kit.open_all()
 	plan = Plan.new(); env = Environment.new()
 	env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(.5, .38, .36); env.ambient_light_energy = .10; env.fog_enabled = true; env.fog_light_color = Color(.02, .013, .012); env.fog_density = .05
+	env.ambient_light_color = Color(.5, .38, .36); env.ambient_light_energy = .10; env.fog_enabled = true; env.fog_light_color = Color(.02, .013, .012); env.fog_density = .05; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.25; env.tonemap_white = 4.0
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	world = World.new(plan); add_child(world); sub = Subscriber.new(plan); add_child(sub); sfx = Sfx.new(); add_child(sfx); mic = Mic.new(); add_child(mic)
 	cam = Camera3D.new(); cam.fov = 70; cam.near = .05; cam.far = 60; add_child(cam); cam.make_current()
-	torch = SpotLight3D.new(); torch.light_color = Color(1, .94, .82); torch.light_energy = 3.4; torch.spot_range = 19; torch.spot_angle = 29; torch.spot_angle_attenuation = .75; torch.spot_attenuation = .95
+	torch = SpotLight3D.new(); torch.light_color = Color(1, .95, .87); torch.light_energy = 3.4; torch.spot_range = 19; torch.spot_angle = 38; torch.spot_angle_attenuation = .42; torch.spot_attenuation = .95
 	torch.shadow_enabled = true; torch.shadow_bias = .06; torch.position = Vector3(.2, -.2, .05); cam.add_child(torch)
 	face = OmniLight3D.new(); face.light_color = Color(1, .8, .7); face.omni_range = 1.7; face.light_energy = 0.0; face.position = Vector3(.45, .2, -.45); cam.add_child(face)
 	fill = OmniLight3D.new(); fill.light_color = Color(1, .9, .78); fill.omni_range = 3.2; fill.light_energy = .22; fill.light_specular = 0.0; cam.add_child(fill)
@@ -68,8 +69,9 @@ func _ready() -> void:
 	scares = Scares.new(); scares.m = self; add_child(scares)
 	var cl := CanvasLayer.new(); add_child(cl); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
-	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .5 + ln * .35) * (1.0 - v), v * .86 + .04 + fear * .04 + ln * .28); }"
+	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .30 + ln * .22) * (1.0 - v), v * .86 + .04 + fear * .04 + ln * .28); }"
 	fx = ShaderMaterial.new(); fx.shader = sh; r.material = fx; cl.add_child(r); hud = Hud.new(); hud.m = self; cl.add_child(hud); hud.pressed.connect(_pressed)
+	_rich()
 	sub.stepped.connect(func(): sfx.at("step", sub.position, 1.5 if sub.speed > 2 else 1.0, 1.0, not plan.sees(sub.position, pos)))
 	sub.heard.connect(func(): sfx.at("listen", sub.position + Vector3(0, 2.4, 0), 2.0, .8); if noise_matters and hud.objective != "": hud.hint = "Σε άκουσε. Σταμάτα."; story.clear_hint(2.6))
 	sub.caught.connect(caught)
@@ -142,7 +144,7 @@ func title() -> void:
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18)
 
-func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "said": [], "quoted": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
+func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "said": [], "quoted": [], "did": {}, "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
 func reset() -> void:
 	scares.reset()
@@ -298,10 +300,19 @@ func aim(p: Vector3) -> float: return (-cam.global_basis.z).angle_to(p - cam.glo
 func _process(d: float) -> void:
 	if auto: step(minf(d, .05)); _keep_smooth(d)
 
+## Στον υπολογιστή υπάρχει περισσότερη δύναμη: λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές.
+var rich := false
+func _rich() -> void:
+	rich = hud.desk or OS.has_feature("pc"); env.glow_enabled = rich
+	if not rich: return
+	env.glow_intensity = .55; env.glow_strength = 1.05; env.glow_bloom = .04; env.glow_hdr_threshold = .85; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	get_viewport().msaa_3d = Viewport.MSAA_4X; get_viewport().positional_shadow_atlas_size = 4096; RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+
 ## Αν το κινητό ζορίζεται, χαμηλώνει μόνο η ανάλυση του 3D. Τα γράμματα μένουν καθαρά.
 var slow := 0.0
 func _keep_smooth(d: float) -> void:
 	slow = clampf(slow + (d if d > .0285 else -d * .5), 0.0, 3.0) if d < .25 else slow
+	if slow > 2.0 and rich: rich = false; env.glow_enabled = false; get_viewport().msaa_3d = Viewport.MSAA_2X; get_viewport().positional_shadow_atlas_size = 2048; slow = 0.0
 	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .15; slow = 0.0
 
 func step(d: float) -> void:
@@ -398,12 +409,12 @@ func _caught(d: float) -> void:
 	var v: int = int(g.deaths) % ANGLES.size(); var tilt: float = ANGLES[v][0]; roll = ANGLES[v][1] * minf(1.0, ct / .15)
 	# ορμάει πάνω σου: από τα δύο μέτρα στα μούτρα σου σε ένα πέμπτο του δευτερολέπτου
 	var far: float = lerpf(2.0, .5, minf(1.0, pow(ct / .2, 2))) - maxf(0.0, ct - .2) * .08 if wild else maxf(1.02, 1.5 - ct * 1.4)
-	sub.position = Vector3(pos.x, EYE - 2.24, pos.z) + fw * far; sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub.t += d * (2.5 if wild else 1.0); sub.grab = true; sub._pose(d, 0)
+	sub.position = Vector3(pos.x, EYE - 2.33, pos.z) + fw * far; sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub.t += d * (2.5 if wild else 1.0); sub.grab = true; sub._pose(d, 0)
 	if wild or tilt != 0.0:       # το κεφάλι του εκεί που κοιτάς, όποια στάση κι αν έχει
 		var head: Vector3 = sub.sk.global_transform * sub.sk.get_bone_global_pose(sub.sk.find_bone("head")).origin
 		sub.position += Vector3(pos.x, EYE + .12 * cos(tilt), pos.z) + (fw * cos(tilt) + Vector3.UP * sin(tilt)) * far - head
 	pitch = lerpf(pitch, tilt, minf(1, d * 14)); var sk := (.075 if wild else .02) if ct < (.95 if wild else .8) else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk)
-	torch.visible = ct < (.95 if wild else .8) and fmod(ct, .12) < (.1 if wild else .08); face.light_energy = (2.4 if wild else 1.5) if ct < .95 else 0.0
+	torch.visible = ct < (.95 if wild else .8) and fmod(ct, .12) < (.1 if wild else .08); face.light_energy = (1.5 if wild else 1.0) if ct < .95 else 0.0
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
 	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; var said := L10n.t(death_line()); hud.big = "«%s»" % said; sfx.say("it", said, opt.voice)

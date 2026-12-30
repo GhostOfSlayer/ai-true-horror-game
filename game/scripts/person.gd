@@ -7,7 +7,6 @@ var who := ""
 var number := ""
 const SHIELD := ["spine", "chest", "neck", "head", "clavL", "armL", "foreL", "handL", "fingL", "fing2L", "thumbL", "clavR", "armR", "foreR", "handR", "fingR", "fing2R", "thumbR"]
 static var _body := {}
-static var _mask: ShaderMaterial
 static var _glass: ShaderMaterial
 var H: Dictionary          # σκελετός και κινήσεις, από το Blender
 var clips: Dictionary
@@ -37,6 +36,7 @@ var route: Array = []         # και μετά από εκεί, σημείο σ
 var pace := 1.35              # πόσο γρήγορα πάει στο dest
 var phase := 0.0
 var face_player := true
+var stare: Variant = null     # σημείο που κοιτάζει παγωμένος
 var limp := 0.0
 var gait := 0.0
 var yank_v := Vector3.ZERO
@@ -69,17 +69,18 @@ uniform sampler2D rgh : filter_linear_mipmap;
 uniform sampler2D weave : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D weave_n : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float rubber = 0.0;
+uniform vec3 tint : source_color = vec3(1.0);
 varying float h;
 void vertex(){ h = VERTEX.y; }
 void fragment(){
-	vec3 a = texture(tex, UV).rgb; float r = texture(rgh, UV).r; float cloth = smoothstep(.78, .86, r) * (1.0 - rubber);
+	vec3 a = texture(tex, UV).rgb; vec4 rm = texture(rgh, UV); float r = rm.r; float metal = rm.g * rubber; float cloth = smoothstep(.78, .86, r) * (1.0 - rubber);
 	float w = texture(weave, UV * 13.0).g; float big = texture(weave, UV * 1.7 + .31).g; float skin = (1.0 - rubber) * (1.0 - cloth) * smoothstep(.10, .25, a.r - a.b);
 	a *= mix(1.0, .62 + .62 * w, cloth * .8) * mix(1.0, .70 + .5 * big, .6);
-	a = mix(a, vec3(dot(a, vec3(.3, .59, .11))) * vec3(1.05, .96, .86), .22 * cloth); a = mix(a, a * vec3(.74, .62, .56), skin);
+	a = mix(a, a * tint, rubber * (1.0 - metal)); a = mix(a, vec3(dot(a, vec3(.3, .59, .11))) * vec3(1.05, .97, .88), .45 * cloth); a = mix(a, mix(vec3(dot(a, vec3(.3, .59, .11))), a, .55) * vec3(.56, .50, .46), skin); a /= 1.0 + rubber * 2.6 * dot(a, vec3(.33));
 	a *= mix(vec3(.62, .54, .47), vec3(1.0), smoothstep(-.05, .75, h));
 	vec3 n = texture(nrm, UV).rgb; vec3 d = texture(weave_n, UV * 13.0).rgb; n.xy += (d.xy - .5) * cloth * .55;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = a * (1.0 + f * cloth * 1.4); NORMAL_MAP = n; NORMAL_MAP_DEPTH = mix(.8, 1.0, cloth); ROUGHNESS = clamp(r + (w - .5) * .25 * (1.0 - cloth) + rubber * (big - .4) * .5, .2, 1.0); SPECULAR = mix(.42, .18, cloth);
+	ALBEDO = a * (1.0 + f * cloth * 1.4); NORMAL_MAP = n; NORMAL_MAP_DEPTH = mix(.8, 1.0, cloth); ROUGHNESS = clamp(r + (w - .5) * .25 * (1.0 - cloth) + rubber * (big - .4) * .25, .2, 1.0); SPECULAR = mix(.45, .16, cloth) + metal * .4;
 }"
 ## Μαλλιά: λεπτές τρίχες, χωρίς γυαλάδα πλαστικού.
 const HAIR := "shader_type spatial; render_mode cull_disabled;
@@ -88,21 +89,26 @@ float rnd(float x){ return fract(sin(x * 91.7) * 4375.5); }
 void fragment(){
 	vec4 c = texture(tex, UV); vec2 g = vec2(dFdx(UV.x), dFdy(UV.y)); float l = dot(c.rgb, vec3(.33));
 	float a = UV.x * 340.0 + sin(UV.y * 23.0) * 5.0; float s = mix(rnd(floor(a)), rnd(floor(a) + 1.0), smoothstep(0.0, 1.0, fract(a))); float keep = 1.0 - smoothstep(.0012, .004, length(g));
-	ALBEDO = c.rgb * mix(.55, .22 + .72 * s, keep); ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = .42; ROUGHNESS = .85; SPECULAR = .12 + .2 * s * keep;
+	c.rgb = mix(vec3(l), c.rgb, .45) * .7; ALBEDO = c.rgb * mix(.55, .22 + .72 * s, keep); ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = .42; ROUGHNESS = .85; SPECULAR = .12 + .2 * s * keep;
 }"
-## Τζάμια της μάσκας με μάτια πίσω τους. Τα αντίγραφα δεν έχουν μάτια. alive: 0 σβήνει τα μάτια, wide: φόβος, fog: αχνός από την ανάσα.
+## Τζάμια της μάσκας με μάτια βαθιά πίσω τους. Τα αντίγραφα δεν έχουν μάτια. alive: 0 σβήνει τα μάτια, wide: φόβος, fog: αχνός από την ανάσα.
 const LENS := "shader_type spatial;
+uniform sampler2D dirt : source_color, filter_linear_mipmap, repeat_enable;
 uniform float alive = 1.0; uniform float blink = 0.0; uniform float wide = 0.0; uniform float fog = 0.0; uniform vec2 gaze = vec2(0.0); uniform vec3 iris : source_color = vec3(.20, .11, .05); uniform vec3 skin : source_color = vec3(.62, .44, .35);
 void fragment(){
-	vec2 p = UV; vec3 v = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), max(dot(VIEW, NORMAL), .3)); vec2 o = v.xy / v.z + p * .45; o *= min(1.0, .8 / max(length(o), .001)); vec2 q = p - o * .42;
-	float open = mix(.40, .52, wide) * (1.0 - blink); float x = q.x / .82; float lid = open * (1.0 - x * x); float up = lid - .02; float lo = lid * .72;
-	float eye = smoothstep(-.03, .03, min(up - q.y, q.y + lo)) * step(abs(x), 1.0);
-	vec2 e = q - gaze * .20; float r = length(e); vec3 c = mix(vec3(.50, .44, .40), vec3(.36, .20, .17), smoothstep(.30, .75, abs(q.x)));
-	float ray = .90 + .10 * sin(atan(e.y, e.x + .0001) * 31.0) * sin(atan(e.y, e.x + .0001) * 13.0); c = mix(c, iris * ray * (.35 + r * 1.7) * (1.0 - .7 * smoothstep(.22, .30, r)), smoothstep(.30, .265, r)); c = mix(c, vec3(.003), smoothstep(.15, .115, r)); c *= .35 + .65 * smoothstep(-.02, .22, up - q.y);
-	vec3 s = skin * (.38 + .52 * smoothstep(.9, .2, length(q * vec2(.8, 1.0)))) * (1.0 - .55 * exp(-pow((q.y - lid - .13) * 14.0, 2.0))) * (1.0 - .75 * exp(-pow((q.y - lid) * 24.0, 2.0)) * step(abs(x), 1.0));
-	vec3 a = mix(s, c, eye) * (1.0 - smoothstep(.62, 1.02, length(p)) * .9);
-	ALBEDO = mix(vec3(.010, .013, .014), a * .62, alive) + vec3(.16, .17, .17) * fog * smoothstep(-.2, -1.0, p.y + sin(p.x * 5.0) * .06);
-	ROUGHNESS = .06 + fog * .25; SPECULAR = .9;
+	vec2 p = UV; float edge = length(p * vec2(1.13, 1.0)); vec3 v = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), max(dot(VIEW, NORMAL), .3)); vec2 o = v.xy / v.z; o *= min(1.0, .9 / max(length(o), .001)); vec2 q = (p - o * .34) / .66; q.y -= .04;
+	float sgn = 1.0 - 2.0 * UV2.x; q.x *= sgn; float open = mix(.34, .48, wide) * (1.0 - blink); float x = q.x; float arch = max(1.0 - x * x, 0.0); float up = open * pow(arch, .62) * (1.0 - .10 * x) + .03 * x; float lo = open * .66 * pow(arch, .8) - .03 * x;
+	float ed = max(fwidth(q.y) * 1.4, .02); float eye = smoothstep(-ed, ed, min(up - q.y, q.y + lo)) * step(abs(x), 1.0);
+	vec2 e = q - vec2(gaze.x * sgn, gaze.y) * .24 + vec2(.0, .02); float r = length(e); float ang = atan(e.y, e.x + .0001);
+	vec3 c = mix(vec3(.40, .355, .32), vec3(.30, .13, .11), smoothstep(.34, .95, abs(q.x)) * .9); c = mix(c, vec3(.30, .07, .06), .55 * smoothstep(.86, 1.0, sin(ang * 23.0 + sin(r * 31.0) * 1.6)) * smoothstep(.34, .6, r));
+	float ray = .75 + .25 * sin(ang * 31.0 + sin(r * 60.0)) * sin(ang * 13.0); float ir = .335; float pu = mix(.155, .10, wide);
+	c = mix(c, iris * ray * (.30 + r * 2.2) * (1.0 - .85 * smoothstep(ir * .74, ir, r)), smoothstep(ir + ed, ir - ed, r)); c = mix(c, vec3(.002), smoothstep(pu + ed, pu - ed, r)); c *= .22 + .78 * smoothstep(-.02, .26, up - q.y); c *= .6 + .4 * smoothstep(-.02, .12, q.y + lo);
+	vec3 s = skin * (.55 - .30 * smoothstep(.2, 1.0, length(q * vec2(.7, .9)))); s *= 1.0 - .6 * exp(-pow((q.y - up - .15) * 13.0, 2.0)) * arch; s *= 1.0 - .35 * exp(-pow((q.y + lo + .16) * 9.0, 2.0)) * arch; s = mix(s, vec3(.20, .07, .055), .45 * exp(-pow((q.y + lo + .03) * 16.0, 2.0)) * arch);
+	float lash = exp(-pow((q.y - up - .02) * 20.0, 2.0)) * smoothstep(1.05, .9, abs(x)); s *= 1.0 - .9 * lash;
+	vec3 a = mix(s, c, eye) * (1.0 - smoothstep(.45, .98, edge) * .93) * alive;
+	float d = texture(dirt, UV * .21 + UV2 * .37).g; float grime = smoothstep(.40, .80, d + smoothstep(.45, 1.05, edge) * .55) * .75;
+	a = mix(a * .58 + vec3(.004, .005, .005), vec3(.055, .05, .042), grime) + vec3(.13, .14, .14) * fog * smoothstep(-.1, -.95, p.y + sin(p.x * 5.0) * .06);
+	ALBEDO = a; ROUGHNESS = clamp(.07 + grime * .45 + fog * .2, 0.0, 1.0); SPECULAR = .75;
 }"
 static var _code := {}
 static func _shader(c: String) -> ShaderMaterial:
@@ -111,20 +117,20 @@ static func _shader(c: String) -> ShaderMaterial:
 
 ## Απλό υλικό, το χρησιμοποιεί το τέρας.
 static func _skin(n: String) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://people/%s.webp" % n); m.normal_enabled = true; m.normal_texture = load("res://people/%s_n.webp" % n); m.roughness_texture = load("res://people/%s_r.webp" % n)
+	var m := StandardMaterial3D.new(); m.albedo_texture = Kit.pic("res://people/%s.webp" % n); m.normal_enabled = true; m.normal_texture = Kit.pic("res://people/%s_n.webp" % n); m.roughness_texture = Kit.pic("res://people/%s_r.webp" % n)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; m.metallic_specular = .4; return m
 
 static func _wear(n: String) -> ShaderMaterial:
 	var m := _shader(BODY)
-	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: m.set_shader_parameter(q[0], load("res://people/%s%s.webp" % [n, q[1]]))
+	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: m.set_shader_parameter(q[0], Kit.pic("res://people/%s%s.webp" % [n, q[1]]))
 	m.set_shader_parameter("weave", Kit.tex("cloth")); m.set_shader_parameter("weave_n", Kit.tex("cloth_n")); m.set_shader_parameter("rubber", 1.0 if n == "mask" else 0.0); return m
 
 ## Κάθε τζάμι παίρνει δικές του συντεταγμένες: κέντρο στο 0, άκρη στο 1. Από αυτές ζωγραφίζονται τα μάτια.
 static func _lens(arr: Array) -> void:
-	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var uv := PackedVector2Array(); var tn := PackedFloat32Array(); var lo := [Vector3.INF, Vector3.INF]; var hi := [-Vector3.INF, -Vector3.INF]
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var uv := PackedVector2Array(); var u2 := PackedVector2Array(); var tn := PackedFloat32Array(); var lo := [Vector3.INF, Vector3.INF]; var hi := [-Vector3.INF, -Vector3.INF]
 	for p in v: var s := int(p.x > 0); lo[s] = lo[s].min(p); hi[s] = hi[s].max(p)
-	for p in v: var s := int(p.x > 0); var q: Vector3 = (p - (lo[s] + hi[s]) / 2) / ((hi[s] - lo[s]) / 2); uv.append(Vector2(q.x, q.y)); tn.append_array([1.0, 0.0, 0.0, 1.0])
-	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TANGENT] = tn
+	for p in v: var s := int(p.x > 0); var q: Vector3 = (p - (lo[s] + hi[s]) / 2) / ((hi[s].y - lo[s].y) / 2); uv.append(Vector2(q.x, q.y)); u2.append(Vector2(s, 0)); tn.append_array([1.0, 0.0, 0.0, 1.0])
+	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = u2; arr[Mesh.ARRAY_TANGENT] = tn
 
 ## Διαβάζει people/*.bin (φτιάχνονται με το Blender, tools/blender/). Επιστρέφει [πλέγμα, στοιχεία, κινήσεις].
 static func read(path: String, mats: Dictionary) -> Array:
@@ -160,10 +166,10 @@ static func sample(c: Dictionary, u: float, nb: int, out: Array[Quaternion]) -> 
 
 static func body_of(k: String) -> Array:
 	if _body.has(k): return _body[k]
-	if _mask == null:
-		_mask = _wear("mask"); _glass = _shader(LENS)
-	var hair := _shader(HAIR); hair.set_shader_parameter("tex", load("res://people/%s_hair.webp" % k))
-	_body[k] = read("res://people/%s.bin" % k, {k: _wear(k), "mask": _mask, "glass": _glass, "hair": hair}); return _body[k]
+	if _glass == null: _glass = _shader(LENS)
+	var mask := _wear("mask"); mask.set_shader_parameter("tint", {"manos": Color(.62, .60, .58), "sarri": Color(1.25, 1.22, 1.12), "vergou": Color(.86, .95, .74), "maria": Color(.72, .78, .88)}[k])
+	var hair := _shader(HAIR); hair.set_shader_parameter("tex", Kit.pic("res://people/%s_hair.webp" % k))
+	_body[k] = read("res://people/%s.bin" % k, {k: _wear(k), "mask": mask, "glass": _glass, "hair": hair}); return _body[k]
 
 func _on_bone(i: int, origin: Vector3) -> Node3D:
 	var ba := BoneAttachment3D.new(); sk.add_child(ba); ba.bone_name = H.bones[i]; return _pv(origin - rest[i], ba)
@@ -176,7 +182,7 @@ func _ready() -> void:
 		sk.set_bone_rest(i, Transform3D(Basis(), rest[i] - (rest[int(H.up[i])] if H.up[i] >= 0 else Vector3.ZERO)))
 	sk.reset_bone_poses(); var mi := MeshInstance3D.new(); mi.mesh = B[0]; sk.add_child(mi); mi.skin = sk.create_skin_from_rest_transforms(); mi.skeleton = mi.get_path_to(sk); mi.custom_aabb = AABB(Vector3(-1, -.2, -1), Vector3(2, 2.4, 2))
 	for i in H.surfaces.size():
-		if H.surfaces[i][0] == "glass": eyes = _shader(LENS); mi.set_surface_override_material(i, eyes)
+		if H.surfaces[i][0] == "glass": eyes = _shader(LENS); eyes.set_shader_parameter("dirt", Kit.tex("cloth")); mi.set_surface_override_material(i, eyes)
 	eyes.set_shader_parameter("iris", {"manos": Color("4a3220"), "sarri": Color("56665a"), "vergou": Color("5f4a30"), "maria": Color("55646e")}[kind]); eyes.set_shader_parameter("skin", {"manos": Color("a87a5c"), "sarri": Color("c8a48c"), "vergou": Color("cfa890"), "maria": Color("bb937a")}[kind]); eyes.set_shader_parameter("alive", 0.0 if copy else 1.0)
 	chest = _on_bone(ix.chest, Vector3.ZERO); head = _on_bone(ix.head, Vector3.ZERO)
 	# κάρτα στο στήθος
@@ -191,6 +197,7 @@ func _ready() -> void:
 			var k := i / 219.0; var c := Vector3(0, .1, -.1).lerp(Vector3(0, -.5, -.32), minf(1, k * 3)) if k < .33 else Vector3(sin((k - .33) * 5) * .25, -.5 - minf(.39, (k - .33) * 3), -.32 - (k - .33) * 2.6)
 			pts.append(c + Vector3(cos(i * .9), sin(i * .9), sin(i * .9) * .4) * .026); rad.append(.0075)
 		Kit.inst(Kit.tube(pts, rad, 4), Kit.mat("", .4, Color("0c0a0a")), chest, Vector3(0, rest[ix.neck].y - .02, 0))
+	Kit.blob(self, .5)
 	_layers(self); t = randf() * 6.0; phase = randf(); last_yaw = rotation.y; _pose(0.0)
 
 func _layers(n: Node) -> void:
@@ -252,6 +259,7 @@ func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
 		else: v = pace; position += to.normalized() * minf(v * d, to.length()); rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 6))
 	if v < .05 and face_player:
 		var to := player - position; rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 2.5))
+	elif v < .05 and stare != null: var to: Vector3 = stare - position; rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 5))
 	# στροφή επιτόπου: μικρά βήματα αντί να γλιστρά
 	var dy := absf(wrapf(rotation.y - last_yaw, -PI, PI)) / maxf(d, .001); last_yaw = rotation.y; turn = lerpf(turn, clampf(dy - .25, 0.0, .5) if v < .05 else 0.0, minf(1, d * 6)); sp = lerpf(sp, v, minf(1, d * 7))
 	gait = lerpf(gait, 1.0 if v > .05 else turn, minf(1, d * 8)); var n0 := int(phase * 2.0)

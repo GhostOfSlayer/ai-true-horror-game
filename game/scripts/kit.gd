@@ -3,6 +3,26 @@ extends RefCounted
 ## Βοηθοί για υλικά και πλέγματα.
 static var _tex := {}
 
+## Οι υφές του χώρου και των ανθρώπων ανοίγουν από τα ίδια τα webp, όλες μαζί σε παράλληλα νήματα. Στο κινητό οι μεγάλες και τα ανάγλυφα μπαίνουν στο μισό, για να χωράνε στη μνήμη του.
+static var _pics := {}
+static var small := false
+static func _open(p: String) -> Image:
+	var im := Image.new(); im.load_webp_from_buffer(FileAccess.get_file_as_bytes(p)); var w := im.get_width()
+	if small and not p.contains("/light") and (w > 1024 or p.ends_with("_m.webp") or p.begins_with("res://level/") and w <= 512): im.resize(w / 2, im.get_height() / 2, Image.INTERPOLATE_BILINEAR)
+	if not p.contains("/light"): im.generate_mipmaps()
+	return im
+static func open_all() -> void:
+	var L := []; for d in ["res://level/", "res://people/"]: for f in DirAccess.get_files_at(d): if f.ends_with(".webp"): L.append(d + f)
+	var im := []; im.resize(L.size())
+	# ο browser δεν έχει νήματα: εκεί μία μία, και το WorkerThreadPool ούτε να αναφέρεται με το όνομά του
+	var wp: Object = Engine.get_singleton("WorkerThreadPool") if not OS.has_feature("web") else null
+	if wp: wp.wait_for_group_task_completion(wp.add_group_task(func(i: int) -> void: im[i] = _open(L[i]), L.size(), -1, true))
+	else: for i in L.size(): im[i] = _open(L[i])
+	for i in L.size(): _pics[L[i]] = ImageTexture.create_from_image(im[i])
+static func pic(p: String) -> Texture2D:
+	if not _pics.has(p): _pics[p] = ImageTexture.create_from_image(_open(p))
+	return _pics[p]
+
 static func tex(n: String) -> Texture2D:
 	if not _tex.has(n):
 		var im: Image = (load("res://tex/%s.png" % n) as Texture2D).get_image()
@@ -68,3 +88,9 @@ static func tube(p: Array, r: Array, sides := 10, cap := true) -> ArrayMesh:
 	return st.commit()
 
 static func ao(d: float) -> float: return lerpf(.38, 1.0, smoothstep(-.1, .8, d))
+
+## Μαλακή σκιά κάτω από μια μορφή.
+static var _blob: ShaderMaterial
+static func blob(parent: Node3D, r: float) -> MeshInstance3D:
+	if _blob == null: _blob = ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, depth_draw_never, shadows_disabled; void fragment(){ float d = length(UV - .5) * 2.0; ALBEDO = vec3(0.0); ALPHA = .72 * pow(max(1.0 - d, 0.0), 1.4); }"; _blob.shader = sh
+	var q := PlaneMesh.new(); q.size = Vector2(r, r) * 2.0; var m := inst(q, _blob, parent, Vector3(0, .012, 0)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m

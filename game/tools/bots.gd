@@ -18,6 +18,7 @@ var obj_s := ""
 var obj_n := 0.0
 var total := 0.0
 var tap := 0
+var vlog := []           # τι έγινε στη σκηνή της Βέργου
 func _init() -> void: run()
 
 func press_use(u: Dictionary) -> void:
@@ -131,7 +132,9 @@ func run() -> void:
 		if ck == "run" and "human" in a: g.hud.move *= .86
 		if g.sub.mode != "off": gap[ck] = snappedf(minf(gap.get(ck, 99.0), (g.sub.position - g.pos).length()), .1)
 		g.step(DT); total += DT; ct += DT
+		for q in g.app.moves:
+			if (q.contains(" lure ") or q.contains(" hold ")) and not q in vlog: vlog.append(q)
 		if "film" in a and int(total * 30) % 60 == 0:
 			await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("/tmp/w/film/%04d.jpg" % int(total), .8)
 		elif int(total * 30) % 400 == 0: await process_frame
-	print("  real=", g.g.real, " first=", g.g.first, " known=", g.g.known); print("%7.1f  ΤΕΛΟΣ state=%s deaths=%d %s" % [total, g.state, g.g.deaths, g.hud.pages[-1].text if not g.hud.pages.is_empty() else ""]); print("  άκουσε ", heard, "  φάνηκε(δ) ", seen, "  κοντά(μ) ", gap); quit()
+	print("  σκηνή Βέργου: ", vlog); print("  real=", g.g.real, " first=", g.g.first, " known=", g.g.known); print("%7.1f  ΤΕΛΟΣ state=%s deaths=%d %s" % [total, g.state, g.g.deaths, g.hud.pages[-1].text if not g.hud.pages.is_empty() else ""]); print("  άκουσε ", heard, "  φάνηκε(δ) ", seen, "  κοντά(μ) ", gap); quit()
