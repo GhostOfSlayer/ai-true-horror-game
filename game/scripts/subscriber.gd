@@ -20,6 +20,13 @@ var last_yaw := 0.0
 var ear := 0.0                 # πόσο έχει γυρίσει το κεφάλι προς τον ήχο
 var ear_to := 0.0
 var bone := {}
+var rear := 9.0                # χρόνος από τη στιγμή που σε άκουσε
+var search_k := 0.0
+const RISE := 6.0              # πιο κοντά από τόσο τρέχει όρθιος, πιο μακριά στα τέσσερα
+var tall := false
+var rise := 9.0                # πόσο έχει προχωρήσει η εναλλαγή από τα τέσσερα στα δύο (0..1)
+var crawl_k := 0.0
+var near := 99.0               # απόσταση από τον παίκτη
 var grab := false              # στο πιάσιμο: χέρια γύρω από το πρόσωπό σου
 var body: Node3D
 var cord := MultiMesh.new()
@@ -83,7 +90,7 @@ func _layers(n: Node) -> void:
 	for c in n.get_children(): _layers(c)
 
 func place(p: Vector3, m := "stand", facing := 0.0) -> void:
-	position = p; mode = m; grab = false; visible = m != "off"; rotation.y = facing; way.clear(); bend = 0; bend_to = 0; trail.clear()
+	position = p; mode = m; grab = false; tall = false; rise = 9.0; crawl_k = 1.0; visible = m != "off"; rotation.y = facing; way.clear(); bend = 0; bend_to = 0; trail.clear()
 	for i in TRAIL: trail.append(p - Vector3(sin(facing), 0, cos(facing)) * (.7 + i * GAP * .7) if i < 12 else p - Vector3(sin(facing), 0, cos(facing)) * (.7 + 12 * GAP * .7))
 	_cord()
 
@@ -102,7 +109,7 @@ func go(p: Vector3, sp: float, m := "") -> void:
 func hear(p: Vector3, loud: float) -> void:
 	if not mode in ["roam", "hunt", "listen"] or deaf > 0: return
 	if plan.dist(position, p) > loud * (1.0 + heat * .4) * (1.0 - help * .15): return
-	if mode != "hunt": heard.emit()
+	if mode != "hunt": heard.emit(); rear = 0.0
 	go(p, lerpf(3.05, 3.75, heat), "hunt")
 
 func ring(p: Vector3) -> bool:
@@ -124,7 +131,7 @@ func roam(player: Vector3, want := 9.0) -> void:
 func step(d: float, player: Vector3, moving: float, still_for: float) -> void:
 	if mode == "off": return
 	t += d; deaf = maxf(0, deaf - d)
-	var to := player - position; to.y = 0; var dist := to.length(); var v := 0.0
+	var to := player - position; to.y = 0; var dist := to.length(); var v := 0.0; near = dist
 	match mode:
 		"listen":
 			_face(to, d, 5.0); wait -= d; bend_to = 1.0 if dist < 2.0 else .25
@@ -186,11 +193,30 @@ func _cord() -> void:
 ## Σπασμωδική κίνηση: ο χρόνος προχωρά με μικρά άλματα, σαν χαλασμένο φιλμ.
 func _pose(d: float, v: float) -> void:
 	sp = lerpf(sp, v, minf(1, d * 6)); gait = lerpf(gait, 1.0 if v > 0 else 0.0, minf(1, d * 7)); var hunt := smoothstep(2.3, 3.1, sp); phase += v * d / lerpf(clips.walk.len, clips.hunt.len, hunt)
+	if near < RISE and not tall:
+		tall = true
+		if hunt > .5: rise = 0.0; crawl_k = 0.0
+	elif near > RISE + 3.0: tall = false
+	if rise < 1.0:
+		rise += v * d / clips.rise.len; phase = fposmod(rise, 1.0)
+		if not tall: rise = 9.0
+	crawl_k = move_toward(crawl_k, 0.0 if tall else 1.0, d * 4.0)
 	var nb := rest.size(); var root := Person.sample(clips.stand, fposmod(snappedf(t, .07) / clips.stand.len, 1.0), nb, pose); var u := fposmod(snappedf(phase, 1.0 / 22.0), 1.0)
 	if gait > .01:
 		var g := smoothstep(0.0, 1.0, gait)
 		if hunt < .99: root = root.lerp(Person.sample(clips.walk, u, nb, tmp), g); _mix(g)
-		if hunt > .01: root = root.lerp(Person.sample(clips.hunt, u, nb, tmp), g * hunt); _mix(g * hunt)
+		if hunt > .01 and rise < 1.0:
+			# η κίνηση από το Blender αντικαθιστά τον βηματισμό· στην αρχή της σβήνει ό,τι έμεινε από τη φάση των τεσσάρων
+			var k := smoothstep(0.0, .12, rise)
+			if k < .99: root = root.lerp(Person.sample(clips.crawl, u, nb, tmp), g * hunt); _mix(g * hunt)
+			root = root.lerp(Person.sample(clips.rise, snappedf(rise, 1.0 / 40.0), nb, tmp), g * hunt * k); _mix(g * hunt * k)
+		else:
+			if hunt > .01 and crawl_k < .99: root = root.lerp(Person.sample(clips.hunt, u, nb, tmp), g * hunt); _mix(g * hunt)
+			if hunt > .01 and crawl_k > .01: root = root.lerp(Person.sample(clips.crawl, u, nb, tmp), g * hunt * crawl_k); _mix(g * hunt * crawl_k)
+	search_k = move_toward(search_k, 1.0 if v <= 0 and mode in ["roam", "stand"] else 0.0, d * 1.5); rear += d
+	if search_k > .01: root = root.lerp(Person.sample(clips.search, fposmod(snappedf(t, .05) / clips.search.len, 1.0), nb, tmp), search_k); _mix(search_k)
+	if rear < clips.rear.len:
+		var k: float = rear / clips.rear.len; var e := smoothstep(0.0, .15, k) * smoothstep(0.0, .2, 1.0 - k); root = root.lerp(Person.sample(clips.rear, k, nb, tmp), e); _mix(e)
 	if bend > .01: root = root.lerp(Person.sample(clips.listen, fposmod(snappedf(t, .05) / clips.listen.len, 1.0), nb, tmp), bend); _mix(bend)
 	if grab: root = Person.sample(clips.grab, fposmod(t / clips.grab.len, 1.0), nb, pose)
 	else: _weight(d, v)

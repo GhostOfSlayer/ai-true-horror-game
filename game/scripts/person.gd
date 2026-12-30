@@ -54,6 +54,11 @@ var talking := false       # το βάζει το story όσο μιλάει
 var talk_k := 0.0
 var talk_t := 0.0
 var talk_n := 0
+var act := ""              # μεγάλη κίνηση της στιγμής: look, fix, stumble
+var act_t := 0.0
+var act_in := 3.0          # σε πόσο έρχεται η επόμενη
+var cower_k := 0.0
+var acts_rng := RandomNumberGenerator.new()      # δικοί του αριθμοί: οι κινήσεις δεν αλλάζουν την τύχη του παιχνιδιού
 var scared := 0.0          # 0 ως 1: το τέρας είναι κοντά
 var fear := 0.0
 signal stepped
@@ -220,6 +225,15 @@ func _pose(d: float) -> void:
 		if run > .001:
 			r2 = sample(clips.run, u, nb, tmp); root = root.lerp(r2, g * run)
 			for i in nb: pose[i] = pose[i].slerp(tmp[i], g * run)
+	if alive and act != "":
+		var c: Dictionary = clips[act]; var u := act_t / float(c.len); var e := smoothstep(0.0, .12, u) * smoothstep(0.0, .12, 1.0 - u); var r2 := sample(c, u, nb, tmp)
+		if act == "stumble": root += r2 * e; for n in SHIELD: pose[ix[n]] = pose[ix[n]].slerp(tmp[ix[n]], e)
+		elif gait < .5:      # στέκεται: όλο το σώμα
+			root = root.lerp(r2, e); for i in nb: pose[i] = pose[i].slerp(tmp[i], e)
+		else: for n in SHIELD: pose[ix[n]] = pose[ix[n]].slerp(tmp[ix[n]], e)      # περπατάει: κοιτάζει πίσω χωρίς να σταματήσει
+	if alive and cower_k > .002:
+		var e := smoothstep(0.0, 1.0, cower_k); var r2 := sample(clips.cower, fposmod(t / clips.cower.len, 1.0), nb, tmp); root = root.lerp(r2, e)
+		for i in nb: pose[i] = pose[i].slerp(tmp[i], e)
 	if alive and talk_k > .002:
 		var c: Dictionary = clips.talk if (kind in ["manos", "maria"]) != (talk_n % 3 == 2) else clips.talk2; var e := smoothstep(0.0, 1.0, talk_k) * (1.0 - .6 * gait); sample(c, fmod(talk_t / c.len, 1.0), nb, tmp)
 		for n in SHIELD: pose[ix[n]] = pose[ix[n]].slerp(tmp[ix[n]], e)
@@ -296,10 +310,25 @@ func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
 	shield = lerpf(shield, 1.0 if glare > .45 and dazzled < 1.7 else 0.0, minf(1, d * (6 if dazzled < 1.7 else 3)))
 	var want := 0.0; var near := (player - position).length()
 	if face_player and near < 6: want = clampf(wrapf(atan2(player.x - position.x, player.z - position.z) - rotation.y, -PI, PI), -1.0, 1.0)
-	var st := minf(d, .05); look_v += ((want - look) * 30.0 - look_v * 10.0) * st; look += look_v * st; _alive(d, player, near); _pose(d)
+	var st := minf(d, .05); look_v += ((want - look) * 30.0 - look_v * 10.0) * st; look += look_v * st; _alive(d, player, near); _acts(d); _pose(d)
 	var k := fmod(t, lerpf(3.4, 1.9, fear)) / 1.5
 	puff.visible = not copy and not quiet and k < 1.0; badge.visible = not quiet
 	if puff.visible: puff.position = Vector3(H.mouth[0] + .03, H.mouth[1] + k * .05, H.mouth[2] + .06 + k * .28); puff.scale = Vector3.ONE * (.35 + k * .8); puff_m.albedo_color = Color(.5, .52, .55) * (sin(k * PI) * .34)
+
+## Μεγάλες κινήσεις: διπλώνει όταν το τέρας είναι πολύ κοντά, κοιτάζει πίσω, φτιάχνει τη μάσκα, σκοντάφτει.
+func _acts(d: float) -> void:
+	var on := not copy and not quiet and limp <= 0 and shield < .1
+	cower_k = move_toward(cower_k, 1.0 if on and scared > .7 and gait < .15 and not talking else 0.0, d * 3.0)
+	if act != "":
+		act_t += d
+		if act_t >= float(clips[act].len) or talking or not on or (act == "fix" and (gait > .2 or scared > .3)): act = ""
+		return
+	act_in -= d
+	if act_in > 0 or not on or talking or cower_k > 0: return
+	var moving := gait > .6
+	if moving: act = "stumble" if follow and acts_rng.randf() < .25 else "look"; act_in = acts_rng.randf_range(5.0, 9.0)
+	else: act = "look" if scared > .25 or acts_rng.randf() < .4 else "fix"; act_in = acts_rng.randf_range(4.0, 8.0)
+	act_t = 0.0
 
 ## Μικρές κινήσεις που δείχνουν άνθρωπο: βλέμμα, βλεφάρισμα, χέρια όταν μιλάει, φόβος. Τα αντίγραφα δεν κάνουν τίποτα από αυτά.
 func _alive(d: float, player: Vector3, near: float) -> void:
