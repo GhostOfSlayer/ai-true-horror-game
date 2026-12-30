@@ -1,7 +1,8 @@
 class_name Level
 extends Node3D
 ## Οι διάδρομοι από το Blender (tools/blender/make_level.py). Το φως είναι ψημένο ανά λάμπα σε τρία κανάλια,
-## έτσι κάθε λάμπα τρεμοπαίζει, σβήνει ή κοκκινίζει χωρίς δυναμικά φώτα. Ο φακός πέφτει κανονικά από πάνω.
+## έτσι κάθε λάμπα τρεμοπαίζει, σβήνει ή κοκκινίζει χωρίς δυναμικά φώτα.
+## Στο light.webp τα τρία κανάλια είναι το ένα κάτω από το άλλο, σε γκρι (tools/slim.py). Ο φακός πέφτει κανονικά από πάνω.
 const LAYER := 512
 const K := 2.6            # ένταση του ψημένου φωτός
 var chunks := {}            # κομμάτι -> {node, room}
@@ -38,7 +39,7 @@ float tube(vec4 l, vec3 r, vec3 n, float a){
 void fragment(){
 	vec3 w = wp; vec4 t = texture(alb, UV); t.a = clamp((t.a - .1) / .9, 0.0, 1.0); vec3 m = texture(nm, UV).rgb;
 #ifdef MAPPED
-	vec3 lm = texture(light, UV2).rgb; float ao = texture(light_ao, UV2).r;
+	vec2 lu = vec2(UV2.x, UV2.y / 3.0); vec3 lm = vec3(texture(light, lu).r, texture(light, lu + vec2(0.0, 1.0 / 3.0)).r, texture(light, lu + vec2(0.0, 2.0 / 3.0)).r); float ao = texture(light_ao, UV2).r;
 #else
 	vec3 lm = COLOR.rgb; float ao = COLOR.a;
 #endif
@@ -84,7 +85,7 @@ const MATS := {"floor": ["MAPPED GROUND SPEC", "floor", 1.0, 1.0], "plaster": ["
 	"wood-": ["PLAIN SPEC", "wood", .9, 1.0], "cloth-": ["PLAIN", "cloth", 1.0, 1.0], "card-": ["PLAIN", "card", 1.0, .6], "glass-": ["PLAIN SPEC", "wood", .16, .05]}
 
 func _ready() -> void:
-	var f := FileAccess.open("res://level/corridors.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	var f := FileAccess.open("res://level/corridors.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_BROTLI)
 	var hn := b.decode_u32(0); var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var at := 4 + hn; var made := {}
 	cols.resize(40); poss.resize(40)
 	for i in h.lamps.size(): var q: Array = h.lamps[i]; poss[i] = Vector4(q[0], q[1], q[2], q[3]); if q[4] != "": (keys.get_or_add(q[4], []) as Array).append(i)
@@ -147,7 +148,7 @@ static var _things := {}
 static var _dyn := {}
 
 static func _load_things() -> void:
-	var f := FileAccess.open("res://level/things.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	var f := FileAccess.open("res://level/things.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_BROTLI)
 	var hn := b.decode_u32(0); var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var o := 4 + hn
 	for su in h.things:
 		var v := int(su[2]); var arr := []; arr.resize(Mesh.ARRAY_MAX)

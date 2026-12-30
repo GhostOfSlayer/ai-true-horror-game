@@ -1,0 +1,47 @@
+"""Μικραίνει τη λήψη. Τρέχει από το game/ μετά από κάθε εξαγωγή του Blender: python3 tools/slim.py
+Πλέγματα: στρογγύλεμα και brotli αντί για deflate. Υφές: webp 82. Ψημένο φως: τα τρία κανάλια το ένα κάτω από το άλλο,
+σε γκρι (αλλιώς το webp θα ανακάτευε το φως της μιας λάμπας με της άλλης). Ό,τι έχει ήδη περάσει, το αφήνει όπως είναι.
+Θέλει numpy, pillow, brotli."""
+import glob, io, json, os, struct, zlib
+import brotli, numpy as np
+from PIL import Image
+
+def read(p):
+    d = open(p, 'rb').read(); size = struct.unpack('<I', d[:4])[0]
+    if d[4] != 0x78: return None                      # ήδη brotli
+    b = zlib.decompress(d[4:]); assert len(b) == size; return b
+
+def write(p, b):
+    open(p, 'wb').write(struct.pack('<I', len(b)) + brotli.compress(b, quality=11, lgwin=24))
+
+def level(p, b):
+    """Στρογγυλεύει θέσεις, κάθετους, υφές και φως. Στις χαρτογραφημένες κορυφές το φως ανά κορυφή δεν διαβάζεται ποτέ."""
+    b = bytearray(b); hn = struct.unpack('<I', b[:4])[0]; h = json.loads(b[4:4 + hn]); at = 4 + hn
+    for su in h['surfaces']:
+        v = su[2]; parts = {}
+        for k, w, q in (('pos', 3, 1024), ('nrm', 3, 64), ('tan', 4, 32), ('uv', 2, 1024), ('uv2', 2, 0), ('col', 4, 384), ('cus', 4, 0)):
+            a = np.frombuffer(b, '<f4', v * w, at).reshape(v, w).copy()
+            if q: a = (np.round(a * q) / q).astype('<f4') + np.float32(0)
+            parts[k] = (at, a); at += v * w * 4
+        parts['col'][1][parts['uv2'][1][:, 0] >= 0] = 0
+        for o, a in parts.values(): b[o:o + a.nbytes] = a.tobytes()
+        at += su[3] * 4
+    write(p, bytes(b))
+
+for p in sorted(glob.glob('level/*.bin') + glob.glob('people/*.bin')):
+    b = read(p)
+    if b is None: continue
+    n = os.path.getsize(p)
+    level(p, b) if p.endswith('corridors.bin') else write(p, b)
+    print(p, n // 1024, '->', os.path.getsize(p) // 1024, 'KB')
+
+for p in sorted(glob.glob('level/*.webp') + glob.glob('people/*.webp')):
+    n = os.path.getsize(p); im = Image.open(p); out = io.BytesIO()
+    if p == 'level/light.webp':
+        if im.mode == 'L' or im.height > im.width: continue
+        a = np.asarray(im.convert('RGB')); Image.fromarray(np.concatenate([a[..., 0], a[..., 1], a[..., 2]]), 'L').save(out, 'WEBP', quality=95, method=6)
+    else:
+        if n < 60000: continue
+        im.load(); im.save(out, 'WEBP', quality=82, method=6)
+        if out.tell() > n * .8: continue             # δεν αξίζει η απώλεια
+    open(p, 'wb').write(out.getvalue()); print(p, n // 1024, '->', out.tell() // 1024, 'KB')

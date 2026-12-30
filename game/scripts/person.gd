@@ -134,7 +134,7 @@ static func _lens(arr: Array) -> void:
 
 ## Διαβάζει people/*.bin (φτιάχνονται με το Blender, tools/blender/). Επιστρέφει [πλέγμα, στοιχεία, κινήσεις].
 static func read(path: String, mats: Dictionary) -> Array:
-	var f := FileAccess.open(path, FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_DEFLATE); var hn := b.decode_u32(0)
+	var f := FileAccess.open(path, FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_BROTLI); var hn := b.decode_u32(0)
 	var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var at := 4 + hn; var me := ArrayMesh.new()
 	for su in h.surfaces:
 		var v := int(su[1]); var arr := []; arr.resize(Mesh.ARRAY_MAX)
