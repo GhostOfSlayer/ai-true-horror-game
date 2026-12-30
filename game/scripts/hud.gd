@@ -426,7 +426,7 @@ func _settings() -> void:
 	btn("privacy", Rect2(x2, y.call(5), w, 62), "Απόρρητο", 34, f, CREAM, 4)
 	btn("delete", Rect2(x2, y.call(6), w, 62), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
 	txt(note if note != "" else m.app.update_msg, Vector2(size.x / 2, 656), 30, Color(1, .75, .45), HORIZONTAL_ALIGNMENT_CENTER)
-	txt(L10n.t("Έκδοση %s") % App.VERSION + (" · " + Time.get_datetime_string_from_unix_time(App.build(), true).left(16) + " UTC" if App.build() > 0 else ""), Vector2(size.x - 24, size.y - 24), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_RIGHT)
+	txt(L10n.t("Συνθετικές φωνές: Supertonic") + " · " + L10n.t("Έκδοση %s") % App.VERSION + (" · " + Time.get_datetime_string_from_unix_time(App.build(), true).left(16) + " UTC" if App.build() > 0 else ""), Vector2(size.x - 24, size.y - 24), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _text_page(title: String, parts: Array) -> void:
 	_sheet(title); var y := 170.0; var w := size.x - 120; var px := int(32 * minf(scale_k, 1.15))

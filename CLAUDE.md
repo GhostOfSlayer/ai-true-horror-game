@@ -10,6 +10,7 @@ Godot 4.6.3, GL Compatibility, οριζόντια οθόνη κινητού 1600
 - Κάθε νέο ελληνικό κείμενο θέλει και αγγλικό στο `lang_en.gd`.
 - Κάθε λάμπα είναι ψημένη σε ένα από τρία κανάλια. Αν αλλάξει γεωμετρία στο `make_level.py` ή στο `rooms.py`, ξαναψήνεται όλος ο όροφος.
 - Μετά από κάθε εξαγωγή του Blender: `python3 tools/slim.py` (brotli στα πλέγματα, ελαφρύτερες υφές). Τα `anim.py`/`subanim.py` διαβάζουν και τις δύο μορφές, θέλουν `brotli` στο Python του Blender.
+- Οι ομιλίες είναι αρχεία στο `game/voice/`, με όνομα από το (ποιος|κείμενο). Αν αλλάξει ατάκα: `godot --headless --path . -s tools/lines.gd -- lines.json` και `python3 tools/make_voices.py <μοντέλο Supertonic 3> lines.json` (φτιάχνει μόνο όσες λείπουν, σβήνει τις παλιές).
 - Στα φορητά μετράει η ταχύτητα: τα έξτρα εφέ (`_rich` στο `main.gd`) μόνο σε υπολογιστή.
 - Ποτέ στο repo: κλειδιά υπογραφής, κωδικοί.
 - Σε νέα έκδοση ανεβαίνουν μαζί `VERSION`/`CODE` στο `app.gd`, το `export_presets.cfg` και το `version.json`.

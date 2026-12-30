@@ -346,6 +346,7 @@ const T := {
 	"Γλώσσα: Ελληνικά": "Language: English",
 	"Ένταση ήχου": "Volume",
 	"Φωτεινότητα": "Brightness",
+	"Συνθετικές φωνές: Supertonic": "Synthetic voices: Supertonic",
 	"Γραφικά: γρήγορα": "Graphics: fast",
 	"Γραφικά: αυτόματα": "Graphics: auto",
 	"Ταχύτητα ματιάς": "Look speed",
