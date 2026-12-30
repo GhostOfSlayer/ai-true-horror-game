@@ -74,7 +74,7 @@ def gloves(m):
         if h[q].max()>.30: F.append(q); U.append(B['U'][i])
     u=np.unique(np.concatenate(F)); mp=-np.ones(len(m.b),int); mp[u]=range(len(u)); o=bl.mesh('t',m.b[u],[[int(mp[i]) for i in q] for q in F]); n=np.empty(len(u)*3); o.data.vertices.foreach_get('normal',n); n=n.reshape(-1,3); n=np.stack([n[:,0],n[:,2],-n[:,1]],1); bpy.data.objects.remove(o)
     V=m.b[u]+n*(.0035+.007*np.clip(1-h[u]*1.4,0,1))[:,None]; f=[q for q in F]; m.gl=lambda q:h[q].max()>.62
-    return m.add('gloves',V,[[int(mp[i]) for i in q] for q in F],m.W[u],cloth(m.k+'glove',(.36,.24,.12),rough=.75,dirt=.8,bump=150),B['uv'],U,1900,1)
+    return m.add('gloves',V,[[int(mp[i]) for i in q] for q in F],m.W[u],cloth(m.k+'glove',(.20,.145,.095),rough=.75,dirt=.8,bump=150),B['uv'],U,1900,1)
 def flat(m,name,L,bone,col,rough=.6,tris=400,sub=0,dirt=.4,near=None,bump=0,**k):
     V,F=merge(L); W=bone if isinstance(bone,str) else m.near(V,bone); return m.add(name,V,F,W,cloth(m.k+name,col,rough=rough,dirt=dirt,bump=bump),tris=tris,sub=sub)
 def P_(m,n): return next(o for o in m.parts if o.name.split('.')[0]==n)
@@ -104,8 +104,8 @@ def e_sarri(m):
         pts=[(s*.004,yb+.002),(s*(.028+.012),yb+.10),(s*.075,yb+.20),(s*.082,nk-.045)]; P=[]
         for x,y in pts: p,_=ray(t,x+s*.018,y); P.append(p if p is not None else A((x,y,.1)))
         P.append(A((s*.060,nk+.022,m.J['neck'][2]+.0))); P.append(A((s*.028,nk+.030,m.J['neck'][2]-.055))); L.append(ribbon(t,P,.021,.0035,.004,34))
-    flat(m,'lapel',L,[c],(.64,.62,.55),tris=520,dirt=.5,rough=.9)
-    L=[patch(t,s*.105,H-.055,.055,.068,.002,.004) for s in(-1,1)]+[patch(t,.085,ch+.135,.038,.045,.002,.003)]; flat(m,'pockets',L,[c],(.60,.58,.51),tris=560,dirt=.75,rough=.9)
+    flat(m,'lapel',L,[c],(.42,.40,.355),tris=520,dirt=.5,rough=.9)
+    L=[patch(t,s*.105,H-.055,.055,.068,.002,.004) for s in(-1,1)]+[patch(t,.085,ch+.135,.038,.045,.002,.003)]; flat(m,'pockets',L,[c],(.39,.375,.33),tris=560,dirt=.75,rough=.9)
     B=[]
     for i in range(4):
         p,n=ray(t,.014,yb-.02-.085*i)
@@ -115,17 +115,17 @@ def e_sarri(m):
     P=[z(-.052,ch+.055),z(-.070,ch+.16),z(-.078,nk-.07),A((-.073,nk+.022,nz+.015)),A((-.045,nk+.040,nz-.060)),A((.045,nk+.040,nz-.060)),A((.073,nk+.022,nz+.015)),z(.078,nk-.07),z(.066,ch+.15),z(.050,ch+.01)]; flat(m,'steth',[tube(smooth(P,64),.0048,6)],[c],(.055,.055,.06),rough=.35,tris=760,dirt=.1)
     e=P[-1]; f=P[0]; flat(m,'bell',[tube([e+[0,.004,-.004],e+[0,-.006,.010]],[.019,.021],14),tube([f+[0,.01,0],f+[-.014,-.05,.004]],.0032,6),tube([f+[0,.01,0],f+[.014,-.05,.004]],.0032,6),tube([z(.078,ch+.21),z(.078,ch+.15)],.004,6)],'chest',(.62,.62,.60),rough=.25,tris=200,dirt=.1)
 def e_vergou(m):
-    o=P_(m,'hoodie'); t=outer(o); H=m.J['hips'][1]; ch=m.J['chest'][1]; nk=m.J['neck'][1]; nz=m.J['neck'][2]; g=(.145,.275,.217)
+    o=P_(m,'hoodie'); t=outer(o); H=m.J['hips'][1]; ch=m.J['chest'][1]; nk=m.J['neck'][1]; nz=m.J['neck'][2]; g=(.082,.112,.097)
     hd=lambda p:smin(chain(p,[A(q) for q in((-.028,-.055,.092),(-.074,-.018,.055),(-.092,.012,-.005),(-.070,.020,-.065),(0,.016,-.098),(.070,.020,-.065),(.092,.012,-.005),(.074,-.018,.055),(.028,-.055,.092))],[.014,.021,.026,.032,.038,.032,.026,.021,.014],.02),ell(p,(0,-.055,-.098),(.092,.088,.034)),.045)-.0028*(np.sin(p[...,0]*70+p[...,1]*90+np.sin(p[...,1]*40)*2)+.6*np.sin(p[...,0]*130-p[...,1]*60+p[...,2]*90))
     v,f=grid(hd,(-.14,-.17,-.16),(.14,.08,.14),.004); v,f=simp(v,orient(v,f),9000); V=v+A((0,nk,nz)); m.add('hood',V,f.tolist(),m.near(V,[o])*.6+one('chest',len(V))*.4,cloth('vh',g,dirt=.5,bump=190),tris=1300)
-    flat(m,'kang',[patch(t,0,H+.115,.105,.062,.002,.007,11,shape=lambda a:1-.32*max(a,0))],[o],(.137,.26,.205),tris=260,dirt=.7,rough=.95,bump=190)
+    flat(m,'kang',[patch(t,0,H+.115,.105,.062,.002,.007,11,shape=lambda a:1-.32*max(a,0))],[o],(.078,.106,.092),tris=260,dirt=.7,rough=.95,bump=190)
     L=[]
     for s,e in((-1,.17),(1,.13)):
         P=[A((s*.026,nk-.048,nz+.112))]+[(lambda p:p+A((0,0,.006)) if p is not None else A((s*.03,y,.13)))(ray(t,s*x,y)[0]) for x,y in((.030,nk-.075),(.033,nk-.12),(.031,nk-e-.02))]; L.append(tube(smooth(P,18),.0035,6)); L.append(tube([P[-1]+[0,.004,0],P[-1]-[0,.018,0]],.0046,6))
-    flat(m,'cords',L,[o],(.70,.66,.56),tris=420,dirt=.3)
+    flat(m,'cords',L,[o],(.42,.40,.35),tris=420,dirt=.3)
     k=H+.02; sx=lambda x,y,b=False:(lambda p:p if p is not None else A((x,y,.0)))(ray(t,x,y,b)[0]); r=max(bl.verts(o)[np.abs(bl.verts(o)[:,1]-k)<.03][:,0].clip(-1,.26))
     P=[A((r+.01,k+.03,.03)),sx(.13,ch+.0),sx(.02,ch+.10),sx(-.07,ch+.20),A((-.105,nk-.022,nz+.0)),sx(-.075,ch+.20,True),sx(.02,ch+.10,True),sx(.13,ch+.0,True),A((r+.01,k+.03,-.02))]
-    flat(m,'strap',[ribbon(outer(o,P_(m,'hood')),P,.017,.007,.004,84,flip=False)],[o],(.27,.175,.10),tris=640,dirt=.5); b=A((r+.045,k-.055,.005)); flat(m,'bag',[box(b,(.030,.088,.118),.014,seg=3),box(b+A((.027,.022,0)),(.008,.070,.121),.006),box(b+A((.036,-.03,0)),(.004,.014,.012),.002)],'hips',(.31,.205,.12),tris=330,dirt=.7,bump=60)
+    flat(m,'strap',[ribbon(outer(o,P_(m,'hood')),P,.017,.007,.004,84,flip=False)],[o],(.15,.105,.07),tris=640,dirt=.5); b=A((r+.045,k-.055,.005)); flat(m,'bag',[box(b,(.030,.088,.118),.014,seg=3),box(b+A((.027,.022,0)),(.008,.070,.121),.006),box(b+A((.036,-.03,0)),(.004,.014,.012),.002)],'hips',(.17,.12,.08),tris=330,dirt=.7,bump=60)
 def outer(*L):       # μόνο η έξω όψη του υφάσματος
     V=[];F=[];o=0
     for q in L:

@@ -26,7 +26,7 @@ var t := 0.0
 var eye := Vector3.ZERO
 var level: Level
 const MARK := {"vN": Color(.10, 1.0, .32), "vE": Color(.35, .70, 1.0), "vW": Color(1.0, .52, .16), "vS": Color(1.0, .10, .05)}
-const ROOM := {"K": 1.0, "L": 1.0, "D": 1.0, "A": 1.0, "I": 1.0, "G": 1.0, "W": 1.0, "E": .8}      # ένταση του ψημένου φωτός ανά δωμάτιο
+const ROOM := {"K": 3.2, "L": 2.6, "D": 3.4, "A": 2.6, "I": 2.7, "G": 2.8, "W": 1.5, "E": .8}      # ένταση του ψημένου φωτός ανά δωμάτιο
 const LAYER := {".": 1, "L": 2, "D": 4, "A": 8, "I": 16, "G": 32, "W": 64, "K": 128, "E": 256}
 
 func _init(p: Plan) -> void: plan = p
@@ -134,7 +134,7 @@ func _signs() -> void:
 			[Vector2i(9, 5), PI, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(9, 10), PI, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(4, 14), -PI / 2, "ΑΝΤΛΙΕΣ ↑"], [Vector2i(4, 14), PI / 2, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(14, 9), -PI / 2, "ΓΕΝΝΗΤΡΙΑ ↑"], [Vector2i(14, 14), PI / 2, "ΑΣΑΝΣΕΡ ↑"]]:
 		var n := Node3D.new(); add_child(n); n.position = Plan.pos(s[0]) + Vector3(0, 2.42, 0); n.rotation.y = s[1]
 		Level.thing("sign", n)
-		var l := Kit.text(s[2], Vector3(0, 0, .038), 0, 62, Color(.62, .54, .42), n, false); l.font_size = 60
+		var l := Kit.text(s[2], Vector3(0, 0, .038), 0, 62, Color(1.0, .90, .68), n, false); l.font_size = 66
 		_layer(n, 1)
 	var no := Kit.text("ΜΗ ΣΗΚΩΝΕΤΕ\nΤΟ ΤΗΛΕΦΩΝΟ", Plan.pos(Vector2i(6, 14)) + Vector3(-.75, 1.75, C / 2 - .02), PI, 74, Color("6b1510"), self); no.layers = 1
 	no = Kit.text("ΜΗΝ ΚΟΥΝΗΘΕΙΣ\nΟΤΑΝ ΑΚΟΥΕΙ", Plan.pos(Vector2i(9, 6)) + Vector3(C / 2 - .02, 1.75, 0), -PI / 2, 74, Color("6b1510"), self); no.layers = 1
@@ -171,7 +171,7 @@ func _laundry() -> void:
 			if (row == 0 and k == 2) or (row == 1 and k == 4) or (row == 2 and k == 1): continue
 			var c := P(.95 + k * .96, 3.0 - row * .62) + Vector3(.1 * (row % 2), 0, -.15); solid(c, 1.75, .06)
 			for x in Level.thing("sheet%d" % ((row * 5 + k * 3) % 4), n, c + Vector3(0, 1.35, 0)).get_children():
-				if x.material_override == Level.dyn("sheet"): x.set_instance_shader_parameter("off", Vector2(row * .37 + k * .23, k * .11))
+				if x.material_override == Level.dyn("sheet"): x.set_instance_shader_parameter("off", Vector2(row * .37 + k * .23, 0))
 		Kit.cyl(.008, 5 * C, P(3, 3.0 - row * .62) + Vector3(0, 2.33, -.15), dark, n, Vector3(0, 0, PI / 2), 5)
 	_room_lamp("L", P(3, 2), Color(1, .86, .62), .75, 9.0)
 

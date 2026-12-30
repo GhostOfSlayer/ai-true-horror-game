@@ -11,7 +11,7 @@ def run(g):
         if key in 'LDAIWK' and ax!=2: fixture(NL+k,cell,(p[0],p[1]+.092,p[2]),ax==1)
         if key=='W': [tube('metal',cell,[(p[0]+x,p[1]+.09,p[2]),(p[0]+x,H-.17,p[2])],.008,DARK,6) for x in(-.5,.5)]
     for f in(office,pumps,laundry,infirmary,dorms,archive,generator,lift,marks): f()
-FLOOR=dict(L=(.21,.225,.20),I=(.20,.26,.225))
+FLOOR=dict(L=(.36,.375,.33),I=(.33,.41,.36))
 P=lambda x,y,dx=0.,h=0.,dz=0.:A((x*C+dx,h,y*C+dz),float)
 def bx(m,c,p,h,t=(1,1,1),yaw=0.,s=1.3,k=.5,R=None): box(m,c,p,h,t,(rotY(yaw) if yaw else None) if R is None else R,s,k=k)
 def cyl(m,c,a,b,r,t=(1,1,1),n=14,cap=True): tube(m,c,[a,b],r,t,n,cap=cap)
@@ -29,10 +29,10 @@ def lathe(m,c,p,prof,t=(1,1,1),n=16,ax=1):
     if ax==0: V,N=V[:,[1,0,2]]*A([1,-1,1]),N[:,[1,0,2]]*A([1,-1,1])
     if ax==2: V,N=V[:,[0,2,1]]*A([1,-1,1]),N[:,[0,2,1]]*A([1,-1,1])
     add(m,c,V+A(p),N,U,A(I).reshape(-1,3),t)
-def grid(m,c,V,t=(1,1,1),s=1.,two=False):
+def grid(m,c,V,t=(1,1,1),s=1.,two=False,off=None):
     """Πλέγμα nu×nv σημείων, κάθετοι από το σχήμα. Οι σειρές τρέχουν ώστε du×dv να κοιτάει έξω."""
     nv,nu=V.shape[:2]; du=np.gradient(V,axis=1); dv=np.gradient(V,axis=0); n=np.cross(du,dv); n/=np.maximum(np.linalg.norm(n,axis=2,keepdims=True),1e-9); j,i=np.mgrid[0:nv-1,0:nu-1]; a=(j*nu+i).ravel(); I=np.stack([a,a+1,a+nu+1,a,a+nu+1,a+nu],1)
-    lu=np.concatenate([np.zeros((nv,1)),np.cumsum(np.linalg.norm(np.diff(V,axis=1),axis=2),1)],1); lv=np.concatenate([np.zeros((1,nu)),np.cumsum(np.linalg.norm(np.diff(V,axis=0),axis=2),0)],0); U=np.stack([lu,lv],2)/s+rs.rand(2); q=V.reshape(-1,3); add(m,c,q,n.reshape(-1,3),U.reshape(-1,2),I,t)
+    lu=np.concatenate([np.zeros((nv,1)),np.cumsum(np.linalg.norm(np.diff(V,axis=1),axis=2),1)],1); lv=np.concatenate([np.zeros((1,nu)),np.cumsum(np.linalg.norm(np.diff(V,axis=0),axis=2),0)],0); U=np.stack([lu,lv],2)/s+(rs.rand(2) if off is None else A(off,float)); q=V.reshape(-1,3); add(m,c,q,n.reshape(-1,3),U.reshape(-1,2),I,t)
     if two: add(m,c,q-n.reshape(-1,3)*.004,-n.reshape(-1,3),U.reshape(-1,2),I[:,::-1],t)
 def wob(x,y,f,seed): r=np.random.RandomState(seed); return sum(math.sin(r.rand()*6)*np.sin(x*f*r.uniform(.6,1.9)+y*f*r.uniform(-1.3,1.3)+r.rand()*6) for _ in range(6))/3
 def soft(m,c,p,h,t,yaw=0.,amp=.012,seed=0,n=12,e=.35,R=None):
@@ -95,7 +95,7 @@ def bend(a,b,d1,r=.18,n=6):
 def pumps():
     c=(3,12)
     for i in range(2):
-        o=P(4.1,11.35+i*1.3); f=lambda x,y,z:o+A((x,y,z)); solid_(o[0],o[2],2.0,1.15); box('conc',c,f(0,.14,0),(.98,.14,.56),(.95,.9,.82),s=2.,k=.3); [bx('metal',c,f(0,.31,z),(.92,.035,.05),DARK) for z in(-.28,.28)]
+        o=P(4.1,11.35+i*1.3); f=lambda x,y,z:o+A((x,y,z)); solid_(o[0],o[2],2.0,1.15); box('conc',c,f(0,.14,0),(.98,.14,.56),(.52,.50,.46),s=2.,k=.3); [bx('metal',c,f(0,.31,z),(.92,.035,.05),DARK) for z in(-.28,.28)]
         lathe('metal',c,f(-.05,.80,0),[(.0,-.02),(.20,-.02),(.33,.02),(.36,.06),(.36,.78),(.33,.82),(.0,.82)],GRN,24,0)       # κινητήρας
         for k in range(18): a=2*pi*k/18; R=A([[1,0,0],[0,math.cos(a),-math.sin(a)],[0,math.sin(a),math.cos(a)]]); bx('metal',c,f(.37,.80,0)+R@A((0,.385,0)),(.33,.03,.006),GRN,R=R)
         bx('metal',c,f(.40,1.24,0),(.13,.075,.10),(.20,.21,.18)); [bx('metal',c,f(.05+k*.6,.46,z),(.05,.12,.03),GRN) for k in(0,1) for z in(-.22,.22)]
@@ -248,13 +248,13 @@ def marks():
     for a,b,sg in((A((-.45,1.02,.11)),A((.45,1.0,.11)),.16),(A((-.45,.95,.12)),A((.45,.97,.12)),.26)):
         p=a+(b-a)*q; p[:,1]-=np.sin(q[:,0]*pi)*sg
         for i in range(len(p)-1): d=p[i+1]-p[i]; d/=np.linalg.norm(d); m_=(p[i]+p[i+1])/2; n_=np.cross(d,(0,0,1.) if i%2 else(0,1.,0)); n_/=np.linalg.norm(n_); tube('metal',c,[w+m_+(d*.024*math.cos(t)+n_*.013*math.sin(t)) for t in np.linspace(0,2*pi,9)],.0045,(.33,.30,.25),5)
-    bx('metal',c,f(0,.80,.13),(.035,.045,.016),(.42,.32,.12)); bx('metal',c,f(0,2.44,.10),(.52,.13,.07),(.12,.13,.12)); lamp(lampof('vN'),f(0,2.44,.20),(.46,.02,.08))
+    bx('metal',c,f(0,.80,.13),(.035,.045,.016),(.42,.32,.12)); bx('metal',c,f(0,2.44,.10),(.55,.155,.07),(.10,.11,.10)); pan('panel',c,f(0,2.44,.10),.52,.13,np.eye(3),.072,(512,256,512,128)); lamp(lampof('vN'),f(0,2.44,.20),(.46,.02,.08))
     for i in(0,2): bx('wood',c,f(0,.55+i*.55,.10+i*.004),(.86,.065,.014),(.32,.24,.15),R=rot(0,0,(.10,-.16,.07)[i]))
     # ανατολή: μηχάνημα αναψυκτικών
     c=(17,9); o=P(17,9,1.0,0,0); f=lambda x,y,z:o+A((x,y,z)); solid_(o[0]+.02,o[2],.62,1.0); B=(.07,.17,.27)
-    bx('metal',c,f(0,.93,0),(.28,.90,.47),B,k=.3); bx('metal',c,f(0,.02,0),(.26,.02,.45),DARK); bx('metal',c,f(-.285,1.62,0),(.008,.18,.44),(.10,.10,.11)); bx('metal',c,f(-.285,.26,-.08),(.008,.10,.28),(.02,.02,.02)); bx('metal',c,f(-.29,1.0,.33),(.010,.33,.10),(.13,.13,.14))
-    for i in range(4): bx('metal',c,f(-.302,.98+i*.08,.33),(.004,.022,.055),(.42,.42,.40)); bx('lit',c,f(-.302,1.25,.33),(.003,.022,.06),(.9,.10,.05))
-    bx('metal',c,f(-.302,.83,.33),(.004,.03,.03),DARK); lamp(lampof('vE'),f(-.34,1.15,-.08),(.01,.30,.40))
+    bx('metal',c,f(0,.93,0),(.28,.90,.47),B,k=.3); bx('metal',c,f(0,.02,0),(.26,.02,.45),DARK); pan('panel',c,f(0,1.61,0),.44,.19,XB,.283,(512,0,512,256)); pan('panel',c,f(0,.90,-.11),.335,.46,XB,.283,(0,0,512,704)); [bx('metal',c,f(-.292,y,-.11),(.012,.014,.36),(.30,.30,.28)) for y in(.425,1.375)]; [bx('metal',c,f(-.292,.90,z),(.012,.475,.014),(.30,.30,.28)) for z in(-.458,.238)];  bx('metal',c,f(-.285,.26,-.08),(.008,.10,.28),(.02,.02,.02)); bx('metal',c,f(-.29,1.0,.36),(.010,.33,.085),(.13,.13,.14))
+    for i in range(4): bx('metal',c,f(-.302,.98+i*.08,.36),(.004,.022,.055),(.42,.42,.40)); bx('lit',c,f(-.302,1.25,.36),(.003,.022,.06),(.9,.10,.05))
+    bx('metal',c,f(-.302,.83,.36),(.004,.03,.03),DARK); lamp(lampof('vE'),f(-.34,1.15,-.08),(.01,.30,.40))
     for i in range(5): cyl('metal',c,P(17,9,.35+rs.uniform(-.2,.2),.032,.75+rs.uniform(-.3,.3)),P(17,9,.45+rs.uniform(-.2,.2),.032,.80+rs.uniform(-.3,.3)),.031,((.45,.06,.05),(.08,.2,.35),(.4,.38,.33))[i%3],12)
     # δύση: εικονοστάσι με κεριά και φωτογραφίες όσων χάθηκαν
     c=(1,9); w=P(1,9,-C/2,0,0); f=lambda x,y,z:w+A((x,y,z)); W=(.24,.14,.08); bx('wood',c,f(.17,.80,0),(.17,.022,.55),W); [bx('wood',c,f(.10,.60,z),(.10,.19,.018),W) for z in(-.42,.42)]; bx('wood',c,f(.05,1.55,0),(.045,.36,.32),W); bx('card',c,f(.097,1.55,0),(.004,.32,.28),(.16,.10,.06)); bx('wood',c,f(.07,1.93,0),(.07,.020,.36),W); [bx('wood',c,f(.06,2.02,s*.18),(.05,.014,.22),W,R=rot(-s*.42,0,0)) for s in(-1,1)]; bx('wood',c,f(.06,2.22,0),(.012,.10,.012),W); bx('wood',c,f(.06,2.24,0),(.012,.012,.055),W)
@@ -267,13 +267,15 @@ def marks():
     lamp(L,f(.20,1.02,0),(.10,.40,.01))
     for i in range(9): z=(-.62,.62)[i%2]+(-1 if i%2==0 else 1)*(.05+.17*(i//4)); y=1.15+.24*(i%4)+rs.uniform(-.02,.02); photo(c,f(.012+i*.0007,y,z),rs.uniform(-.12,.12),i)
     # νότος: κόκκινη επιγραφή πάνω από το ασανσέρ
-    c=(9,14); w=P(9,14,0,0,C/2); bx('metal',c,w+A((0,2.58,-.10)),(.74,.17,.075),(.06,.05,.05)); lamp(lampof('vS'),w+A((0,2.58,-.20)),(.62,.02,.10)); [cyl('metal',c,w+A((x,2.74,-.10)),w+A((x,H,-.10)),.012,DARK,8,False) for x in(-.5,.5)]
+    c=(9,14); w=P(9,14,0,0,C/2); bx('metal',c,w+A((0,2.58,-.10)),(.77,.195,.075),(.06,.05,.05)); pan('panel',c,w+A((0,2.58,-.10)),.74,.17,rotY(pi),.077,(512,384,512,118)); lamp(lampof('vS'),w+A((0,2.58,-.20)),(.62,.02,.10)); [cyl('metal',c,w+A((x,2.74,-.10)),w+A((x,H,-.10)),.012,DARK,8,False) for x in(-.5,.5)]
 def flat(m,c,p,w,h,t,R,z=0.):
     V=A([[-w,-h,z],[w,-h,z],[w,h,z],[-w,h,z]])@R.T+A(p); add(m,c,V,np.tile(R@A((0,0,1.)),(4,1)),[(0,.2),(.1,.2),(.1,0),(0,0)],[0,1,2,0,2,3],t)
 XF=A([[0,0,1.],[0,1,0],[-1,0,0]])       # επίπεδο που κοιτάει προς +x
 def disc(m,c,p,rx,ry,t,R,z,n=14): a=np.linspace(0,2*pi,n+1)[:-1]; V=np.concatenate([[[0,0,z]],np.stack([np.cos(a)*rx,np.sin(a)*ry,np.full(n,z)],1)])@R.T+A(p); add(m,c,V,np.tile(R@A((0,0,1.)),(n+1,1)),V[:,[1,2]],[[0,i+1,(i+1)%n+1] for i in range(n)],t)
-def icon(c,p):
-    q=A(p); disc('metal',c,q+A((0,.09,0)),.125,.125,(.55,.40,.12),XF,.001,22); disc('card',c,q+A((0,-.16,0)),.19,.17,(.20,.05,.04),XF,.0015,18); disc('card',c,q+A((0,.06,0)),.085,.115,(.13,.06,.05),XF,.002,18); disc('card',c,q+A((0,.075,0)),.052,.072,(.34,.21,.12),XF,.003,16); [disc('card',c,q+A((0,.088,s*.020)),.010,.006,(.03,.02,.015),XF,.004,8) for s in(-1,1)]; flat('card',c,q+A((0,.068,0)),.004,.018,(.22,.13,.08),XF,.004); flat('card',c,q+A((0,.036,0)),.014,.0035,(.18,.06,.05),XF,.004)
+XB=A([[0,0,-1.],[0,1,0],[1,0,0]])       # επίπεδο που κοιτάει προς -x
+def pan(m,c,p,w,h,R,z,r,t=(1,1,1)):
+    """Κομμάτι από την υφή του make_panel.py. r: x, y, πλάτος, ύψος σε pixel."""
+    V=A([[-w,-h,z],[w,-h,z],[w,h,z],[-w,h,z]])@A(R).T+A(p); x,y,a,b=[q/1024 for q in r]; add(m,c,V,np.tile(A(R)@A((0,0,1.)),(4,1)),[(x,y+b),(x+a,y+b),(x+a,y),(x,y)],[0,1,2,0,2,3],t)
+def icon(c,p): pan('p_panel',c,p,.28,.32,XF,.001,(544,512,448,512),(1.15,1.1,1.05))
 def photo(c,p,a,i):
-    R=XF@rot(0,0,a); flat('paper',c,p,.072,.092,(.74,.70,.60),R); flat('card',c,p,.060,.066,(.16,.15,.13),R,.0008); disc('card',c,A(p)+R@A((0,-.045,0)),.045,.030,(.07,.065,.06),R,.0013,10); disc('card',c,A(p)+R@A((0,.010,0)),.022,.030,(.40,.35,.28),R,.0018,12)
-    if i%3==1: [tube('cloth',c,[A(p)+R@A((-s*.05,-.05,.003)),A(p)+R@A((s*.05,.06,.003))],.003,(.50,.03,.02),4) for s in(-1,1)]
+    R=XF@rot(0,0,a); flat('paper',c,p,.072,.092,(.74,.70,.60),R); pan('p_panel',c,p,.060,.068,R,.0008,((i%4)*128+2,706+(i//4%2)*146,124,142))

@@ -140,7 +140,7 @@ def ribs():
 def slab(c):
     """Γυμνή τσιμεντένια οροφή με δοκάρια."""
     o=A((c[0]*C,H,c[1]*C)); plane('cceil',c,o+A((-C/2,0,-C/2)),(C,0,0),(0,0,C),lambda P:P[:,[0,2]]/2.0)
-    if at(c)!='E': box('conc',c,o+A((0,-.09,0)),(.11,.09,C/2),(.8,.78,.74),s=2.,skip=((1,1),))
+    if at(c)!='E': box('conc',c,o+A((0,-.09,0)),(.11,.09,C/2),(.48,.46,.43),s=2.,skip=((1,1),))
 def ceiling(c):
     o=A((c[0]*C,H,c[1]*C)); t=C/4; k=0
     uv=lambda P:np.stack([P[:,0],P[:,2]],1)/C+.5
@@ -257,7 +257,7 @@ def chunk(c,p,s):
     P=[];N=[];I=[]
     for a,b,d in((0,4,2),(2,4,1),(1,4,3),(3,4,0)):
         n=np.cross(V[b]-V[a],V[d]-V[a]); n/=max(np.linalg.norm(n),1e-9); n=n if n[1]>0 else -n; t=[a,b,d] if np.cross(V[b]-V[a],V[d]-V[a])@n>0 else [a,d,b]; I+=[len(P),len(P)+1,len(P)+2]; P+=[V[x] for x in t]; N+=[n]*3
-    add('conc',c,P,N,A(P)[:,[0,2]]*2,I,(.9,.86,.78))
+    add('conc',c,P,N,A(P)[:,[0,2]]*2,I,(.50,.48,.44))
 def build():
     for c in CELLS:
         o=A((c[0]*C,0,c[1]*C)); plane('floor',c,o+A((-C/2,0,C/2)),(C,0,0),(0,0,-C),lambda P:P[:,[0,2]]/C+.5,WING[wing(c)]); ceiling(c); [wall(c,i) for i in range(4)]
@@ -280,7 +280,7 @@ def matg(n,k,em=None):
     return m
 def bake():
     t0=time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.samples=SPP; s.cycles.max_bounces=5; s.cycles.diffuse_bounces=5; s.cycles.sample_clamp_indirect=4; s.cycles.use_denoising=False; w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(0,0,0,1)
-    pos,W,HH=pack(); alb=dict(floor=.16,plaster=.42,paint=.20,ceil=.45,metal=.22,conc=.25,glow=.5,paper=.6,tile=.38,tfloor=.25,cwall=.28,cfloor=.18,cceil=.28,wood=.12,cloth=.38,card=.22,lit=.3,candle=.5,glass=.05,**{'p_'+n:.18 for n in PICK}); L=[];V=[]
+    pos,W,HH=pack(); alb=dict(floor=.16,plaster=.42,paint=.20,ceil=.45,metal=.22,conc=.25,glow=.5,paper=.6,tile=.38,tfloor=.25,cwall=.28,cfloor=.18,cceil=.28,wood=.12,cloth=.38,card=.22,lit=.3,candle=.5,panel=.3,p_panel=.2,glass=.05,**{'p_'+n:.18 for n in PICK}); L=[];V=[]
     for (mat,c),m in G.items():
         P=np.concatenate(m.P); I=np.concatenate(m.I); lm=np.concatenate(m.L); isl=lm[:,0]>=0; tl=isl[I[:,0]]; (L if tl.any() else V).append((mat,c,P,I,lm)) if tl.all() or not tl.any() else (L.append((mat,c,P,I[tl],lm)),V.append((mat,c,P,I[~tl],lm)))
     mats={k:matg(k,v) for k,v in alb.items()}; im=bpy.data.images.new('lm',W,HH,float_buffer=True,is_data=True)
@@ -297,7 +297,7 @@ def bake():
         P,I,U=np.concatenate(P),np.concatenate(I),np.concatenate(U); o=obj('L_'+k,P,I,mats[k]); u=o.data.uv_layers.new(name='uv'); u.data.foreach_set('uv',U[I.ravel()].astype('f4').ravel()); objs.append(o)
     vo=[]
     for k in alb:
-        q=[x for x in V if x[0]==k and k not in('glow','lit','candle')]
+        q=[x for x in V if x[0]==k and k not in('glow','lit','candle','panel')]
         if not q: continue
         n=0;P=[];I=[]
         for _,_,p,i,_ in q: P.append(p);I.append(i+n);n+=len(p)

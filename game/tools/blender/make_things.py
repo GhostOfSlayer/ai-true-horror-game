@@ -55,10 +55,10 @@ def gate():
 def lever():
     n='lever'; bx('metal',n,(0,-.13,-.055),(.014,.17,.010),(.34,.33,.30),R=rot(-.30,0,0)); cyl('bake',n,(-.05,-.31,-.13),(.05,-.31,-.13),.020,(.38,.035,.025),12); cyl('metal',n,(-.03,0,0),(.03,0,0),.028,DARK,12)
 def sign():
-    n='sign'; bx('metal',n,(0,0,0),(1.0,.135,.032),(.11,.10,.09),k=.3); [bx('metal',n,(0,0,s*.034),(.975,.112,.002),(.030,.026,.024),k=.3) for s in(-1,1)]; [cyl('metal',n,(x,.13,0),(x,.48,0),.006,STEEL,6) for x in(-.8,.8)]
+    n='sign'; bx('metal',n,(0,0,0),(1.0,.135,.032),(.11,.10,.09),k=.3); [bx('bake',n,(0,0,s*.034),(.975,.112,.002),(.030,.026,.024),k=.3) for s in(-1,1)]; [cyl('metal',n,(x,.13,0),(x,.48,0),.006,STEEL,6) for x in(-.8,.8)]
 def sheet(i):
     n='sheet%d'%i; nx,ny=34,22; x=np.linspace(-.95,.95,nx+1); v=np.linspace(0,1,ny+1); X,Q=np.meshgrid(x,v); r=np.random.RandomState(50+i); pin=A([-.93,-.45,.1,.52,.93]); d=np.min(np.abs(X[...,None]-pin),-1); sagt=-.05*np.clip(d*4,0,1)*(1-Q*.6); w=wob(X*.9,Q*.25,7.5,20+i)*(.018+.055*Q)+wob(X*1.7,Q*.4,9,30+i)*(.006+.022*Q); hem=.05*wob(X,Q*0,3,40+i)-(.16 if i==1 else 0)*np.clip(X,0,1)
-    V=np.stack([X*(1-.05*Q),(1-Q)*1.95-.975+sagt+hem*Q,w],2); V=V[::-1]; grid('sheet',n,V,(1,1,1),1.95,False); [bx('wood',n,(p,.965,0),(.008,.035,.010),(.42,.32,.2)) for p in pin]
+    V=np.stack([X*(1-.05*Q),(1-Q)*1.95-.975+sagt+hem*Q,w],2); V=V[::-1]; grid('sheet',n,V,(1,1,1),2.2,False,(.5,.02)); [bx('wood',n,(p,.965,0),(.008,.035,.010),(.42,.32,.2)) for p in pin]
 def plate():
     n='plate'; bx('metal',n,(0,0,0),(.18,.26,.035),(.26,.25,.23)); [cyl('metal',n,(x,y,-.03),(x,y,-.042),.010,(.42,.4,.34),8) for x in(-.155,.155) for y in(-.235,.235)]; bx('metal',n,(0,-.04,-.036),(.150,.185,.004),DARK)
 frame('frame',L.HWD,(.20,.165,.135)); frame('frameE',L.HWE,(.24,.23,.21)); door(); handset('handset',.95,BK); phone(); deskphone(); handset('deskset',1.05,BK); torch(); key(); gate(); lever(); sign(); plate(); [sheet(i) for i in range(4)]

@@ -36,6 +36,9 @@ const GATES := {"mid": [Vector2i(9, 13), Vector2i(9, 12)], "west": [Vector2i(1, 
 const PHONES := [
 	{"c": Vector2i(4, 4), "s": Vector2i(0, -1), "ext": 38}, {"c": Vector2i(14, 4), "s": Vector2i(0, -1), "ext": 41}, {"c": Vector2i(1, 7), "s": Vector2i(-1, 0), "ext": 33},
 	{"c": Vector2i(17, 12), "s": Vector2i(1, 0), "ext": 37}, {"c": Vector2i(6, 14), "s": Vector2i(0, 1), "ext": 40}, {"c": Vector2i(6, 9), "s": Vector2i(0, 1), "ext": 34}, {"c": Vector2i(13, 9), "s": Vector2i(0, 1), "ext": 32}]
+## Κάθε πτέρυγα έχει το χρώμα της στους τοίχους και στον χάρτη, και ένα σημάδι που φέγγει από μακριά.
+static func wing(c: Vector2i) -> String: return "N" if c.y <= 5 else "E" if c.x >= 15 else "W" if c.x <= 3 else "S"
+const MARKS := {"N": Vector2i(9, 4), "E": Vector2i(17, 9), "W": Vector2i(1, 9), "S": Vector2i(9, 14)}
 const HWD := .56          # μισό άνοιγμα πόρτας
 const HWE := .8           # μισό άνοιγμα ασανσέρ
 

@@ -10,6 +10,7 @@ PH,OUT=sys.argv[1:3]; A=np.array
 def load(n,k,s): return A(Image.open(f'{PH}/{n}/{k}.jpg').convert('RGB').resize((s,s),Image.LANCZOS),float)/255
 def lum(a): return a@A([.3,.59,.11])
 def save(name,d,n,r,q=88):
+    if d.shape[2]==4: d=np.dstack([d[...,:3],.1+.9*np.clip(d[...,3],0,1)])      # ποτέ 0, αλλιώς το Godot χάνει το χρώμα εκεί
     pic=lambda a,m:Image.fromarray((np.clip(a,0,1)*255).round().astype('u1'),m)
     pic(d,'RGBA' if d.shape[2]==4 else 'RGB').save(f'{OUT}/{name}_d.webp',quality=q,method=6,exact=True); pic(np.dstack([n[...,0],n[...,1],r]),'RGB').save(f'{OUT}/{name}_m.webp',quality=92,method=6); print(name)
 def tile(a,k): return np.tile(a,(k,k,1)) if a.ndim==3 else np.tile(a,(k,k))
@@ -72,6 +73,6 @@ def shutter():
     s=512; d=load('rusty_painted_metal','d',s); n=load('rusty_painted_metal','n',s); r=load('rusty_painted_metal','r',s)[...,0]; l=lum(d)[...,None]; save('shutter',(l+(d-l)*.7)*.8,n,np.clip(r,.25,1))
 def sheet():
     """Σεντόνι με σκουριασμένες κηλίδες, γκρίζο από τη βρώμα."""
-    s=512; d=lum(load('rough_linen','d',s)); d/=d.mean(); y=np.mgrid[0:s,0:s][0]/s; a=noise(s,3,101); b=noise(s,7,102); st=sst(.50,.72,a*.75+b*.25+.16*(y-.5)); ring=np.exp(-((a*.75+b*.25+.16*(y-.5)-.52)/.012)**2)*.5; low=sst(.72,1,y+.12*(b-.5)); c=(.62*d**2*(.9+.15*b))[...,None]*A([1,.97,.90]); c=c*(1-st[...,None]*A([.45,.62,.76]))*(1-ring[...,None]*A([.4,.55,.65]))*(1-low[...,None]*A([.45,.50,.56])); save('sheet',c,load('rough_linen','n',s),np.full((s,s),.96))
+    s=512; d=lum(load('rough_linen','d',s)); d/=d.mean(); y=1-np.mgrid[0:s,0:s][0]/s; a=noise(s,3,101); b=noise(s,7,102); st=sst(.50,.72,a*.75+b*.25+.16*(y-.5)); ring=np.exp(-((a*.75+b*.25+.16*(y-.5)-.52)/.012)**2)*.5; low=sst(.72,1,y+.12*(b-.5)); c=(.62*d**2*(.9+.15*b))[...,None]*A([1,.97,.90]); c=c*(1-st[...,None]*A([.45,.62,.76]))*(1-ring[...,None]*A([.4,.55,.65]))*(1-low[...,None]*A([.45,.50,.56])); save('sheet',c,load('rough_linen','n',s),np.full((s,s),.96))
 for f in (block,slab,shutter,sheet,plaster,paint,floor,ceil,metal,conc,grime,tiles,wood,cloth,card):
     if len(sys.argv)<4 or f.__name__ in sys.argv[3:]: f()

@@ -70,6 +70,7 @@ func _ready() -> void:
 	var sh := Shader.new()
 	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .30 + ln * .22) * (1.0 - v), v * .86 + .04 + fear * .04 + ln * .28); }"
 	fx = ShaderMaterial.new(); fx.shader = sh; r.material = fx; cl.add_child(r); hud = Hud.new(); hud.m = self; cl.add_child(hud); hud.pressed.connect(_pressed)
+	_rich()
 	sub.stepped.connect(func(): sfx.at("step", sub.position, 1.5 if sub.speed > 2 else 1.0, 1.0, not plan.sees(sub.position, pos)))
 	sub.heard.connect(func(): sfx.at("listen", sub.position + Vector3(0, 2.4, 0), 2.0, .8); if noise_matters and hud.objective != "": hud.hint = "Σε άκουσε. Σταμάτα."; story.clear_hint(2.6))
 	sub.caught.connect(caught)
@@ -298,10 +299,19 @@ func aim(p: Vector3) -> float: return (-cam.global_basis.z).angle_to(p - cam.glo
 func _process(d: float) -> void:
 	if auto: step(minf(d, .05)); _keep_smooth(d)
 
+## Στον υπολογιστή υπάρχει περισσότερη δύναμη: λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές.
+var rich := false
+func _rich() -> void:
+	rich = hud.desk or OS.has_feature("pc"); env.glow_enabled = rich
+	if not rich: return
+	env.glow_intensity = .55; env.glow_strength = 1.05; env.glow_bloom = .04; env.glow_hdr_threshold = .85; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	get_viewport().msaa_3d = Viewport.MSAA_4X; get_viewport().positional_shadow_atlas_size = 4096; RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+
 ## Αν το κινητό ζορίζεται, χαμηλώνει μόνο η ανάλυση του 3D. Τα γράμματα μένουν καθαρά.
 var slow := 0.0
 func _keep_smooth(d: float) -> void:
 	slow = clampf(slow + (d if d > .0285 else -d * .5), 0.0, 3.0) if d < .25 else slow
+	if slow > 2.0 and rich: rich = false; env.glow_enabled = false; get_viewport().msaa_3d = Viewport.MSAA_2X; get_viewport().positional_shadow_atlas_size = 2048; slow = 0.0
 	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .15; slow = 0.0
 
 func step(d: float) -> void:

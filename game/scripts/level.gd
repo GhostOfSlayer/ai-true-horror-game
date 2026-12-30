@@ -36,7 +36,7 @@ float tube(vec4 l, vec3 r, vec3 n, float a){
 }
 #endif
 void fragment(){
-	vec3 w = wp; vec4 t = texture(alb, UV); vec3 m = texture(nm, UV).rgb;
+	vec3 w = wp; vec4 t = texture(alb, UV); t.a = clamp((t.a - .1) / .9, 0.0, 1.0); vec3 m = texture(nm, UV).rgb;
 #ifdef MAPPED
 	vec3 lm = texture(light, UV2).rgb; float ao = texture(light_ao, UV2).r;
 #else
@@ -68,9 +68,12 @@ void fragment(){
 	vec3 v = normalize(CAMERA_POSITION_WORLD - w); vec3 rf = reflect(-v, wn); float a = max(r * r, .012); float f = .035 + .75 * pow(1.0 - clamp(dot(v, wn), 0.0, 1.0), 5.0) * (1.0 - r);
 	e += f * .075 * (L0 * smoothstep(.0, .05, lm.r) * tube(lpos[id.x], rf, wn, a) + L1 * smoothstep(.0, .05, lm.g) * tube(lpos[id.y], rf, wn, a) + L2 * smoothstep(.0, .05, lm.b) * tube(lpos[id.z], rf, wn, a));
 #endif
-	ALBEDO = c * mix(.35, 1.0, ao); NORMAL = vn; ROUGHNESS = clamp(r, .05, 1.0); SPECULAR = .45; EMISSION = e; AO = ao; AO_LIGHT_AFFECT = 0.0;
+	ALBEDO = c * mix(.35, 1.0, ao); NORMAL = vn; ROUGHNESS = clamp(r, .05, 1.0); SPECULAR = SHINE; EMISSION = e; AO = ao; AO_LIGHT_AFFECT = 0.0;
 }"
-const LIT := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; uniform float own = 1.0; varying vec3 tint; varying float k; void vertex(){ UNPACK float a = 0.0; for (int i = 0; i < 3; i++) a = max(a, lamp[int(CUSTOM0[i] + .5)].r); k = mix(clamp(a * .9, 0.0, 1.4), 1.0, own); } void fragment(){ ALBEDO = tint * 1.6 * k; }"
+const LIT := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; uniform float own = 1.0; varying vec3 tint; uniform vec4 lpos[40]; varying float k; void vertex(){ UNPACK float a = 0.0; float dm = 1e9; for (int i = 0; i < 3; i++) { int q = int(CUSTOM0[i] + .5); float d = distance(lpos[q].xyz, VERTEX); if (d < dm) { dm = d; a = max(lamp[q].r, max(lamp[q].g, lamp[q].b)); } } k = mix(clamp(a * .9, 0.0, 1.4), 1.0, own); } void fragment(){ ALBEDO = tint * 1.6 * k; }"
+const PANEL := "shader_type spatial; uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D nm; uniform vec4 lamp[40]; uniform vec4 lpos[40]; varying flat int id; varying vec3 wp;
+void vertex(){ wp = VERTEX; int b = int(CUSTOM0.r + .5); for (int k = 1; k < 3; k++) { int q = int(CUSTOM0[k] + .5); if (distance(lpos[q].xyz, wp) < distance(lpos[b].xyz, wp)) b = q; } id = b; }
+void fragment(){ vec3 t = texture(alb, UV).rgb; vec3 l = lamp[id].rgb; ALBEDO = t * .5; ROUGHNESS = .18; SPECULAR = .5; EMISSION = t * mix(l, vec3(max(l.r, max(l.g, l.b))), .55) * .42; }"
 const GLOW := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; varying flat int id[3]; varying vec3 wp; uniform vec4 lpos[40];
 void vertex(){ wp = VERTEX; int b = int(CUSTOM0.r + .5); for (int k = 1; k < 3; k++) { int q = int(CUSTOM0[k] + .5); if (distance(lpos[q].xyz, wp) < distance(lpos[b].xyz, wp)) b = q; } id[0] = b; }
 void fragment(){ vec3 c = lamp[id[0]].rgb; ALBEDO = c * 2.2 + c.r * .5 + .02; }"
@@ -110,10 +113,12 @@ func _ready() -> void:
 func _mat(n: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); var sh := Shader.new(); var d: Array = ["PLAIN SPEC", n.trim_suffix("-").substr(2), 1.0, 1.0] if n.begins_with("p_") else MATS.get(n, [])
 	if n in ["lit-", "candle-"]: sh.code = LIT.replace("UNPACK", UNPACK); m.set_shader_parameter("own", 1.0 if n == "lit-" else 0.0)
+	elif n == "panel-": sh.code = PANEL; m.set_shader_parameter("alb", load("res://level/panel_d.webp"))
 	elif d.is_empty(): sh.code = GLOW
 	else:
 		var defs := ""
 		for x in d[0].split(" "): defs += "#define %s\n" % x
+		defs += "#define SHINE %s\n" % (".22" if d[1] == "paint" else ".45")
 		sh.code = CODE.replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
 	m.shader = sh; m.set_shader_parameter("lpos", poss); mats.append(m)
 	if not d.is_empty():
@@ -133,7 +138,7 @@ const DYN := "shader_type spatial;
 uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D nm : filter_linear_mipmap_anisotropic, repeat_enable; uniform float gloss = 1.0; uniform float bump = 1.0; uniform bool masked = false;
 varying vec3 tint;
 void vertex(){ UNPACK }
-void fragment(){ vec4 t = texture(alb, UV); vec3 m = texture(nm, UV).rgb; ALBEDO = t.rgb * (masked ? mix(vec3(1.0), tint * 2.0, t.a) : tint) * mix(.25, 1.0, COLOR.r); vec2 n = (m.rg - .5) * bump + .5; NORMAL_MAP = vec3(n, 1.0); ROUGHNESS = clamp(m.b * gloss, .06, 1.0); SPECULAR = .5; AO = COLOR.r; AO_LIGHT_AFFECT = .4; }"
+void fragment(){ vec4 t = texture(alb, UV); t.a = clamp((t.a - .1) / .9, 0.0, 1.0); vec3 m = texture(nm, UV).rgb; ALBEDO = t.rgb * (masked ? mix(vec3(1.0), tint * 2.0, t.a) : tint) * mix(.25, 1.0, COLOR.r); vec2 n = (m.rg - .5) * bump + .5; NORMAL_MAP = vec3(n, 1.0); ROUGHNESS = clamp(m.b * gloss, .06, 1.0); SPECULAR = .5; AO = COLOR.r; AO_LIGHT_AFFECT = .4; }"
 const DYNS := {"metal": ["metal", .85, .8], "bake": ["wood", .42, .12], "glass": ["wood", .12, .04], "shutter": ["shutter", 1.0, 1.0], "wood": ["wood", .9, 1.0], "card": ["card", 1.0, .6], "paper": ["conc", 1.0, .3]}
 const SHEET := "shader_type spatial; render_mode cull_disabled; uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D nm : filter_linear_mipmap, repeat_enable; instance uniform float push = 0.0; instance uniform vec2 off = vec2(0.0);
 void vertex(){ float k = clamp(.5 - VERTEX.y / 1.95, 0.0, 1.0); VERTEX.z += (sin(VERTEX.x * 3.1 + TIME * .7 + NODE_POSITION_WORLD.x) * .030 + sin(VERTEX.x * 7.0 - TIME * .4) * .012) * k + push * k * exp(-VERTEX.x * VERTEX.x * 3.0); }
