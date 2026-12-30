@@ -26,6 +26,7 @@ func run() -> void:
 	while not u.done and n < 600: await process_frame; n += 1
 	finger(3, c, false); ok("κράτημα κουμπιού", u.done); g.hud.choices = ["Α", "Β"]; await wait(3); g.story.picked = -1; await tap("choice:1"); ok("απάντηση", g.story.picked == 1); g.hud.choices = []
 	g.story.learn("apple"); g.caught(); await wait(2); ok("πιάσιμο", g.state == "caught"); while g.ct < 1.4: await process_frame
+	await wait(2); await tap("again"); await tap("again"); ok("νωρίς πάτημα δείχνει τη συμβουλή", g.state == "caught" and g.hud.big == Data.tip(g.caught_by, int(g.g.stuck))); while g.ct < 5.1: await process_frame
 	await wait(2); await tap("again"); n = 0
 	while g.state != "play" and n < 200: await process_frame; n += 1
 	ok("επιστροφή στο ίδιο κεφάλαιο", g.story.chapter == "escort" and g.g.deaths == 1 and g.g.known.is_empty()); ok("παράλειψη στο πιάσιμο", n < 30); await wait(3); await tap("pause"); await tap("quit"); ok("αρχική με συνέχεια", g.state == "title" and g.has_save()); await tap("new"); ok("νέα βάρδια ρωτάει", g.hud.screen == "confirm" and g.state == "title"); await tap("back"); ok("Όχι κρατά τη βάρδια", g.hud.screen == "title" and g.has_save()); await tap("new"); await tap("yes"); ok("Ναι ξεκινά νέα", g.state == "play" and g.story.chapter == "start" and g.g.deaths == 0); g.g.deaths = 1; g.save("escort"); g.title(); await wait(3); await tap("continue"); ok("συνέχεια βάρδιας", g.story != null and g.story.chapter == "escort" and g.g.deaths == 1)
