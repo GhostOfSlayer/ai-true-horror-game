@@ -48,5 +48,19 @@ def conc():
 def grime():
     """R: μούχλα και λεκέδες, G: τρεξίματα νερού, B: λεπτή σκόνη."""
     s=512; a=1-lum(load('worn_mossy_plasterwall','d',s)); a=(a-a.min())/(a.max()-a.min()); b=noise(s,3,5,5); R=np.clip(sst(.42,.80,b)*.8+a*b*.6,0,1); g=noise(s,28,6,3); g=nd.gaussian_filter1d(g,60,axis=0,mode='wrap'); g=(g-g.min())/(g.max()-g.min()); G=sst(.55,.92,g*.8+.2*nd.gaussian_filter1d(noise(s,64,7,2),14,axis=0,mode='wrap')); Image.fromarray((np.dstack([R,G,noise(s,20,8,3)])*255).astype('u1')).save(f'{OUT}/grime.webp',quality=85,method=6); print('grime')
-for f in (plaster,paint,floor,ceil,metal,conc,grime):
+def tiles():
+    """Εφυαλωμένα πλακάκια 8×8, με ραγισμένα και πεσμένα κομμάτια."""
+    S=1024; t=S//8; y,x=np.mgrid[0:S,0:S]; rs=np.random.RandomState(12); e=np.minimum(np.minimum(x%t,t-1-x%t),np.minimum(y%t,t-1-y%t)); grout=1-sst(1.2,3.4,e); a=lum(load('damaged_concrete_floor','d',S)); a/=a.mean(); w=lum(load('worn_tile_floor','d',S)); w/=w.mean(); v=rs.uniform(.86,1.08,(8,8)); lost=rs.rand(8,8)<.035
+    n1=noise(S,6,41); ch=sst(.80,.84,noise(S,14,42,3))*(e<t*.3); q=lost[y//t,x//t]; cr=np.zeros((S,S))
+    for i in range(8):
+        for j in range(8):
+            if rs.rand()<.13: th=rs.uniform(0,3.14); d=np.abs((x-j*t-t*rs.uniform(.3,.7))*np.sin(th)-(y-i*t-t*rs.uniform(.3,.7))*np.cos(th)+4*np.sin(y*.09)+3*np.sin(x*.13)); cr=np.maximum(cr,(1-sst(.6,1.8,d))*(x//t==j)*(y//t==i))
+    m=1-np.maximum(np.maximum(grout,ch),q); stain=sst(.5,.85,noise(S,5,43)); c=(.52*v[y//t,x//t]*(.93+.07*w)*(1-.6*cr))[...,None]*(1-stain[...,None]*A([.10,.17,.30])); c=c*m[...,None]+(A([.20,.18,.15])*(a**1.3)[...,None])*(1-m[...,None])*(1-.45*grout[...,None]); h=-grout*1.0-np.maximum(ch,q)*2.2-cr*.7; n=nrm(nd.gaussian_filter(h,.9,mode='wrap'),1.5); n[...,:2]+=rs.uniform(-.022,.022,(8,8,2))[y//t,x//t]*m[...,None]; r=np.clip(.13+.16*n1+.12*stain+.62*(1-m)+.3*cr,.08,1); save('tile',np.dstack([c,m]),np.clip(n,0,1),r)
+def wood():
+    s=512; d=load('wood_table_worn','d',s); n=load('wood_table_worn','n',s); r=load('wood_table_worn','r',s)[...,0]; l=lum(d); l=l/l.mean(); k=noise(s,5,51); save('wood',(np.clip(l**1.5,.3,2)*(.85+.3*k))[...,None]*A([.98,.96,.92])*.55,n,np.clip(r*.8,.2,1))
+def cloth():
+    s=512; d=lum(load('rough_linen','d',s)); d=d/d.mean(); n=load('rough_linen','n',s); st=noise(s,3,61); ring=np.exp(-((st-.62)/.02)**2)*.6+sst(.62,.72,st)*.5; st2=noise(s,6,62); ring+=sst(.74,.8,st2)*.4; c=(.82*d**2*(.85+.25*noise(s,4,63)))[...,None]*(1-np.clip(ring,0,1)[...,None]*A([.38,.54,.68])); save('cloth',c,n,np.full((s,s),.96))
+def card():
+    s=256; g=noise(s,32,71,3); y=np.mgrid[0:s,0:s][0]; h=np.sin(y*2*np.pi/8)*.15; save('card',((.92+.16*g)*(1-.3*sst(.6,.8,noise(s,3,72))))[...,None]*A([1,.97,.92])*.95,nrm(h+g*.5,.8),np.full((s,s),.9))
+for f in (plaster,paint,floor,ceil,metal,conc,grime,tiles,wood,cloth,card):
     if len(sys.argv)<4 or f.__name__ in sys.argv[3:]: f()

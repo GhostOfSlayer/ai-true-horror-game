@@ -4,11 +4,12 @@ extends Node3D
 ## έτσι κάθε λάμπα τρεμοπαίζει, σβήνει ή κοκκινίζει χωρίς δυναμικά φώτα. Ο φακός πέφτει κανονικά από πάνω.
 const LAYER := 512
 const K := 2.6            # ένταση του ψημένου φωτός
-var chunks: Array = []
+var chunks := {}            # κομμάτι -> {node, room}
+var keys := {}              # δωμάτιο ή σημάδι πτέρυγας -> λάμπες
+var see := {}               # κελί -> κομμάτια που φαίνονται από εκεί
 var mats: Array[ShaderMaterial] = []
 var cols := PackedColorArray()
 var poss := PackedVector4Array()
-var pal := PackedVector3Array()
 var solids := []            # Rect2 των αντικειμένων στο πάτωμα
 
 const CODE := "shader_type spatial;
@@ -17,18 +18,17 @@ uniform sampler2D nm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D light : filter_linear, repeat_disable;
 uniform sampler2D light_ao : filter_linear, repeat_disable;
 uniform sampler2D grime : filter_linear_mipmap, repeat_enable;
-uniform vec4 lamp[32];
-uniform vec4 lpos[32];
-uniform vec3 pal[64];
+uniform vec4 lamp[40];
+uniform vec4 lpos[40];
 uniform float gloss = 1.0;
 uniform float bump = 1.0;
 varying flat ivec3 id;
 varying vec3 tint;
 varying vec3 wp;
-void vertex(){ id = ivec3(CUSTOM0.rgb + .5); tint = pal[int(CUSTOM0.a + .5)]; wp = VERTEX; }
+void vertex(){ id = ivec3(CUSTOM0.rgb + .5); { float q = CUSTOM0.a; vec3 u = vec3(mod(q, 256.0), mod(floor(q / 256.0), 256.0), floor(q / 65536.0)) / 255.0; tint = u * u * 1.3; } wp = VERTEX; }
 #ifdef SPEC
 float tube(vec4 l, vec3 r, vec3 n, float a){
-	vec3 ax = l.w > .5 ? vec3(.62, 0.0, 0.0) : vec3(0.0, 0.0, .62); vec3 l0 = l.xyz - ax - wp; vec3 ld = ax * 2.0; float rl = dot(r, ld);
+	vec3 ax = l.w > 1.5 ? vec3(.04, 0.0, 0.0) : l.w > .5 ? vec3(.62, 0.0, 0.0) : vec3(0.0, 0.0, .62); vec3 l0 = l.xyz - ax - wp; vec3 ld = ax * 2.0; float rl = dot(r, ld);
 	float t = clamp((dot(r, l0) * rl - dot(l0, ld)) / (dot(ld, ld) - rl * rl + .0001), 0.0, 1.0); vec3 p = l0 + ld * t; vec3 c = dot(p, r) * r - p; p += c * clamp(.05 / max(length(c), .001), 0.0, 1.0);
 	float d2 = dot(p, p); vec3 v = p * inversesqrt(d2); float c2 = max(dot(r, v), 0.0); float a2 = clamp(a + .05 / sqrt(d2), 0.0, 1.0);
 	float q = a2 * a2; float k = c2 * c2 * (q - 1.0) + 1.0; return a / a2 * q / (k * k) * step(0.0, dot(n, v)) / (1.0 + d2 * .12);
@@ -69,20 +69,22 @@ void fragment(){
 #endif
 	ALBEDO = c * mix(.35, 1.0, ao); NORMAL = vn; ROUGHNESS = clamp(r, .05, 1.0); SPECULAR = .45; EMISSION = e; AO = ao; AO_LIGHT_AFFECT = 0.0;
 }"
-const GLOW := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[32]; varying flat int id[3]; varying vec3 wp; uniform vec4 lpos[32];
+const LIT := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; uniform float own = 1.0; varying vec3 tint; varying float k; void vertex(){ { float q = CUSTOM0.a; vec3 u = vec3(mod(q, 256.0), mod(floor(q / 256.0), 256.0), floor(q / 65536.0)) / 255.0; tint = u * u * 1.3; } float a = 0.0; for (int i = 0; i < 3; i++) a = max(a, lamp[int(CUSTOM0[i] + .5)].r); k = mix(clamp(a * .9, 0.0, 1.4), 1.0, own); } void fragment(){ ALBEDO = tint * 1.6 * k; }"
+const GLOW := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; varying flat int id[3]; varying vec3 wp; uniform vec4 lpos[40];
 void vertex(){ wp = VERTEX; int b = int(CUSTOM0.r + .5); for (int k = 1; k < 3; k++) { int q = int(CUSTOM0[k] + .5); if (distance(lpos[q].xyz, wp) < distance(lpos[b].xyz, wp)) b = q; } id[0] = b; }
 void fragment(){ vec3 c = lamp[id[0]].rgb; ALBEDO = c * 2.2 + c.r * .5 + .02; }"
 ## υλικό: [κώδικας, υφή, γυαλάδα, ανάγλυφο]
 const MATS := {"floor": ["MAPPED GROUND SPEC", "floor", 1.0, 1.0], "plaster": ["MAPPED WALL", "plaster", 1.0, 1.25], "plaster-": ["WALL", "plaster", 1.0, 1.25], "paint": ["MAPPED WALL TINTED SPEC", "paint", 1.0, 1.0], "paint-": ["WALL TINTED SPEC", "paint", 1.0, 1.0],
-	"ceil": ["MAPPED", "ceil", 1.0, 1.0], "ceil-": ["PLAIN", "ceil", 1.0, 1.0], "metal-": ["TINTED SPEC", "metal", .9, .8], "conc-": ["PLAIN", "conc", 1.0, 1.0], "paper-": ["PLAIN", "conc", 1.0, .3]}
+	"ceil": ["MAPPED", "ceil", 1.0, 1.0], "ceil-": ["PLAIN", "ceil", 1.0, 1.0], "metal-": ["TINTED SPEC", "metal", .9, .8], "conc-": ["PLAIN", "conc", 1.0, 1.0], "paper-": ["PLAIN", "conc", 1.0, .3],
+	"tile": ["MAPPED WALL TINTED SPEC", "tile", 1.0, 1.0], "tfloor": ["MAPPED GROUND TINTED SPEC", "tile", 1.0, 1.0], "cwall": ["MAPPED WALL SPEC", "conc", .8, 1.2], "cfloor": ["MAPPED GROUND SPEC", "conc", .75, 1.0], "cceil": ["MAPPED", "conc", 1.0, 1.0],
+	"wood-": ["PLAIN SPEC", "wood", .9, 1.0], "cloth-": ["PLAIN", "cloth", 1.0, 1.0], "card-": ["PLAIN", "card", 1.0, .6], "glass-": ["PLAIN SPEC", "wood", .16, .05]}
 
 func _ready() -> void:
 	var f := FileAccess.open("res://level/corridors.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_DEFLATE)
 	var hn := b.decode_u32(0); var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var at := 4 + hn; var made := {}
-	cols.resize(32); poss.resize(32)
-	for i in h.lamps.size(): poss[i] = Vector4(h.lamps[i][0] * Plan.C, Plan.H - .09, h.lamps[i][1] * Plan.C, 1.0 if h.alongx[i] else 0.0)
-	for q in h.pal: pal.append(Vector3(q[0], q[1], q[2]))
-	pal.resize(64)
+	cols.resize(40); poss.resize(40)
+	for i in h.lamps.size(): var q: Array = h.lamps[i]; poss[i] = Vector4(q[0], q[1], q[2], q[3]); if q[4] != "": (keys.get_or_add(q[4], []) as Array).append(i)
+	see = h.see
 	for q in h.solids: solids.append(Rect2(q[0] - q[2] / 2, q[1] - q[3] / 2, q[2], q[3]))
 	var fmt := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var nodes := {}
@@ -97,21 +99,22 @@ func _ready() -> void:
 		# χαρτογραφημένες και μη επιφάνειες έχουν άλλο υλικό
 		var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]; var a := PackedInt32Array(); var c := PackedInt32Array()
 		for i in range(0, ix.size(), 3): (a if uv2[ix[i]].x >= 0.0 else c).append_array([ix[i], ix[i + 1], ix[i + 2]])
-		var k := "%d|%d" % [su[1][0], su[1][1]]
-		if not nodes.has(k): var n := Node3D.new(); add_child(n); nodes[k] = n; chunks.append({"node": n, "pos": Vector3((su[1][0] * 3 + 1) * Plan.C, 0, (su[1][1] * 3 + 1) * Plan.C)})
+		var room: bool = su[1][0] is String; var k: String = str(su[1][0]) + "|0" if room else "%d|%d" % [su[1][0], su[1][1]]
+		if not nodes.has(k): var n := Node3D.new(); add_child(n); nodes[k] = n; chunks[k] = {"node": n, "room": su[1][0] if room else ""}
 		for q in [[a, su[0]], [c, su[0] + "-"]]:
 			if q[0].is_empty(): continue
 			var ar := arr.duplicate(); ar[Mesh.ARRAY_INDEX] = q[0]; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, fmt); if not made.has(q[1]): made[q[1]] = _mat(q[1])
-			var mi := Kit.inst(me, made[q[1]], nodes[k]); mi.layers = LAYER; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q[1] in ["metal-", "plaster-", "paint-", "plaster", "paint"] or q[1].begins_with("p_") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var mi := Kit.inst(me, made[q[1]], nodes[k]); mi.layers = LAYER * (2 if room else 1); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q[1] in ["metal-", "plaster-", "paint-", "plaster", "paint", "wood-", "cloth-", "card-", "tile", "cwall"] or q[1].begins_with("p_") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _mat(n: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); var sh := Shader.new(); var d: Array = ["PLAIN SPEC", n.trim_suffix("-").substr(2), 1.0, 1.0] if n.begins_with("p_") else MATS.get(n, [])
-	if d.is_empty(): sh.code = GLOW
+	if n in ["lit-", "candle-"]: sh.code = LIT; m.set_shader_parameter("own", 1.0 if n == "lit-" else 0.0)
+	elif d.is_empty(): sh.code = GLOW
 	else:
 		var defs := ""
 		for x in d[0].split(" "): defs += "#define %s\n" % x
 		sh.code = CODE.replace("shader_type spatial;", "shader_type spatial;\n" + defs)
-	m.shader = sh; m.set_shader_parameter("lpos", poss); m.set_shader_parameter("pal", pal); mats.append(m)
+	m.shader = sh; m.set_shader_parameter("lpos", poss); mats.append(m)
 	if not d.is_empty():
 		m.set_shader_parameter("alb", load("res://level/%s_d.webp" % d[1])); m.set_shader_parameter("nm", load("res://level/%s_m.webp" % d[1])); m.set_shader_parameter("light", load("res://level/light.webp")); m.set_shader_parameter("light_ao", load("res://level/light_ao.webp"))
 		m.set_shader_parameter("grime", load("res://level/grime.webp")); m.set_shader_parameter("gloss", d[2]); m.set_shader_parameter("bump", d[3])
@@ -119,6 +122,7 @@ func _mat(n: String) -> ShaderMaterial:
 
 ## Χρώμα επί ένταση για κάθε λάμπα, από το World.step.
 func light(i: int, c: Color) -> void: cols[i] = Color(c.r * K, c.g * K, c.b * K)
-func flush(player: Vector3) -> void:
+func flush(player: Vector3, open: Callable) -> void:
 	for m in mats: m.set_shader_parameter("lamp", cols)
-	for c in chunks: c.node.visible = Vector2(c.pos.x - player.x, c.pos.z - player.z).length() < 28.0
+	var c := Plan.cell(player); var v: Array = see.get("%d,%d" % [c.x, c.y], [])
+	for k in chunks: chunks[k].node.visible = k in v and (chunks[k].room == "" or open.call(chunks[k].room))
