@@ -113,7 +113,7 @@ func _ready() -> void:
 func _mat(n: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); var sh := Shader.new(); var d: Array = ["PLAIN SPEC", n.trim_suffix("-").substr(2), 1.0, 1.0] if n.begins_with("p_") else MATS.get(n, [])
 	if n in ["lit-", "candle-"]: sh.code = LIT.replace("UNPACK", UNPACK); m.set_shader_parameter("own", 1.0 if n == "lit-" else 0.0)
-	elif n == "panel-": sh.code = PANEL; m.set_shader_parameter("alb", load("res://level/panel_d.webp"))
+	elif n == "panel-": sh.code = PANEL; m.set_shader_parameter("alb", Kit.pic("res://level/panel_d.webp"))
 	elif d.is_empty(): sh.code = GLOW
 	else:
 		var defs := ""
@@ -122,8 +122,8 @@ func _mat(n: String) -> ShaderMaterial:
 		sh.code = CODE.replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
 	m.shader = sh; m.set_shader_parameter("lpos", poss); mats.append(m)
 	if not d.is_empty():
-		m.set_shader_parameter("alb", load("res://level/%s_d.webp" % d[1])); m.set_shader_parameter("nm", load("res://level/%s_m.webp" % d[1])); m.set_shader_parameter("light", load("res://level/light.webp")); m.set_shader_parameter("light_ao", load("res://level/light_ao.webp"))
-		m.set_shader_parameter("grime", load("res://level/grime.webp")); m.set_shader_parameter("gloss", d[2]); m.set_shader_parameter("bump", d[3])
+		m.set_shader_parameter("alb", Kit.pic("res://level/%s_d.webp" % d[1])); m.set_shader_parameter("nm", Kit.pic("res://level/%s_m.webp" % d[1])); m.set_shader_parameter("light", Kit.pic("res://level/light.webp")); m.set_shader_parameter("light_ao", Kit.pic("res://level/light_ao.webp"))
+		m.set_shader_parameter("grime", Kit.pic("res://level/grime.webp")); m.set_shader_parameter("gloss", d[2]); m.set_shader_parameter("bump", d[3])
 	return m
 
 ## Χρώμα επί ένταση για κάθε λάμπα, από το World.step.
@@ -162,7 +162,7 @@ static func dyn(n: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); var sh := Shader.new(); _dyn[n] = m; m.shader = sh
 	if n == "lit": sh.code = LIT.replace("UNPACK", UNPACK); return m
 	var d: Array = DYNS.get(n, ["sheet", 1.0, 1.0]); sh.code = SHEET if n == "sheet" else DYN.replace("UNPACK", UNPACK)
-	m.set_shader_parameter("alb", load("res://level/%s_d.webp" % d[0])); m.set_shader_parameter("nm", load("res://level/%s_m.webp" % d[0])); m.set_shader_parameter("gloss", d[1]); m.set_shader_parameter("bump", d[2]); m.set_shader_parameter("masked", n == "metal"); return m
+	m.set_shader_parameter("alb", Kit.pic("res://level/%s_d.webp" % d[0])); m.set_shader_parameter("nm", Kit.pic("res://level/%s_m.webp" % d[0])); m.set_shader_parameter("gloss", d[1]); m.set_shader_parameter("bump", d[2]); m.set_shader_parameter("masked", n == "metal"); return m
 
 ## Ένα αντικείμενο από το things.bin, έτοιμο με τα υλικά του.
 static func thing(n: String, parent: Node3D, pos := Vector3.ZERO) -> Node3D:

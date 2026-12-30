@@ -58,7 +58,7 @@ func _ready() -> void:
 	body = pivot(Vector3.ZERO, self)
 	# σώμα, κεφάλι και κινήσεις από το Blender
 	var skin := Person._shader(SKIN)
-	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: skin.set_shader_parameter(q[0], load("res://people/sub%s.webp" % q[1]))
+	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: skin.set_shader_parameter(q[0], Kit.pic("res://people/sub%s.webp" % q[1]))
 	var bake := Person._skin("subhead"); bake.metallic_specular = .28; bake.albedo_color = Color(.62, .57, .54); bake.cull_mode = BaseMaterial3D.CULL_DISABLED; bake.normal_scale = 1.0
 	var B := Person.read("res://people/sub.bin", {"sub": skin, "subhead": bake}); H = B[1]; clips = B[2]; sk = Skeleton3D.new(); body.add_child(sk); var nb: int = H.bones.size()
 	for i in nb: rest.append(Vector3(H.rest[i][0], H.rest[i][1], H.rest[i][2])); sk.add_bone(H.bones[i]); pose.append(Quaternion.IDENTITY); tmp.append(Quaternion.IDENTITY)

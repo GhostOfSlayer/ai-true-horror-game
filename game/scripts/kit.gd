@@ -3,6 +3,22 @@ extends RefCounted
 ## Βοηθοί για υλικά και πλέγματα.
 static var _tex := {}
 
+## Οι υφές του χώρου και των ανθρώπων ανοίγουν από τα ίδια τα webp, όλες μαζί σε παράλληλα νήματα. Στο κινητό οι μεγάλες και τα ανάγλυφα μπαίνουν στο μισό, για να χωράνε στη μνήμη του.
+static var _pics := {}
+static var small := false
+static func _open(p: String) -> Image:
+	var im := Image.new(); im.load_webp_from_buffer(FileAccess.get_file_as_bytes(p)); var w := im.get_width()
+	if small and not p.contains("/light") and (w > 1024 or p.ends_with("_m.webp") or p.begins_with("res://level/") and w <= 512): im.resize(w / 2, im.get_height() / 2, Image.INTERPOLATE_BILINEAR)
+	if not p.contains("/light"): im.generate_mipmaps()
+	return im
+static func open_all() -> void:
+	var L := []; for d in ["res://level/", "res://people/"]: for f in DirAccess.get_files_at(d): if f.ends_with(".webp"): L.append(d + f)
+	var im := []; im.resize(L.size()); WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int) -> void: im[i] = _open(L[i]), L.size(), -1, true))
+	for i in L.size(): _pics[L[i]] = ImageTexture.create_from_image(im[i])
+static func pic(p: String) -> Texture2D:
+	if not _pics.has(p): _pics[p] = ImageTexture.create_from_image(_open(p))
+	return _pics[p]
+
 static func tex(n: String) -> Texture2D:
 	if not _tex.has(n):
 		var im: Image = (load("res://tex/%s.png" % n) as Texture2D).get_image()

@@ -89,7 +89,7 @@ float rnd(float x){ return fract(sin(x * 91.7) * 4375.5); }
 void fragment(){
 	vec4 c = texture(tex, UV); vec2 g = vec2(dFdx(UV.x), dFdy(UV.y)); float l = dot(c.rgb, vec3(.33));
 	float a = UV.x * 340.0 + sin(UV.y * 23.0) * 5.0; float s = mix(rnd(floor(a)), rnd(floor(a) + 1.0), smoothstep(0.0, 1.0, fract(a))); float keep = 1.0 - smoothstep(.0012, .004, length(g));
-	ALBEDO = c.rgb * mix(.55, .22 + .72 * s, keep); ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = .42; ROUGHNESS = .85; SPECULAR = .12 + .2 * s * keep;
+	c.rgb = mix(vec3(l), c.rgb, .45) * .7; ALBEDO = c.rgb * mix(.55, .22 + .72 * s, keep); ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = .42; ROUGHNESS = .85; SPECULAR = .12 + .2 * s * keep;
 }"
 ## Τζάμια της μάσκας με μάτια βαθιά πίσω τους. Τα αντίγραφα δεν έχουν μάτια. alive: 0 σβήνει τα μάτια, wide: φόβος, fog: αχνός από την ανάσα.
 const LENS := "shader_type spatial;
@@ -117,12 +117,12 @@ static func _shader(c: String) -> ShaderMaterial:
 
 ## Απλό υλικό, το χρησιμοποιεί το τέρας.
 static func _skin(n: String) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://people/%s.webp" % n); m.normal_enabled = true; m.normal_texture = load("res://people/%s_n.webp" % n); m.roughness_texture = load("res://people/%s_r.webp" % n)
+	var m := StandardMaterial3D.new(); m.albedo_texture = Kit.pic("res://people/%s.webp" % n); m.normal_enabled = true; m.normal_texture = Kit.pic("res://people/%s_n.webp" % n); m.roughness_texture = Kit.pic("res://people/%s_r.webp" % n)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; m.metallic_specular = .4; return m
 
 static func _wear(n: String) -> ShaderMaterial:
 	var m := _shader(BODY)
-	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: m.set_shader_parameter(q[0], load("res://people/%s%s.webp" % [n, q[1]]))
+	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: m.set_shader_parameter(q[0], Kit.pic("res://people/%s%s.webp" % [n, q[1]]))
 	m.set_shader_parameter("weave", Kit.tex("cloth")); m.set_shader_parameter("weave_n", Kit.tex("cloth_n")); m.set_shader_parameter("rubber", 1.0 if n == "mask" else 0.0); return m
 
 ## Κάθε τζάμι παίρνει δικές του συντεταγμένες: κέντρο στο 0, άκρη στο 1. Από αυτές ζωγραφίζονται τα μάτια.
@@ -168,7 +168,7 @@ static func body_of(k: String) -> Array:
 	if _body.has(k): return _body[k]
 	if _glass == null: _glass = _shader(LENS)
 	var mask := _wear("mask"); mask.set_shader_parameter("tint", {"manos": Color(.62, .60, .58), "sarri": Color(1.25, 1.22, 1.12), "vergou": Color(.86, .95, .74), "maria": Color(.72, .78, .88)}[k])
-	var hair := _shader(HAIR); hair.set_shader_parameter("tex", load("res://people/%s_hair.webp" % k))
+	var hair := _shader(HAIR); hair.set_shader_parameter("tex", Kit.pic("res://people/%s_hair.webp" % k))
 	_body[k] = read("res://people/%s.bin" % k, {k: _wear(k), "mask": mask, "glass": _glass, "hair": hair}); return _body[k]
 
 func _on_bone(i: int, origin: Vector3) -> Node3D:
