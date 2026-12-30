@@ -325,7 +325,7 @@ func _keep_smooth(d: float) -> void:
 	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .1; slow = 0.0
 
 func step(d: float) -> void:
-	t += d; sfx.step(d); mic.step(d)
+	t += d; sfx.step(d); mic.step(d); sfx.freeze(state == "play" and hud.screen in MENUS)
 	if state == "play" and hud.screen in MENUS: return
 	if state == "play" and hud.screen != "file": 
 		_control(d); ring_cd = maxf(0, ring_cd - d); story.step(d)

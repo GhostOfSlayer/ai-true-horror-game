@@ -1,12 +1,15 @@
 class_name Sfx
 extends Node
 ## Ήχοι: επίπεδοι, στον χώρο, βρόχοι και φωνές.
+## Οι φράσεις είναι ηχογραφημένες (voice/, από tools/make_voices.py). Όποια λείπει, λέγεται με συλλαβές χωρίς λέξεις.
 var flat: Array = []
 var space: Array = []
 var loops := {}
 var near: Array = []          # δύο κανάλια ομιλίας από το ακουστικό και δύο στον χώρο, εναλλάξ
 var near3: Array = []
 var turn := 0
+var talk1: AudioStreamPlayer    # η ηχογραφημένη φράση, από κοντά στο αυτί ή στον χώρο
+var talk3: AudioStreamPlayer3D
 var speech: Array = []        # [χρόνος, συλλαβή, τόνος]
 var speech_t := 0.0
 var speech_who := ""
@@ -30,6 +33,9 @@ func _ready() -> void:
 	var hp := AudioEffectHighPassFilter.new(); hp.cutoff_hz = 420; var lo := AudioEffectLowPassFilter.new(); lo.cutoff_hz = 2900; var ds := AudioEffectDistortion.new(); ds.mode = AudioEffectDistortion.MODE_OVERDRIVE; ds.drive = .22
 	for e in [hp, lo, ds]: AudioServer.add_bus_effect(ph, e)
 	for i in 2: var q := AudioStreamPlayer.new(); add_child(q); near.append(q); near3.append(_p3())
+	# δικός τους δίαυλος χωρίς εφέ: το τηλέφωνο και η ηχώ είναι ήδη μέσα στα αρχεία
+	var vb := AudioServer.bus_count; AudioServer.add_bus(vb); AudioServer.set_bus_name(vb, "Voice")
+	talk1 = AudioStreamPlayer.new(); add_child(talk1); talk1.bus = "Voice"; talk3 = _p3(); talk3.bus = "Voice"
 
 func _p3() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.unit_size = 3.2; p.max_distance = 45; p.bus = "World"; p.attenuation_filter_cutoff_hz = 9000; add_child(p); return p
@@ -69,6 +75,13 @@ func stop_loops() -> void:
 func say(who: String, text: String, aloud := true, pos: Variant = null, vol := 1.0) -> float:
 	hush(); var at := Data.beats(text); var slow := 1.7 if who == "it" else 1.0; var full: float = (at[-1] if not at.is_empty() else 0.0) * slow + .25
 	if not aloud: return full
+	var f := voice_file(who, text)
+	if ResourceLoader.exists(f):
+		var s: AudioStream = load(f); var q: Node = talk1 if pos == null else talk3
+		if pos != null: q.position = pos
+		q.stream = s; q.volume_db = linear_to_db(maxf(vol * (1.0 if pos == null else 1.5), .001)); q.play()
+		return maxf(full, s.get_length())
+	if OS.is_debug_build() and OS.has_environment("NOVOICE"): print("NOVOICE ", who, "|", text)
 	rng.seed = hash(text); var last := -9.0; var gap := .30 if who == "it" else .125; var inside := false
 	for i in text.length():
 		var v := text[i].to_lower() in "αεηιουωάέήίόύώϊϋΐΰaeiouy"
@@ -80,7 +93,13 @@ func say(who: String, text: String, aloud := true, pos: Variant = null, vol := 1
 		inside = v
 	rng.randomize(); speech_t = 0; speech_who = who; speech_pos = pos; speech_vol = vol; return full
 
-func hush() -> void: speech.clear()
+static func voice_file(who: String, text: String) -> String: return "res://voice/%s/%s.ogg" % [L10n.lang, (who + "|" + text).md5_text()]
+
+func hush() -> void:
+	speech.clear(); talk1.stop(); talk3.stop()
+
+## Στην παύση σταματά και η φράση, και συνεχίζει από εκεί που έμεινε.
+func freeze(on: bool) -> void: talk1.stream_paused = on; talk3.stream_paused = on
 
 func step(d: float) -> void:
 	if speech.is_empty(): return
