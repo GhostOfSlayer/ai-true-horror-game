@@ -142,7 +142,7 @@ func title() -> void:
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18)
 
-func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "said": [], "quoted": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
+func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "files": 0, "known": [], "base": [], "said": [], "quoted": [], "did": {}, "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
 func reset() -> void:
 	scares.reset()

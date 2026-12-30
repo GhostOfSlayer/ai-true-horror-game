@@ -62,5 +62,16 @@ def cloth():
     s=512; d=lum(load('rough_linen','d',s)); d=d/d.mean(); n=load('rough_linen','n',s); st=noise(s,3,61); ring=np.exp(-((st-.62)/.02)**2)*.6+sst(.62,.72,st)*.5; st2=noise(s,6,62); ring+=sst(.74,.8,st2)*.4; c=(.82*d**2*(.85+.25*noise(s,4,63)))[...,None]*(1-np.clip(ring,0,1)[...,None]*A([.38,.54,.68])); save('cloth',c,n,np.full((s,s),.96))
 def card():
     s=256; g=noise(s,32,71,3); y=np.mgrid[0:s,0:s][0]; h=np.sin(y*2*np.pi/8)*.15; save('card',((.92+.16*g)*(1-.3*sst(.6,.8,noise(s,3,72))))[...,None]*A([1,.97,.92])*.95,nrm(h+g*.5,.8),np.full((s,s),.9))
-for f in (plaster,paint,floor,ceil,metal,conc,grime,tiles,wood,cloth,card):
+def block():
+    """Τσιμεντόλιθοι 40×20 με παλιά γκρίζα μπογιά που ξεφλουδίζει."""
+    S=1024; bh=S//8; bw=S//4; y,x=np.mgrid[0:S,0:S]; row=y//bh; xx=(x+(row%2)*(bw//2))%S; col=xx//bw; e=np.minimum(np.minimum(xx%bw,bw-1-xx%bw),np.minimum(y%bh,bh-1-y%bh)); rs=np.random.RandomState(5); joint=1-sst(2.,6.5,e); a=lum(load('damaged_concrete_floor','d',S)); a/=a.mean(); n=load('damaged_concrete_floor','n',S); p=lum(load('peeling_painted_wall','d',S)); p/=np.median(p); v=rs.uniform(.90,1.06,(8,4))[row,col]
+    m=sst(.40,.46,noise(S,5,81)+.16*(noise(S,40,82)-.5)); low=1.0; edge=np.clip(nd.gaussian_gradient_magnitude(m,1.3)*2.5,0,.55); c=(A([.40,.42,.38])*(.80+.2*p)[...,None])*m[...,None]+(A([.27,.25,.22])*(a**1.4)[...,None])*(1-m[...,None]); c=c*(v*(1-.42*joint)*(1-edge))[...,None]; st=sst(.55,.9,noise(S,4,83)); c=c*(1-st[...,None]*A([.25,.34,.46])); h=-joint*2.0+m*.6; q=nrm(nd.gaussian_filter(h,1.1,mode='wrap'),1.5); q[...,:2]+=(n[...,:2]-.5)*(.9-.6*m)[...,None]; save('block',c,np.clip(q,0,1),np.clip(.80-.32*m+.1*st,.2,1))
+def slab():
+    s=1024; d=load('damaged_concrete_floor','d',s); n=load('damaged_concrete_floor','n',s); r=load('damaged_concrete_floor','r',s)[...,0]; l=lum(d)[...,None]; c=(l+(d-l)*.5); c=c/c.mean()*.26; c=c**1.25*1.35; oil=sst(.58,.8,noise(s,4,91)); save('slab',c*(1-.45*oil[...,None]),n,np.clip(r*.9-.2*oil,.12,1))
+def shutter():
+    s=512; d=load('rusty_painted_metal','d',s); n=load('rusty_painted_metal','n',s); r=load('rusty_painted_metal','r',s)[...,0]; l=lum(d)[...,None]; save('shutter',(l+(d-l)*.7)*.8,n,np.clip(r,.25,1))
+def sheet():
+    """Σεντόνι με σκουριασμένες κηλίδες, γκρίζο από τη βρώμα."""
+    s=512; d=lum(load('rough_linen','d',s)); d/=d.mean(); y=np.mgrid[0:s,0:s][0]/s; a=noise(s,3,101); b=noise(s,7,102); st=sst(.50,.72,a*.75+b*.25+.16*(y-.5)); ring=np.exp(-((a*.75+b*.25+.16*(y-.5)-.52)/.012)**2)*.5; low=sst(.72,1,y+.12*(b-.5)); c=(.62*d**2*(.9+.15*b))[...,None]*A([1,.97,.90]); c=c*(1-st[...,None]*A([.45,.62,.76]))*(1-ring[...,None]*A([.4,.55,.65]))*(1-low[...,None]*A([.45,.50,.56])); save('sheet',c,load('rough_linen','n',s),np.full((s,s),.96))
+for f in (block,slab,shutter,sheet,plaster,paint,floor,ceil,metal,conc,grime,tiles,wood,cloth,card):
     if len(sys.argv)<4 or f.__name__ in sys.argv[3:]: f()

@@ -19,7 +19,6 @@ var desk_light: StandardMaterial3D
 var torch_item: Node3D
 var key_item: Node3D
 var breaker: Node3D
-var sheets: Array = []
 var washer_light: StandardMaterial3D
 var ward_lamp: OmniLight3D
 var power := "on"              # on, off, red
@@ -50,24 +49,20 @@ func _side(d: String) -> Array:      # [σημείο στο κατώφλι, yaw 
 	return [(Plan.pos(a) + Plan.pos(b)) / 2, atan2(v.x, v.z)]
 
 func _doors() -> void:
-	var leaf := Kit.mat("door", .5); var frame := Kit.mat("", .6, Color("1d1310")); var metal := Kit.mat("", .3, Color("9a8a70"), .8)
 	var lift := Kit.mat("lift", 1.0, Color(.42, .45, .46), .45); lift.roughness_texture = Kit.tex("lift_r")
-	for m: StandardMaterial3D in [leaf, lift]: m.uv1_scale = Vector3(3, 2, 1)      # κάθε όψη του κουτιού πιάνει το 1/3 × 1/2 της υφής
+	lift.uv1_scale = Vector3(3, 2, 1)      # κάθε όψη του κουτιού πιάνει το 1/3 × 1/2 της υφής
 	for d in Plan.DOORS:
 		var s := _side(d); var root := Node3D.new(); add_child(root); root.position = s[0]; root.rotation.y = s[1]
 		var hw: float = Plan.HWE if d == "E" else Plan.HWD
-		for x in [-hw - .03, hw + .03]: Kit.box(Vector3(.12, 2.3, .26), Vector3(x, 1.15, 0), frame, root)
-		Kit.box(Vector3(hw * 2 + .2, .12, .26), Vector3(0, 2.3, 0), frame, root)
-		var plate := Kit.box(Vector3(1.5, .3, .03), Vector3(0, 2.57, .015), Kit.mat("", .5, Color("1b1512")), root)
-		var lab := Kit.text(Plan.ROOMS[d].name, Vector3(0, 2.57, .04), 0, 104, Color("e9d3ad"), root); lab.shaded = false; lab.modulate = Color(.62, .54, .42)
+		Level.thing("frameE" if d == "E" else "frame", root)
+		var lab := Kit.text(Plan.ROOMS[d].name, Vector3(0, 2.57, .034), 0, 104, Color("e9d3ad"), root); lab.shaded = false; lab.modulate = Color(.62, .54, .42)
 		if d == "E":
 			var ll := Kit.box(Vector3(.8, 2.24, .06), Vector3(-.4, 1.12, 0), lift, root)
 			var rr := Kit.box(Vector3(.8, 2.24, .06), Vector3(.4, 1.12, 0), ll.material_override, root)
 			doors[d] = {"l": ll, "r": rr, "open": 0.0, "target": 0.0, "root": root}
 		else:
 			var pv := Node3D.new(); pv.position = Vector3(-hw, 0, -.02); root.add_child(pv)
-			var b := Kit.box(Vector3(hw * 2, 2.24, .07), Vector3(hw, 1.12, 0), leaf, pv)
-			for z in [-.07, .07]: Kit.box(Vector3(.16, .035, .05), Vector3(hw * 2 - .14, 1.03, z), metal, pv)
+			var b := Level.thing("door", pv)
 			doors[d] = {"pivot": pv, "open": 0.0, "target": 0.0, "root": root, "leaf": b}
 		_layer(root, 1 | LAYER[d])
 
@@ -82,12 +77,11 @@ func _pose_door(d: String) -> void:
 	else: D.pivot.rotation.y = D.open * 1.75
 
 func _gates() -> void:
-	var m := Kit.mat("conc", .5, Color(.75, .62, .5), .3)
 	for g in Plan.GATES:
 		var a: Vector2i = Plan.GATES[g][0]; var b: Vector2i = Plan.GATES[g][1]
 		var n := Node3D.new(); add_child(n); n.position = (Plan.pos(a) + Plan.pos(b)) / 2; n.rotation.y = 0.0 if a.x == b.x else PI / 2
-		for i in 12: Kit.box(Vector3(C, .235, .07 if i % 2 else .1), Vector3(0, .12 + i * .24, 0), m, n)
-		for z in [-.08, .08]: Kit.text("ΚΛΕΙΣΤΟ", Vector3(0, 1.55, z), 0.0 if z > 0 else PI, 150, Color("8f2a1c"), n)
+		Level.thing("gate", n)
+		for z in [-.048, .048]: Kit.text("ΚΛΕΙΣΤΟ", Vector3(0, 1.55, z), 0.0 if z > 0 else PI, 150, Color("8f2a1c"), n)
 		gates[g] = {"node": n, "y": 0.0, "target": 0.0}
 		set_gate(g, true, true)
 
@@ -97,20 +91,14 @@ func set_gate(g: String, open: bool, snap := false) -> void:
 
 # ---------------------------------------------------------------- τηλέφωνα
 func _phones() -> void:
-	var black := Kit.mat("", .3, Color("120e0d"))
 	for p in Plan.PHONES:
 		var s := Vector3(p.s.x, 0, p.s.y); var n := Node3D.new(); add_child(n)
 		n.position = Plan.pos(p.c) + s * (C / 2 - .06); n.rotation.y = atan2(-s.x, -s.z)
-		Kit.box(Vector3(.3, .44, .12), Vector3(0, 1.48, 0), black, n)
-		for i in 9: Kit.box(Vector3(.03, .025, .01), Vector3((i % 3 - 1) * .05 + .05, 1.5 - (i / 3) * .045, .065), Kit.mat("", .5, Color("b9ab90")), n)
-		var hs := Node3D.new(); hs.position = HANDSET; n.add_child(hs); handset(hs, black, .85)
-		var lm := Kit.glow(Color(.12, .02, .01)); Kit.ball(Vector3.ONE * .022, Vector3(.1, 1.64, .06), lm, n, 8)
-		Kit.text(str(p.ext), Vector3(.05, 1.3, .066), 0, 34, Color("b9ab90"), n)
+		Level.thing("phone", n)
+		var hs := Node3D.new(); hs.position = HANDSET; n.add_child(hs); Level.thing("handset", hs)
+		var lm := Kit.glow(Color(.12, .02, .01)); Kit.ball(Vector3.ONE * .022, Vector3(.12, 1.645, .055), lm, n, 8)
+		Kit.text(str(p.ext), Vector3(.05, 1.31, .06), 0, 26, Color("1c1512"), n)
 		phones.append({"pos": n.position + Vector3(0, 1.5, 0), "cell": p.c, "stand": Plan.pos(p.c) + s * .55, "side": s, "handset": hs, "led": lm, "ringing": 0.0, "ext": p.ext, "node": n})
-
-static func handset(n: Node3D, m: Material, k := 1.0) -> void:
-	Kit.inst(Kit.tube([Vector3(0, -.11, .02) * k, Vector3(0, -.05, -.015) * k, Vector3(0, .05, -.015) * k, Vector3(0, .11, .02) * k], [.022 * k, .02 * k, .02 * k, .022 * k], 8), m, n)
-	for y in [-.12, .12]: Kit.ball(Vector3(.042, .036, .034) * k, Vector3(0, y, .03) * k, m, n, 10)
 
 # ---------------------------------------------------------------- φώτα
 func _lamps() -> void:
@@ -142,12 +130,11 @@ func _room_lamp(r: String, c: Vector3, col: Color, e: float, rng := 7.5) -> void
 	var L := _lamp(c, col, rng, LAYER[r], rooms[r]); L.box.visible = false; L.base = e; L.on = 1.0; room_lamps[r] = L
 
 func _signs() -> void:
-	var board := Kit.mat("", .5, Color("17110f"))
 	for s in [[Vector2i(9, 12), 0.0, "↑ ΙΑΤΡΕΙΟ   ↑ ΠΛΥΝΤΗΡΙΑ   ↑ ΚΟΙΤΩΝΕΣ"], [Vector2i(9, 10), 0.0, "← ΑΡΧΕΙΟ     ΓΕΝΝΗΤΡΙΑ →"], [Vector2i(9, 5), 0.0, "← ΠΛΥΝΤΗΡΙΑ     ΚΟΙΤΩΝΕΣ →"],
 			[Vector2i(9, 5), PI, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(9, 10), PI, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(4, 14), -PI / 2, "ΑΝΤΛΙΕΣ ↑"], [Vector2i(4, 14), PI / 2, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(14, 9), -PI / 2, "ΓΕΝΝΗΤΡΙΑ ↑"], [Vector2i(14, 14), PI / 2, "ΑΣΑΝΣΕΡ ↑"]]:
 		var n := Node3D.new(); add_child(n); n.position = Plan.pos(s[0]) + Vector3(0, 2.42, 0); n.rotation.y = s[1]
-		Kit.box(Vector3(2.0, .26, .03), Vector3.ZERO, board, n)
-		var l := Kit.text(s[2], Vector3(0, 0, .02), 0, 62, Color(.62, .54, .42), n, false); l.font_size = 60
+		Level.thing("sign", n)
+		var l := Kit.text(s[2], Vector3(0, 0, .038), 0, 62, Color(.62, .54, .42), n, false); l.font_size = 60
 		_layer(n, 1)
 	var no := Kit.text("ΜΗ ΣΗΚΩΝΕΤΕ\nΤΟ ΤΗΛΕΦΩΝΟ", Plan.pos(Vector2i(6, 14)) + Vector3(-.75, 1.75, C / 2 - .02), PI, 74, Color("6b1510"), self); no.layers = 1
 	no = Kit.text("ΜΗΝ ΚΟΥΝΗΘΕΙΣ\nΟΤΑΝ ΑΚΟΥΕΙ", Plan.pos(Vector2i(9, 6)) + Vector3(C / 2 - .02, 1.75, 0), -PI / 2, 74, Color("6b1510"), self); no.layers = 1
@@ -157,14 +144,13 @@ func solid(c: Vector3, sx: float, sz: float) -> void: plan.solids.append(Rect2(c
 func P(x: float, y: float) -> Vector3: return Vector3(x * C, 0, y * C)
 
 func _office() -> void:
-	var n: Node3D = rooms.K; var black := Kit.mat("", .3, Color("120e0d")); var steel := Kit.mat("", .4, Color("5c564e"), .5); var d := P(12, 11) + Vector3(0, 0, -.75)
+	var n: Node3D = rooms.K; var black := Kit.mat("", .3, Color("120e0d")); var d := P(12, 11) + Vector3(0, 0, -.75)
 	desk_phone = Node3D.new(); desk_phone.position = d + Vector3(.35, .81, .2); n.add_child(desk_phone)
-	Kit.inst(Kit.tube([Vector3(0, 0, 0), Vector3(0, .05, 0), Vector3(0, .1, -.03)], [Vector2(.13, .12), Vector2(.12, .11), Vector2(.09, .05)], 16), black, desk_phone)
-	var hs := Node3D.new(); hs.name = "hs"; hs.position = Vector3(0, .125, -.03); hs.rotation = Vector3(-PI / 2, 0, PI / 2); desk_phone.add_child(hs); handset(hs, black, 1.05)
-	desk_light = Kit.glow(Color(.15, .02, .01)); Kit.ball(Vector3.ONE * .016, Vector3(.08, .07, .09), desk_light, desk_phone, 8)
+	Level.thing("deskphone", desk_phone)
+	var hs := Node3D.new(); hs.name = "hs"; hs.position = Vector3(0, .150, -.038); hs.rotation = Vector3(-PI / 2, 0, PI / 2); desk_phone.add_child(hs); Level.thing("deskset", hs)
+	desk_light = Kit.glow(Color(.15, .02, .01)); Kit.ball(Vector3.ONE * .016, Vector3(.085, .055, .075), desk_light, desk_phone, 8)
 	torch_item = Node3D.new(); torch_item.position = d + Vector3(.8, .84, .15); n.add_child(torch_item)
-	Kit.cyl(.03, .2, Vector3.ZERO, steel, torch_item, Vector3(0, 0, PI / 2), 10); Kit.cyl(.045, .07, Vector3(.13, 0, 0), black, torch_item, Vector3(0, 0, PI / 2), 12)
-	Kit.box(Vector3(.07, .035, .2), Vector3(-.02, -.01, .17), black, torch_item)
+	Level.thing("torch", torch_item)
 	# παράθυρο και κουμπί ασανσέρ
 	win_mats = {"dark": Kit.mat("", .2, Color("151512")), "lit": Kit.glow(Color(.9, .9, .9)), "who": Kit.glow(Color(.9, .9, .9))}
 	win_mats.lit.albedo_texture = Kit.tex("window_lit"); win_mats.who.albedo_texture = Kit.tex("window_who")
@@ -180,21 +166,18 @@ func _laundry() -> void:
 	var n: Node3D = rooms.L; var dark := Kit.mat("", .15, Color("0c0f10"), .3)
 	washer_light = Kit.glow(Color(.7, .42, .15)); Kit.cyl(.2, .02, Vector3(P(1, 1).x - .75 + 2 * .82, .5, P(1, 1).z - .88 + .345), washer_light, n, Vector3(PI / 2, 0, 0), 24)
 	# σεντόνια σε σειρές
-	var cloth := ShaderMaterial.new(); var sh := Shader.new()
-	sh.code = "shader_type spatial; render_mode cull_disabled; uniform sampler2D tex:source_color,filter_linear_mipmap,repeat_enable; uniform sampler2D nrm:hint_normal,repeat_enable; instance uniform float push=0.0; void vertex(){ float k=1.0-UV.y; k=UV.y; float w=sin(VERTEX.x*3.1+TIME*.7+NODE_POSITION_WORLD.x)*.045+sin(VERTEX.x*7.0-TIME*.4)*.02; VERTEX.z+=w*k+push*k*exp(-VERTEX.x*VERTEX.x*3.0); } void fragment(){ ALBEDO=texture(tex,UV*vec2(1.0,1.0)).rgb*.95; NORMAL_MAP=texture(nrm,UV).rgb; ROUGHNESS=.95; BACKLIGHT=vec3(.22,.18,.14); }"
-	cloth.shader = sh; cloth.set_shader_parameter("tex", Kit.tex("cloth")); cloth.set_shader_parameter("nrm", Kit.tex("cloth_n"))
 	for row in 3:
 		for k in 5:
 			if (row == 0 and k == 2) or (row == 1 and k == 4) or (row == 2 and k == 1): continue
-			var q := QuadMesh.new(); q.size = Vector2(1.9, 1.95); q.subdivide_width = 12; q.subdivide_depth = 8
-			var c := P(.95 + k * .96, 3.0 - row * .62) + Vector3(.1 * (row % 2), 0, -.15); var m := Kit.inst(q, cloth, n, c + Vector3(0, 1.35, 0)); sheets.append(m); solid(c, 1.75, .06)
+			var c := P(.95 + k * .96, 3.0 - row * .62) + Vector3(.1 * (row % 2), 0, -.15); solid(c, 1.75, .06)
+			for x in Level.thing("sheet%d" % ((row * 5 + k * 3) % 4), n, c + Vector3(0, 1.35, 0)).get_children():
+				if x.material_override == Level.dyn("sheet"): x.set_instance_shader_parameter("off", Vector2(row * .37 + k * .23, k * .11))
 		Kit.cyl(.008, 5 * C, P(3, 3.0 - row * .62) + Vector3(0, 2.33, -.15), dark, n, Vector3(0, 0, PI / 2), 5)
 	_room_lamp("L", P(3, 2), Color(1, .86, .62), .75, 9.0)
 
 func _infirmary() -> void:
 	var n: Node3D = rooms.I; var d := P(11, 6) + Vector3(-.3, 0, -.75)
-	key_item = Node3D.new(); key_item.position = d + Vector3(.3, .8, .12); n.add_child(key_item); var brass := Kit.mat("", .25, Color("c99a3c"), .8)
-	var tm := TorusMesh.new(); tm.inner_radius = .02; tm.outer_radius = .035; Kit.inst(tm, brass, key_item); Kit.box(Vector3(.1, .012, .016), Vector3(.08, 0, 0), brass, key_item); Kit.box(Vector3(.012, .012, .035), Vector3(.12, 0, .015), brass, key_item); Kit.box(Vector3(.08, .006, .05), Vector3(-.07, -.005, 0), Kit.mat("", .8, Color("7c2018")), key_item)
+	key_item = Node3D.new(); key_item.position = d + Vector3(.3, .8, .12); n.add_child(key_item); Level.thing("key", key_item)
 	Kit.text("Α\nΚ Ο\nΥ Ε Ι\nΣ Ε Α Κ\nΟΥΕΙΣΕ", P(11, 8) + Vector3(0, 1.6, 1.265), PI, 60, Color("14100e"), n)
 	_room_lamp("I", P(11, 7), Color(.86, 1, .86), .95, 7.5)
 
@@ -209,12 +192,12 @@ func _generator() -> void:
 	var n: Node3D = rooms.G; var c := P(14.3, 7.5)
 	Kit.text("ΓΕΝΝΗΤΡΙΑ 400V", Vector3(c.x + .705, 1.34, c.z + 1.0), PI / 2, 40, Color("d9c7a4"), n)
 	var p := P(16, 8) + Vector3(-.4, 0, 1.22); Kit.text("ΓΕΝΙΚΟΣ", p + Vector3(0, 1.88, -.10), PI, 60, Color("d9c7a4"), n)
-	breaker = Node3D.new(); breaker.position = p + Vector3(0, 1.3, -.1); n.add_child(breaker); Kit.cyl(.025, .36, Vector3(0, -.16, -.08), Kit.mat("", .4, Color("8f1f14")), breaker, Vector3(.35, 0, 0), 8); Kit.ball(Vector3.ONE * .05, Vector3(0, -.34, -.14), Kit.mat("", .3, Color("8f1f14")), breaker, 10)
+	breaker = Node3D.new(); breaker.position = p + Vector3(0, 1.3, -.1); n.add_child(breaker); Level.thing("lever", breaker)
 	_room_lamp("G", P(15.5, 7.3), Color(1, .16, .08), 0.9, 7.5)
 
 func _lift() -> void:
 	_room_lamp("E", P(9, 15), Color(1, .9, .72), 1.3, 5.0); room_lamps.E.light.light_cull_mask |= 1 | Level.LAYER
-	var bp := Vector3(9 * C + 1.06, 1.3, 14.5 * C - .05); var st := Kit.mat("", .4, Color("5c564e"), .5); Kit.box(Vector3(.36, .52, .07), bp, st, self); plate = Kit.glow(Color(.5, .12, .05))
+	var bp := Vector3(9 * C + 1.06, 1.3, 14.5 * C - .05); Level.thing("plate", self, bp); plate = Kit.glow(Color(.5, .12, .05))
 	Kit.box(Vector3(.27, .34, .02), bp + Vector3(0, -.04, -.035), plate, self); var blk := Kit.glow(Color(.03, .02, .02))
 	Kit.box(Vector3(.1, .1, .012), bp + Vector3(0, -.1, -.044), blk, self); for f in 4: Kit.box(Vector3(.018, .1 - absf(f - 1.4) * .012, .012), bp + Vector3(-.036 + f * .024, -.0, -.044), blk, self)
 	Kit.box(Vector3(.016, .07, .012), bp + Vector3(.07, -.08, -.044), blk, self).rotation.z = -.6; Kit.text("ΧΕΡΙ", bp + Vector3(0, .185, -.04), PI, 44, Color("d9c7a4"), self)

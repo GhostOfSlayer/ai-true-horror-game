@@ -37,6 +37,7 @@ var route: Array = []         # και μετά από εκεί, σημείο σ
 var pace := 1.35              # πόσο γρήγορα πάει στο dest
 var phase := 0.0
 var face_player := true
+var stare: Variant = null     # σημείο που κοιτάζει παγωμένος
 var limp := 0.0
 var gait := 0.0
 var yank_v := Vector3.ZERO
@@ -253,6 +254,7 @@ func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
 		else: v = pace; position += to.normalized() * minf(v * d, to.length()); rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 6))
 	if v < .05 and face_player:
 		var to := player - position; rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 2.5))
+	elif v < .05 and stare != null: var to: Vector3 = stare - position; rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 5))
 	# στροφή επιτόπου: μικρά βήματα αντί να γλιστρά
 	var dy := absf(wrapf(rotation.y - last_yaw, -PI, PI)) / maxf(d, .001); last_yaw = rotation.y; turn = lerpf(turn, clampf(dy - .25, 0.0, .5) if v < .05 else 0.0, minf(1, d * 6)); sp = lerpf(sp, v, minf(1, d * 7))
 	gait = lerpf(gait, 1.0 if v > .05 else turn, minf(1, d * 8)); var n0 := int(phase * 2.0)

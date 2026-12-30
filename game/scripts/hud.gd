@@ -488,10 +488,24 @@ func menu(a: PackedStringArray) -> bool:
 	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats", "calm"]: m.apply_opt(); m._write_opt()
 	return true
 
+## «Όσα του έμαθες»: μία γραμμή για κάθε πράγμα, αριστερά τι είπες, δεξιά τι έκανε με αυτό.
+func _learned(P: Dictionary) -> void:
+	var n: int = P.learned.size(); var step := minf(104.0, (size.y - 330.0) / maxi(n, 1)); var y := size.y * .5 - n * step * .5 - 10; var mid := size.x * .44
+	txt("Όσα του έμαθες", Vector2(size.x / 2, y - 66), 58, Color(RED, clampf(page_t * 1.2, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+	for i in n:
+		var q: Array = P.learned[i]; var k := clampf(page_t - .9 - i * 1.1, 0, 1); var yy := y + i * step + 40; var hit := k > 0 and k < .16
+		if k <= 0: continue
+		draw_line(Vector2(size.x * .09, yy + step * .36), Vector2(lerpf(size.x * .09, size.x * .91, k), yy + step * .36), Color(CREAM, .13), 2.0)
+		txt("«%s»" % q[0], Vector2(mid - 40 + (randf_range(-7, 7) if hit else 0.0), yy), 40, Color(CREAM, k), HORIZONTAL_ALIGNMENT_RIGHT)
+		txt(q[1], Vector2(mid + 20, yy), 36, Color(Color("c9998a"), clampf(page_t - 1.4 - i * 1.1, 0, 1)))
+	txt(P.kept, Vector2(size.x / 2, y + n * step + 74), 36, Color(Color("8fa58c"), clampf(page_t - 1.4 - n * 1.1, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+	if page_t > 1.8 + n * 1.1: btn("page", Rect2(size.x - 330, size.y - 116, 280, 84), "Συνέχεια", 42, CREAM, INK)
+
 func _end() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 	if page >= pages.size(): return
 	var P: Dictionary = pages[page]; var y := size.y * .47
+	if P.has("learned"): _learned(P); return
 	var lines: Array = P.text; y -= (lines.size() - 1) * 33
 	for i in lines.size(): txt(lines[i], Vector2(size.x / 2, y + i * 68), P.get("px", 48), Color(P.get("col", CREAM), clampf(page_t * 1.1 - i * .8, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 	if page_t > 1.0 + lines.size() * .8:

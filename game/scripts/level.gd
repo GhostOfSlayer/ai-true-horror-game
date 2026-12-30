@@ -12,6 +12,7 @@ var cols := PackedColorArray()
 var poss := PackedVector4Array()
 var solids := []            # Rect2 των αντικειμένων στο πάτωμα
 
+const UNPACK := "{ float q = CUSTOM0.a; vec3 u = vec3(mod(q, 256.0), mod(floor(q / 256.0), 256.0), floor(q / 65536.0)) / 255.0; tint = u * u * 1.3; }"
 const CODE := "shader_type spatial;
 uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nm : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -25,7 +26,7 @@ uniform float bump = 1.0;
 varying flat ivec3 id;
 varying vec3 tint;
 varying vec3 wp;
-void vertex(){ id = ivec3(CUSTOM0.rgb + .5); { float q = CUSTOM0.a; vec3 u = vec3(mod(q, 256.0), mod(floor(q / 256.0), 256.0), floor(q / 65536.0)) / 255.0; tint = u * u * 1.3; } wp = VERTEX; }
+void vertex(){ id = ivec3(CUSTOM0.rgb + .5); UNPACK wp = VERTEX; }
 #ifdef SPEC
 float tube(vec4 l, vec3 r, vec3 n, float a){
 	vec3 ax = l.w > 1.5 ? vec3(.04, 0.0, 0.0) : l.w > .5 ? vec3(.62, 0.0, 0.0) : vec3(0.0, 0.0, .62); vec3 l0 = l.xyz - ax - wp; vec3 ld = ax * 2.0; float rl = dot(r, ld);
@@ -55,7 +56,7 @@ void fragment(){
 #endif
 #ifdef GROUND
 	vec3 g = texture(grime, w.xz * .137).rgb; vec3 g2 = texture(grime, w.zx * .43 + .2).rgb; float wet = smoothstep(.52, .78, g.r * .9 + (g2.b - .5) * .35); float dirt = clamp((1.0 - ao) * 1.5 + g2.r * .35, 0.0, 1.0);
-	c = mix(c, vec3(.060, .047, .034), dirt * .72 * (.6 + .6 * g2.b)); r = mix(r, .85, dirt * .8); c *= mix(1.0, .42, wet); r = mix(r, .13, wet); n.xy *= mix(1.0, .10, wet);
+	c = mix(c, vec3(.060, .047, .034), dirt * .72 * (.6 + .6 * g2.b)); r = mix(r, .85, dirt * .8); c *= mix(1.0, .55, wet); r = mix(r, .13, wet); n.xy *= mix(1.0, .10, wet);
 #endif
 	n.xy *= bump; n.z = sqrt(max(1.0 - dot(n.xy, n.xy), .05)); vec3 vn = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z); vec3 wn = mat3(INV_VIEW_MATRIX) * vn;
 	vec3 L0 = lamp[id.x].rgb; vec3 L1 = lamp[id.y].rgb; vec3 L2 = lamp[id.z].rgb;
@@ -69,14 +70,14 @@ void fragment(){
 #endif
 	ALBEDO = c * mix(.35, 1.0, ao); NORMAL = vn; ROUGHNESS = clamp(r, .05, 1.0); SPECULAR = .45; EMISSION = e; AO = ao; AO_LIGHT_AFFECT = 0.0;
 }"
-const LIT := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; uniform float own = 1.0; varying vec3 tint; varying float k; void vertex(){ { float q = CUSTOM0.a; vec3 u = vec3(mod(q, 256.0), mod(floor(q / 256.0), 256.0), floor(q / 65536.0)) / 255.0; tint = u * u * 1.3; } float a = 0.0; for (int i = 0; i < 3; i++) a = max(a, lamp[int(CUSTOM0[i] + .5)].r); k = mix(clamp(a * .9, 0.0, 1.4), 1.0, own); } void fragment(){ ALBEDO = tint * 1.6 * k; }"
+const LIT := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; uniform float own = 1.0; varying vec3 tint; varying float k; void vertex(){ UNPACK float a = 0.0; for (int i = 0; i < 3; i++) a = max(a, lamp[int(CUSTOM0[i] + .5)].r); k = mix(clamp(a * .9, 0.0, 1.4), 1.0, own); } void fragment(){ ALBEDO = tint * 1.6 * k; }"
 const GLOW := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; varying flat int id[3]; varying vec3 wp; uniform vec4 lpos[40];
 void vertex(){ wp = VERTEX; int b = int(CUSTOM0.r + .5); for (int k = 1; k < 3; k++) { int q = int(CUSTOM0[k] + .5); if (distance(lpos[q].xyz, wp) < distance(lpos[b].xyz, wp)) b = q; } id[0] = b; }
 void fragment(){ vec3 c = lamp[id[0]].rgb; ALBEDO = c * 2.2 + c.r * .5 + .02; }"
 ## υλικό: [κώδικας, υφή, γυαλάδα, ανάγλυφο]
 const MATS := {"floor": ["MAPPED GROUND SPEC", "floor", 1.0, 1.0], "plaster": ["MAPPED WALL", "plaster", 1.0, 1.25], "plaster-": ["WALL", "plaster", 1.0, 1.25], "paint": ["MAPPED WALL TINTED SPEC", "paint", 1.0, 1.0], "paint-": ["WALL TINTED SPEC", "paint", 1.0, 1.0],
 	"ceil": ["MAPPED", "ceil", 1.0, 1.0], "ceil-": ["PLAIN", "ceil", 1.0, 1.0], "metal-": ["TINTED SPEC", "metal", .9, .8], "conc-": ["PLAIN", "conc", 1.0, 1.0], "paper-": ["PLAIN", "conc", 1.0, .3],
-	"tile": ["MAPPED WALL TINTED SPEC", "tile", 1.0, 1.0], "tfloor": ["MAPPED GROUND TINTED SPEC", "tile", 1.0, 1.0], "cwall": ["MAPPED WALL SPEC", "conc", .8, 1.2], "cfloor": ["MAPPED GROUND SPEC", "conc", .75, 1.0], "cceil": ["MAPPED", "conc", 1.0, 1.0],
+	"tile": ["MAPPED WALL TINTED SPEC", "tile", 1.0, 1.0], "tfloor": ["MAPPED GROUND TINTED SPEC", "tile", 1.0, 1.0], "cwall": ["MAPPED WALL SPEC", "block", .9, 1.1], "cfloor": ["MAPPED GROUND SPEC", "slab", 1.0, 1.0], "cceil": ["MAPPED WALL", "slab", 1.0, .8],
 	"wood-": ["PLAIN SPEC", "wood", .9, 1.0], "cloth-": ["PLAIN", "cloth", 1.0, 1.0], "card-": ["PLAIN", "card", 1.0, .6], "glass-": ["PLAIN SPEC", "wood", .16, .05]}
 
 func _ready() -> void:
@@ -108,12 +109,12 @@ func _ready() -> void:
 
 func _mat(n: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); var sh := Shader.new(); var d: Array = ["PLAIN SPEC", n.trim_suffix("-").substr(2), 1.0, 1.0] if n.begins_with("p_") else MATS.get(n, [])
-	if n in ["lit-", "candle-"]: sh.code = LIT; m.set_shader_parameter("own", 1.0 if n == "lit-" else 0.0)
+	if n in ["lit-", "candle-"]: sh.code = LIT.replace("UNPACK", UNPACK); m.set_shader_parameter("own", 1.0 if n == "lit-" else 0.0)
 	elif d.is_empty(): sh.code = GLOW
 	else:
 		var defs := ""
 		for x in d[0].split(" "): defs += "#define %s\n" % x
-		sh.code = CODE.replace("shader_type spatial;", "shader_type spatial;\n" + defs)
+		sh.code = CODE.replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
 	m.shader = sh; m.set_shader_parameter("lpos", poss); mats.append(m)
 	if not d.is_empty():
 		m.set_shader_parameter("alb", load("res://level/%s_d.webp" % d[1])); m.set_shader_parameter("nm", load("res://level/%s_m.webp" % d[1])); m.set_shader_parameter("light", load("res://level/light.webp")); m.set_shader_parameter("light_ao", load("res://level/light_ao.webp"))
@@ -126,3 +127,41 @@ func flush(player: Vector3, open: Callable) -> void:
 	for m in mats: m.set_shader_parameter("lamp", cols)
 	var c := Plan.cell(player); var v: Array = see.get("%d,%d" % [c.x, c.y], [])
 	for k in chunks: chunks[k].node.visible = k in v and (chunks[k].room == "" or open.call(chunks[k].room))
+
+# ---------------------------------------------------------------- όσα κινούνται
+const DYN := "shader_type spatial;
+uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D nm : filter_linear_mipmap_anisotropic, repeat_enable; uniform float gloss = 1.0; uniform float bump = 1.0; uniform bool masked = false;
+varying vec3 tint;
+void vertex(){ UNPACK }
+void fragment(){ vec4 t = texture(alb, UV); vec3 m = texture(nm, UV).rgb; ALBEDO = t.rgb * (masked ? mix(vec3(1.0), tint * 2.0, t.a) : tint) * mix(.25, 1.0, COLOR.r); vec2 n = (m.rg - .5) * bump + .5; NORMAL_MAP = vec3(n, 1.0); ROUGHNESS = clamp(m.b * gloss, .06, 1.0); SPECULAR = .5; AO = COLOR.r; AO_LIGHT_AFFECT = .4; }"
+const DYNS := {"metal": ["metal", .85, .8], "bake": ["wood", .42, .12], "glass": ["wood", .12, .04], "shutter": ["shutter", 1.0, 1.0], "wood": ["wood", .9, 1.0], "card": ["card", 1.0, .6], "paper": ["conc", 1.0, .3]}
+const SHEET := "shader_type spatial; render_mode cull_disabled; uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D nm : filter_linear_mipmap, repeat_enable; instance uniform float push = 0.0; instance uniform vec2 off = vec2(0.0);
+void vertex(){ float k = clamp(.5 - VERTEX.y / 1.95, 0.0, 1.0); VERTEX.z += (sin(VERTEX.x * 3.1 + TIME * .7 + NODE_POSITION_WORLD.x) * .030 + sin(VERTEX.x * 7.0 - TIME * .4) * .012) * k + push * k * exp(-VERTEX.x * VERTEX.x * 3.0); }
+void fragment(){ vec3 c = texture(alb, UV + off).rgb; ALBEDO = c * mix(.45, 1.0, COLOR.r) * .8; NORMAL_MAP = vec3(texture(nm, UV * 2.0).rg, 1.0); ROUGHNESS = .96; SPECULAR = .2; BACKLIGHT = c * .30; }"
+static var _things := {}
+static var _dyn := {}
+
+static func _load_things() -> void:
+	var f := FileAccess.open("res://level/things.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	var hn := b.decode_u32(0); var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var o := 4 + hn
+	for su in h.things:
+		var v := int(su[2]); var arr := []; arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = b.slice(o, o + v * 12).to_vector3_array(); o += v * 12; arr[Mesh.ARRAY_NORMAL] = b.slice(o, o + v * 12).to_vector3_array(); o += v * 12
+		arr[Mesh.ARRAY_TANGENT] = b.slice(o, o + v * 16).to_float32_array(); o += v * 16; arr[Mesh.ARRAY_TEX_UV] = b.slice(o, o + v * 8).to_vector2_array(); o += v * 8
+		arr[Mesh.ARRAY_COLOR] = b.slice(o, o + v * 16).to_color_array(); o += v * 16; arr[Mesh.ARRAY_CUSTOM0] = b.slice(o, o + v * 16).to_float32_array(); o += v * 16
+		arr[Mesh.ARRAY_INDEX] = b.slice(o, o + int(su[3]) * 4).to_int32_array(); o += int(su[3]) * 4
+		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); (_things.get_or_add(su[0], []) as Array).append([su[1], me])
+
+static func dyn(n: String) -> ShaderMaterial:
+	if _dyn.has(n): return _dyn[n]
+	var m := ShaderMaterial.new(); var sh := Shader.new(); _dyn[n] = m; m.shader = sh
+	if n == "lit": sh.code = LIT.replace("UNPACK", UNPACK); return m
+	var d: Array = DYNS.get(n, ["sheet", 1.0, 1.0]); sh.code = SHEET if n == "sheet" else DYN.replace("UNPACK", UNPACK)
+	m.set_shader_parameter("alb", load("res://level/%s_d.webp" % d[0])); m.set_shader_parameter("nm", load("res://level/%s_m.webp" % d[0])); m.set_shader_parameter("gloss", d[1]); m.set_shader_parameter("bump", d[2]); m.set_shader_parameter("masked", n == "metal"); return m
+
+## Ένα αντικείμενο από το things.bin, έτοιμο με τα υλικά του.
+static func thing(n: String, parent: Node3D, pos := Vector3.ZERO) -> Node3D:
+	if _things.is_empty(): _load_things()
+	var root := Node3D.new(); root.position = pos; parent.add_child(root)
+	for q in _things[n]: Kit.inst(q[1], dyn(q[0]), root)
+	return root

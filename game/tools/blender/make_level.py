@@ -22,7 +22,7 @@ EXTRA=[('vN',(9,4),Q(9,4,2.42,0,-1.05),1),('vE',(17,9),Q(17,9,1.25,.35,0),0),('v
     ('W',(3,12),Q(2.8,12,2.40),1),('W',(5,12),Q(4.6,12,2.40),1),('K',(12,12),Q(12,12,FL),1),('K',(12,11),Q(12,11,1.17,-.56,-.60),2),('E',(9,15),Q(9,15,FL),1)]
 NL=len(LAMPS)
 WING=dict(green=(.085,.150,.105),teal=(.070,.145,.165),ochre=(.27,.185,.075),red=(.205,.058,.046))
-def wing(c): return 'green' if c[1]<=5 else 'teal' if c[0]>=15 else 'ochre' if c[0]<=3 else 'red'
+def wing(c): return {'K':'red','D':'teal','A':'ochre'}.get(at(c)) or('green' if c[1]<=5 else 'teal' if c[0]>=15 else 'ochre' if c[0]<=3 else 'red')
 rnd=np.random.RandomState(11); STYLE=dict(L='tile',I='tile',W='conc',G='conc',E='conc'); TILE=dict(L=(.44,.47,.42),I=(.36,.45,.40))
 # ---------------------------------------------------------------- λάμπες: κανάλι για την καθεμία
 def dists():
@@ -112,7 +112,7 @@ def wall(c,i):
                 T_=2.02; ut=lambda P:np.stack([al(P),-P[:,1]],1)/1.3
                 if y0<T_: plane('tile',c,o+x*a+up*y0,x*(b-a),up*(min(T_,y1)-y0),ut,TILE[at(c)])
                 if y1>T_: plane('plaster',c,o+x*a+up*max(y0,T_),x*(b-a),up*(y1-max(y0,T_)),uvp); box('metal',c,o+x*(a+b)/2+up*(T_+.01)+n*.01,((b-a)/2,.018,.012),(.13,.14,.12),np.stack([x,up,n],1),skip=((2,-1),))
-            else: plane('cwall',c,o+x*a+up*y0,x*(b-a),up*(y1-y0),lambda P:np.stack([al(P),-P[:,1]],1)/2.0)
+            else: plane('cwall',c,o+x*a+up*y0,x*(b-a),up*(y1-y0),lambda P:np.stack([al(P),-P[:,1]],1)/1.6)
             if y0==0 and st!='metal': box('metal' if st=='tile' else 'conc',c,o+x*(a+b)/2+up*.06+n*.012,((b-a)/2,.06,.012),DARK if st=='tile' else (.35,.33,.30),np.stack([x,up,n],1),skip=((1,-1),(2,-1)))
             continue
         if y0<DADO: plane('paint',c,o+x*a+up*y0,x*(b-a),up*(min(DADO,y1)-y0),uvd,w)
