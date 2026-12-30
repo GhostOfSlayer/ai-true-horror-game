@@ -1,7 +1,7 @@
 """Κινήσεις του Συνδρομητή."""
 from anim import *
 def make(path):
-    d=open(path,'rb').read(); raw=zlib.decompress(d[4:]); n=struct.unpack('<I',raw[:4])[0]; H=json.loads(raw[4:4+n]); body=raw[4+n:]
+    d=open(path,'rb').read(); raw=zlib.decompress(d[4:]) if d[4]==0x78 else __import__('brotli').decompress(d[4:]); n=struct.unpack('<I',raw[:4])[0]; H=json.loads(raw[4:4+n]); body=raw[4+n:]
     if H.get('anim_at'): body=body[:H['anim_at']]
     N=H['bones']; J={b:A(p) for b,p in zip(N,H['rest'])}; TP={b:A(p) for b,p in zip(N,H['tip'])}; bl.clear(); rig=Rig(N,H['up'],H['rest'],H['tip'],{'shinL':(0,0),'shinR':(0,0),'foreL':(0,0),'foreR':(0,0)}); FI=('ix','md','rg','pk')
     def foot(s,z,lift,pitch,x,y=0):

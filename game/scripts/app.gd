@@ -1,8 +1,8 @@
 class_name App
 extends Node
 ## Ό,τι δεν είναι παιχνίδι: ρυθμίσεις, αντίγραφο προόδου, ενημέρωση, σχόλια, μέτρηση.
-const VERSION := "3.0"
-const CODE := 15
+const VERSION := "3.1"
+const CODE := 16
 const REPO := "https://github.com/GhostOfSlayer/ai-true-horror-game"
 const PLAY := "https://ghostofslayer.github.io/ai-true-horror-game/play/"
 const UPDATE_URL := "https://raw.githubusercontent.com/GhostOfSlayer/ai-true-horror-game/main/version.json"

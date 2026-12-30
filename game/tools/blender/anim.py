@@ -53,7 +53,7 @@ def arc(a,b): return Vector(a).normalized().rotation_difference(Vector(b).normal
 def ease(t): return t*t*(3-2*t)
 def ex(x=0,y=0,z=0): return Euler((x,y,z),'YXZ').to_quaternion()
 def people(path):
-    d=open(path,'rb').read(); raw=zlib.decompress(d[4:]); n=struct.unpack('<I',raw[:4])[0]; H=json.loads(raw[4:4+n]); body=raw[4+n:]
+    d=open(path,'rb').read(); raw=zlib.decompress(d[4:]) if d[4]==0x78 else __import__('brotli').decompress(d[4:]); n=struct.unpack('<I',raw[:4])[0]; H=json.loads(raw[4:4+n]); body=raw[4+n:]
     if 'clips' in H: body=body[:H['anim_at']]
     N=H['bones']; J={b:A(p) for b,p in zip(N,H['rest'])}; TP={b:A(p) for b,p in zip(N,H['tip'])}; bl.clear(); k=os.path.basename(path)[:-4]
     # το οστό του κορμού δείχνει στο παιδί του, ώστε η αλυσίδα του ποδιού να είναι σωστή

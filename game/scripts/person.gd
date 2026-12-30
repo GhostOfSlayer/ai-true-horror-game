@@ -22,6 +22,9 @@ var rest := []             # αρχή κάθε οστού
 var pose: Array[Quaternion] = []
 var tmp: Array[Quaternion] = []
 var look := 0.0
+var look_v := 0.0          # το κεφάλι ξεκινά και σταματά μαλακά, σαν ελατήριο
+var go_v := 0.0            # η ταχύτητα που έχει τώρα: ανεβαίνει και κόβεται σιγά σιγά
+var lean := Vector2.ZERO   # x: γέρνει στη στροφή, y: γέρνει μπροστά όταν ξεκινά
 var puff: MeshInstance3D
 var puff_m: StandardMaterial3D
 var t := 0.0
@@ -230,10 +233,26 @@ func _pose(d: float) -> void:
 	if limp > 0:
 		sample(clips.limp, 0, nb, tmp); root = root.lerp(Vector3.ZERO, limp)
 		for i in nb: pose[i] = pose[i].slerp(tmp[i], limp)
+	if alive and limp <= 0: _life(nb)
 	var lk := (look + head_g.x * .5 * (1.0 - limp)) * (1.0 - limp) * (1.0 - .35 * shield); pose[ix.chest] = Quaternion(Vector3.UP, lk * .15) * pose[ix.chest]; pose[ix.neck] = Quaternion(Vector3.UP, lk * .30) * pose[ix.neck]; pose[ix.head] = Quaternion(Vector3.UP, lk * .42) * pose[ix.head]
 	pose[ix.head] = pose[ix.head] * Quaternion(Vector3.RIGHT, (nod + head_g.y * .25) * (1.0 - limp) * (1.0 - .6 * shield))
 	for i in nb: sk.set_bone_pose_rotation(i, pose[i])
 	sk.set_bone_pose_position(0, rest[0] + root)
+
+## Όσα κάνει ένα ζωντανό σώμα πάνω από την κίνηση: αλλάζει πόδι, ανασαίνει με τους ώμους, γέρνει στη στροφή, γνέφει όσο μιλάει.
+func _life(nb: int) -> void:
+	var still := 1.0 - clampf(gait, 0.0, 1.0); var seed_ := float(kind.hash() % 97)
+	var w := (sin(t * .53 + seed_) + .6 * sin(t * .31 + seed_ * 2.0)) * .6      # βάρος από το ένα πόδι στο άλλο
+	_turn_bone("spine", Vector3.BACK, w * .022 * still + lean.x * .6); _turn_bone("chest", Vector3.BACK, -w * .012 * still + lean.x * .4); _turn_bone("head", Vector3.BACK, -w * .02 * still - lean.x * .5)
+	_turn_bone("spine", Vector3.RIGHT, lean.y)
+	var br := sin(fmod(t, lerpf(3.4, 1.9, fear)) / lerpf(3.4, 1.9, fear) * TAU) * lerpf(1.0, 2.2, fear)
+	_turn_bone("chest", Vector3.RIGHT, -br * .012); _turn_bone("neck", Vector3.RIGHT, br * .008)
+	_turn_bone("clavL", Vector3.BACK, br * .018); _turn_bone("clavR", Vector3.BACK, -br * .018)
+	if talk_k > .002:      # μικρά νεύματα στον ρυθμό της φράσης
+		_turn_bone("head", Vector3.RIGHT, (sin(talk_t * 5.1) * .5 + sin(talk_t * 2.3 + 1.0)) * .035 * talk_k); _turn_bone("head", Vector3.BACK, sin(talk_t * 1.7) * .03 * talk_k)
+
+func _turn_bone(n: String, axis: Vector3, a: float) -> void:
+	var i: int = ix[n]; pose[i] = Quaternion(axis, a) * pose[i]
 
 ## trail: τα ίχνη του παίκτη, το πιο πρόσφατο πρώτο. lit: τον χτυπάει ο φακός στο πρόσωπο.
 func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
@@ -251,17 +270,22 @@ func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
 				var q: float = (trail[i] - position).length()
 				if q < bd: bd = q; best = i
 			var next: Vector3 = trail[maxi(6, best - 1)]; var tn := next - position; tn.y = 0
-			v = clampf(to.length() * 2.2, .6, 3.0)
+			v = clampf(to.length() * 2.2, .6, 3.0); v = minf(v, go_v + d * 7.0)
 			if tn.length() > .01: position += tn.normalized() * minf(v * d, tn.length()); rotation.y = lerp_angle(rotation.y, atan2(tn.x, tn.z), minf(1, d * 7))
 	if dest != null:
 		var to: Vector3 = dest - position; to.y = 0
 		if to.length() < .06: dest = route.pop_front()
-		else: v = pace; position += to.normalized() * minf(v * d, to.length()); rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 6))
+		else:
+			v = minf(pace, go_v + d * 5.0)
+			if route.is_empty(): v = minf(v, .35 + to.length() * 3.0)      # φρενάρει πριν σταθεί
+			position += to.normalized() * minf(v * d, to.length()); rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 6))
+	var accel := (v - go_v) / maxf(d, .001); go_v = v
 	if v < .05 and face_player:
 		var to := player - position; rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 2.5))
 	elif v < .05 and stare != null: var to: Vector3 = stare - position; rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1, d * 5))
 	# στροφή επιτόπου: μικρά βήματα αντί να γλιστρά
-	var dy := absf(wrapf(rotation.y - last_yaw, -PI, PI)) / maxf(d, .001); last_yaw = rotation.y; turn = lerpf(turn, clampf(dy - .25, 0.0, .5) if v < .05 else 0.0, minf(1, d * 6)); sp = lerpf(sp, v, minf(1, d * 7))
+	var spin := wrapf(rotation.y - last_yaw, -PI, PI) / maxf(d, .001); var dy := absf(spin)
+	lean = lean.lerp(Vector2(clampf(-spin * v * .025, -.09, .09), clampf(accel * .025, -.05, .08)), minf(1, d * 5)); last_yaw = rotation.y; turn = lerpf(turn, clampf(dy - .25, 0.0, .5) if v < .05 else 0.0, minf(1, d * 6)); sp = lerpf(sp, v, minf(1, d * 7))
 	gait = lerpf(gait, 1.0 if v > .05 else turn, minf(1, d * 8)); var n0 := int(phase * 2.0)
 	phase += (v if v > .05 else turn * 1.4) * d / lerpf(clips.walk.len, clips.run.len, smoothstep(1.75, 2.6, sp))
 	if int(phase * 2.0) != n0 and v > .05: stepped.emit()
@@ -272,7 +296,7 @@ func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
 	shield = lerpf(shield, 1.0 if glare > .45 and dazzled < 1.7 else 0.0, minf(1, d * (6 if dazzled < 1.7 else 3)))
 	var want := 0.0; var near := (player - position).length()
 	if face_player and near < 6: want = clampf(wrapf(atan2(player.x - position.x, player.z - position.z) - rotation.y, -PI, PI), -1.0, 1.0)
-	look = lerpf(look, want, minf(1, d * 4)); _alive(d, player, near); _pose(d)
+	var st := minf(d, .05); look_v += ((want - look) * 30.0 - look_v * 10.0) * st; look += look_v * st; _alive(d, player, near); _pose(d)
 	var k := fmod(t, lerpf(3.4, 1.9, fear)) / 1.5
 	puff.visible = not copy and not quiet and k < 1.0; badge.visible = not quiet
 	if puff.visible: puff.position = Vector3(H.mouth[0] + .03, H.mouth[1] + k * .05, H.mouth[2] + .06 + k * .28); puff.scale = Vector3.ONE * (.35 + k * .8); puff_m.albedo_color = Color(.5, .52, .55) * (sin(k * PI) * .34)
