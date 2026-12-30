@@ -23,7 +23,7 @@ var uses: Array = []
 var state := "title"            # title, play, caught, end
 var g := {}
 const MENUS := ["pause", "settings", "how", "privacy", "confirm", "feedback"]
-var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true, "calm": false, "called": false}
+var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true, "calm": false, "called": false, "bright": 3, "fast": false}
 var pos := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
@@ -71,7 +71,6 @@ func _ready() -> void:
 	var sh := Shader.new()
 	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .30 + ln * .22) * (1.0 - v), v * .86 + .04 + fear * .04 + ln * .28); }"
 	fx = ShaderMaterial.new(); fx.shader = sh; r.material = fx; cl.add_child(r); hud = Hud.new(); hud.m = self; cl.add_child(hud); hud.pressed.connect(_pressed)
-	_rich()
 	sub.stepped.connect(func(): sfx.at("step", sub.position, 1.5 if sub.speed > 2 else 1.0, 1.0, not plan.sees(sub.position, pos)))
 	sub.heard.connect(func(): sfx.at("listen", sub.position + Vector3(0, 2.4, 0), 2.0, .8); if noise_matters and hud.objective != "": hud.hint = "Σε άκουσε. Σταμάτα."; story.clear_hint(2.6))
 	sub.caught.connect(caught)
@@ -87,10 +86,12 @@ func _ready() -> void:
 func merge_opt(o: Dictionary) -> void:
 	for k in opt:
 		if o.has(k) and (typeof(o[k]) == typeof(opt[k]) or typeof(o[k]) == TYPE_FLOAT and typeof(opt[k]) == TYPE_INT): opt[k] = int(o[k]) if typeof(opt[k]) == TYPE_INT else o[k]
-	opt.sens = clampi(opt.sens, 1, 7); opt.vol = clampi(opt.vol, 0, 10); opt.size = clampi(opt.size, 0, 2); opt.ends = opt.ends.map(func(x): return int(x))
+	opt.sens = clampi(opt.sens, 1, 7); opt.vol = clampi(opt.vol, 0, 10); opt.size = clampi(opt.size, 0, 2); opt.bright = clampi(opt.bright, 1, 5); opt.ends = opt.ends.map(func(x): return int(x))
 
 func apply_opt() -> void:
 	L10n.lang = "en" if opt.lang == "en" else "el"
+	env.tonemap_exposure = 1.25 * BRIGHT[opt.bright - 1].x; env.ambient_light_energy = .10 * BRIGHT[opt.bright - 1].y
+	_graphics()
 	AudioServer.set_bus_volume_db(0, linear_to_db(opt.vol / 8.0)); AudioServer.set_bus_mute(0, opt.vol == 0)
 	for l in get_tree().get_nodes_in_group("tr"): l.text = L10n.t(l.get_meta("src"))
 	for l in get_tree().get_nodes_in_group("badge"): var s: Array = l.get_meta("src"); l.text = L10n.t(s[0]) + "\n" + L10n.t(s[1])
@@ -300,20 +301,28 @@ func aim(p: Vector3) -> float: return (-cam.global_basis.z).angle_to(p - cam.glo
 func _process(d: float) -> void:
 	if auto: step(minf(d, .05)); _keep_smooth(d)
 
-## Στον υπολογιστή υπάρχει περισσότερη δύναμη: λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές.
+const BRIGHT := [Vector2(.7, .5), Vector2(.85, .75), Vector2(1, 1), Vector2(1.35, 3.5), Vector2(1.75, 7)]      # έκθεση, φως στις σκιές
 var rich := false
-func _rich() -> void:
-	rich = hud.desk or OS.has_feature("pc"); env.glow_enabled = rich
-	if not rich: return
-	env.glow_intensity = .55; env.glow_strength = 1.05; env.glow_bloom = .04; env.glow_hdr_threshold = .85; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	get_viewport().msaa_3d = Viewport.MSAA_4X; get_viewport().positional_shadow_atlas_size = 4096; RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
-
-## Αν το κινητό ζορίζεται, χαμηλώνει μόνο η ανάλυση του 3D. Τα γράμματα μένουν καθαρά.
+var gfx := -1            # ποια ρύθμιση γραφικών ισχύει τώρα
 var slow := 0.0
+
+## «Αυτόματα»: στον υπολογιστή λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές· στο κινητό το 3D ως 900 γραμμές.
+## «Γρήγορα»: 3D ως 720 γραμμές, χωρίς εξομάλυνση. Τα γράμματα μένουν πάντα καθαρά.
+func _graphics() -> void:
+	if gfx == int(opt.fast): return      # αλλιώς κάθε αλλαγή ρύθμισης θα ανέβαζε ξανά την ανάλυση που χαμήλωσε μόνη της
+	gfx = int(opt.fast); slow = 0.0; var v := get_viewport(); var win := get_window().size
+	rich = not opt.fast and (hud.desk or OS.has_feature("pc")); env.glow_enabled = rich
+	v.msaa_3d = Viewport.MSAA_DISABLED if opt.fast else Viewport.MSAA_4X if rich else Viewport.MSAA_2X
+	v.positional_shadow_atlas_size = 4096 if rich else 1024
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if rich else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	if rich: env.glow_intensity = .55; env.glow_strength = 1.05; env.glow_bloom = .04; env.glow_hdr_threshold = .85; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	v.scaling_3d_scale = 1.0 if rich else clampf((720.0 if opt.fast else 900.0) / maxf(mini(win.x, win.y), 1.0), .5, 1.0)
+
+## Αν η συσκευή ζορίζεται παρ' όλα αυτά, πρώτα σβήνουν τα έξτρα εφέ και μετά χαμηλώνει η ανάλυση του 3D.
 func _keep_smooth(d: float) -> void:
 	slow = clampf(slow + (d if d > .0285 else -d * .5), 0.0, 3.0) if d < .25 else slow
 	if slow > 2.0 and rich: rich = false; env.glow_enabled = false; get_viewport().msaa_3d = Viewport.MSAA_2X; get_viewport().positional_shadow_atlas_size = 2048; slow = 0.0
-	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .15; slow = 0.0
+	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .1; slow = 0.0
 
 func step(d: float) -> void:
 	t += d; sfx.step(d); mic.step(d)

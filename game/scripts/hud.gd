@@ -409,20 +409,23 @@ func _stepper(id: String, r: Rect2, label: String, value: String) -> void:
 
 func _settings() -> void:
 	_sheet("Ρυθμίσεις"); var o: Dictionary = m.opt; var w := (size.x - 180) / 2.0; var x := 60.0; var x2 := 120 + w; var f := Color(.1, .06, .05, .9)
-	btn("lang", Rect2(x, 135, w, 66), "Γλώσσα: Ελληνικά", 34, f, CREAM, 4)
-	_stepper("vol", Rect2(x, 213, w, 66), "Ένταση ήχου", str(o.vol))
-	_stepper("sens", Rect2(x, 291, w, 66), "Ταχύτητα ματιάς", str(o.sens))
-	_stepper("size", Rect2(x, 369, w, 66), "Μέγεθος γραμμάτων", L10n.t(["Κανονικό", "Μεγάλο", "Πολύ μεγάλο"][o.size]))
-	btn("voices", Rect2(x, 447, w, 66), "Φωνές: ανοιχτές" if o.voice else "Φωνές: κλειστές", 34, f, CREAM, 4)
-	var web := OS.has_feature("web"); if not web: btn("vib", Rect2(x, 525, (w - 12) / 2, 66), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 30, f, CREAM, 4)
-	btn("calm", Rect2(x if web else x + (w + 12) / 2, 525, w if web else (w - 12) / 2, 66), "Τρομάρες: λιγότερες" if o.calm else "Τρομάρες: όλες", 30, f, CREAM, 4)
-	btn("stats", Rect2(x2, 135, w, 66), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
-	btn("download" if m.app.update_ready else "update", Rect2(x2, 213, w, 66), "Επανεκκίνηση τώρα" if m.app.update_done else "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
-	btn("export", Rect2(x2, 291, (w - 12) / 2, 66), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, 291, (w - 12) / 2, 66), "Επαναφορά", 30, f, CREAM, 4)
-	btn("feedback", Rect2(x2, 369, w, 66), "Στείλε σχόλια", 34, f, CREAM, 4)
-	btn("privacy", Rect2(x2, 447, w, 66), "Απόρρητο", 34, f, CREAM, 4)
-	btn("delete", Rect2(x2, 525, w, 66), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
-	txt(note if note != "" else m.app.update_msg, Vector2(size.x / 2, 644), 32, Color(1, .75, .45), HORIZONTAL_ALIGNMENT_CENTER)
+	var y := func(i: int) -> float: return 128.0 + i * 72.0
+	btn("lang", Rect2(x, y.call(0), w, 62), "Γλώσσα: Ελληνικά", 34, f, CREAM, 4)
+	_stepper("vol", Rect2(x, y.call(1), w, 62), "Ένταση ήχου", str(o.vol))
+	_stepper("sens", Rect2(x, y.call(2), w, 62), "Ταχύτητα ματιάς", str(o.sens))
+	_stepper("size", Rect2(x, y.call(3), w, 62), "Μέγεθος γραμμάτων", L10n.t(["Κανονικό", "Μεγάλο", "Πολύ μεγάλο"][o.size]))
+	_stepper("bright", Rect2(x, y.call(4), w, 62), "Φωτεινότητα", str(o.bright))
+	btn("voices", Rect2(x, y.call(5), w, 62), "Φωνές: ανοιχτές" if o.voice else "Φωνές: κλειστές", 34, f, CREAM, 4)
+	var web := OS.has_feature("web"); if not web: btn("vib", Rect2(x, y.call(6), (w - 12) / 2, 62), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 30, f, CREAM, 4)
+	btn("calm", Rect2(x if web else x + (w + 12) / 2, y.call(6), w if web else (w - 12) / 2, 62), "Τρομάρες: λιγότερες" if o.calm else "Τρομάρες: όλες", 30, f, CREAM, 4)
+	btn("gfx", Rect2(x2, y.call(0), w, 62), "Γραφικά: γρήγορα" if o.fast else "Γραφικά: αυτόματα", 34, f, CREAM, 4)
+	btn("stats", Rect2(x2, y.call(1), w, 62), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
+	btn("download" if m.app.update_ready else "update", Rect2(x2, y.call(2), w, 62), "Επανεκκίνηση τώρα" if m.app.update_done else "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
+	btn("export", Rect2(x2, y.call(3), (w - 12) / 2, 62), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, y.call(3), (w - 12) / 2, 62), "Επαναφορά", 30, f, CREAM, 4)
+	btn("feedback", Rect2(x2, y.call(4), w, 62), "Στείλε σχόλια", 34, f, CREAM, 4)
+	btn("privacy", Rect2(x2, y.call(5), w, 62), "Απόρρητο", 34, f, CREAM, 4)
+	btn("delete", Rect2(x2, y.call(6), w, 62), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
+	txt(note if note != "" else m.app.update_msg, Vector2(size.x / 2, 656), 30, Color(1, .75, .45), HORIZONTAL_ALIGNMENT_CENTER)
 	txt(L10n.t("Έκδοση %s") % App.VERSION + (" · " + Time.get_datetime_string_from_unix_time(App.build(), true).left(16) + " UTC" if App.build() > 0 else ""), Vector2(size.x - 24, size.y - 24), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _text_page(title: String, parts: Array) -> void:
@@ -471,6 +474,8 @@ func menu(a: PackedStringArray) -> bool:
 		"vol-", "vol+": o.vol = clampi(o.vol + (1 if a[0] == "vol+" else -1), 0, 10)
 		"sens-", "sens+": o.sens = clampi(o.sens + (1 if a[0] == "sens+" else -1), 1, 7)
 		"size-", "size+": o.size = clampi(o.size + (1 if a[0] == "size+" else -1), 0, 2)
+		"bright-", "bright+": o.bright = clampi(o.bright + (1 if a[0] == "bright+" else -1), 1, 5)
+		"gfx": o.fast = not o.fast
 		"voices": o.voice = not o.voice
 		"vib": o.vib = not o.vib; m.buzz(60)
 		"stats": o.stats = not o.stats
@@ -495,7 +500,7 @@ func menu(a: PackedStringArray) -> bool:
 			elif box and box.text.strip_edges() == "": note = "Γράψε πρώτα ένα σχόλιο."
 		_: return false
 	m.sfx.play("tap")
-	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats", "calm"]: m.apply_opt(); m._write_opt()
+	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats", "calm", "bright-", "bright+", "gfx"]: m.apply_opt(); m._write_opt()
 	return true
 
 ## «Όσα του έμαθες»: μία γραμμή για κάθε πράγμα, αριστερά τι είπες, δεξιά τι έκανε με αυτό.
