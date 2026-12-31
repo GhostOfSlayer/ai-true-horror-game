@@ -43,6 +43,9 @@ var buzz := false
 var rec := false                  # δοκιμή γραμμής με το μικρόφωνο
 var rec_level := 0.0
 var mic_note := false             # εξήγηση πριν ζητηθεί άδεια για το μικρόφωνο
+var on_line := false              # ό,τι απαντήσεις τώρα ακούγεται στη γραμμή
+var tape_new := false             # μπήκε κάτι καινούριο στο «Τι άκουσε»
+var tape_page := 0
 var teach := ""                   # look, move, map, still, sneak
 var looked := 0.0
 var moved := 0.0
@@ -85,7 +88,7 @@ func _desk(on: bool) -> void:
 
 func clear() -> void:
 	move = Vector2.ZERO; look = Vector2.ZERO; move_id = -1; look_id = -1; use_id = -1; holding = false; objective = ""; hint = ""; use_label = ""; speaker = ""; line = ""; choices = []; whisper_t = 0
-	choice_left = -1; chevron = false; show_map = false; show_line = false; buzz = false; teach = ""; big = ""; pages = []; rec = false; mic_note = false; show_stick = true; static_k = 0; use_prog = 0
+	choice_left = -1; chevron = false; show_map = false; show_line = false; buzz = false; teach = ""; big = ""; pages = []; rec = false; mic_note = false; on_line = false; tape_new = false; show_stick = true; static_k = 0; use_prog = 0
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey: _key(e)
@@ -158,7 +161,7 @@ func _key(e: InputEventKey) -> void:
 			# το ίδιο Esc που ξεκλείδωσε το ποντίκι (και έκανε παύση) δεν πρέπει να τη βγάλει
 			if (screen != "title" or OS.has_feature("windows") and k == KEY_ESCAPE) and Time.get_ticks_msec() - esc_at > 300: m._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 		KEY_M, KEY_TAB:
-			if screen == "map": pressed.emit("close")
+			if screen in ["map", "tape"]: pressed.emit("close")
 			elif screen == "play" and m.state == "play" and show_map: pressed.emit("map")
 		KEY_E:
 			if using: use_id = -3; holding = true; pressed.emit("use")
@@ -213,6 +216,7 @@ func _draw() -> void:
 		"title": _title()
 		"play": _play()
 		"map": _map()
+		"tape": _tape()
 		"file": _file()
 		"pause": _pause()
 		"chapters": _chapters()
@@ -340,6 +344,10 @@ func _dialogue() -> void:
 	if not choices.is_empty():
 		var wide := choices.size() > 2; var bw := 650.0; var bx := size.x / 2 - bw - 6 if wide else size.x - 700; var rows := ceili(choices.size() / 2.0) if wide else choices.size(); y -= rows * 88
 		for i in choices.size(): btn("choice:%d" % i, Rect2(bx + (i % 2 * (bw + 12) if wide else 0.0), y + (i / 2 if wide else i) * 88, bw, 78), ("%d.  " % (i + 1) if desk else "") + L10n.t(choices[i]), int(40 * minf(scale_k, 1.15)), Color(CREAM, .95), INK, 4)
+		if on_line:      # πάνω από τις απαντήσεις: αυτό δεν το ακούει μόνο ο άνθρωπος
+			var wt := bw * 2 + 12 if wide else bw; var tag := L10n.t("ΣΤΗ ΓΡΑΜΜΗ · ό,τι πεις το ακούει κι εκείνο"); y -= 50; draw_rect(Rect2(bx, y, wt, 44), Color(RED, .92)); var pts := PackedVector2Array()
+			for i in 26: pts.append(Vector2(bx + 14 + i * 3.4, y + 22 + sin(i * 1.3 + t * 22) * sin(i * .121) * 13.0))
+			draw_polyline(pts, CREAM, 2.5, true); txt(tag, Vector2(bx + 116, y + 33), int(30 * minf(1.0, (wt - 130) / sofia.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x)), CREAM, HORIZONTAL_ALIGNMENT_LEFT, -1, null, false)
 		if choice_left >= 0: y -= 16; draw_rect(Rect2(bx, y, (bw * 2 + 12 if wide else bw) * choice_left, 8), RED)
 		y -= 14
 	if line != "":
@@ -366,7 +374,7 @@ func _map() -> void:
 			for x in 19:
 				if Plan.at(Vector2i(x, y)) == r: a = a.min(Vector2(x, y)); b = b.max(Vector2(x + 1, y + 1))
 		var rc := Rect2(o + a * s, (b - a) * s); draw_rect(rc, INK, false, 4)
-		var q: Vector2 = (Vector2(Plan.DOORS[r][0]) + Vector2(Plan.DOORS[r][1])) / 2 + Vector2(.5, .5); draw_circle(o + q * s, 8, Color("8f2a1c"))
+		var q: Vector2 = (Vector2(Plan.DOORS[r][0]) + Vector2(Plan.DOORS[r][1])) / 2 + Vector2(.5, .5); draw_circle(o + q * s, 9 if m.world.doors[r].target > .5 else 8, Color("3c7a3a") if m.world.doors[r].target > .5 and r != "E" else Color("8f2a1c"))
 		if r == "E": txt("ΑΣΑΝΣΕΡ", o + (b + Vector2(.15, -.25)) * s, 28, INK, HORIZONTAL_ALIGNMENT_LEFT, -1, null, false)
 		else: var fw := sofia.get_string_size(L10n.t(Plan.ROOMS[r].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x; txt(Plan.ROOMS[r].name, Vector2(rc.position.x - 60, rc.get_center().y + 11), int(32 * minf(1.0, (rc.size.x - 14) / fw)), INK, HORIZONTAL_ALIGNMENT_CENTER, rc.size.x + 120, null, false)
 		hot.append([rc.grow(4), "room:" + r])
@@ -387,11 +395,39 @@ func _map() -> void:
 			var P: Dictionary = Plan.PHONES[i]; var c: Vector2 = at.call(Plan.pos(P.c)) - Vector2(P.s) * s * .02; var ringing: bool = m.world.phones[i].ringing > 0; var pul := (sin(t * 6) * .5 + .5) * 6 if ringing or teach == "phone" else 0.0
 			draw_circle(c, s * .43 + pul, Color("8f2a1c") if m.ring_cd <= 0 or ringing else Color("7a6b58")); txt(str(P.ext), Vector2(c.x - 40, c.y + 9), 27, CREAM, HORIZONTAL_ALIGNMENT_CENTER, 80, null, false); hot.append([Rect2(c - Vector2(s, s) * .62, Vector2(s, s) * 1.24), "ph:%d" % i])
 	var me: Vector2 = at.call(m.pos); var f := Vector2(-sin(m.yaw), -cos(m.yaw)); draw_colored_polygon(PackedVector2Array([me + f * 20, me - f * 12 + f.orthogonal() * 13, me - f * 12 - f.orthogonal() * 13]), Color("14100e")); draw_arc(me, 20 + sin(t * 4) * 3, 0, TAU, 24, Color("14100e", .5), 2, true)
+	if m.eyes and m.sub.mode != "off":      # η Χρύσα το βλέπει στην κάμερα και σου το δείχνει
+		var e: Vector2 = at.call(m.sub.position); draw_circle(e, 17 + sin(t * 7) * 3, Color(RED, .35)); draw_circle(e, 12, RED); draw_arc(e, 6, 0, TAU, 16, INK, 3, true)
 	var rx := paper.end.x + 36; var w := size.x - rx - 30
 	btn("close", Rect2(rx, 30, w, 92), "Κλείσε τον χάρτη", 42, CREAM, INK)
-	draw_multiline_string(sofia, Vector2(rx, 180), L10n.t(m.map_note if m.map_note != "" else objective), HORIZONTAL_ALIGNMENT_LEFT, w, int(40 * minf(scale_k, 1.1)), -1, Color(1, .75, .45))
-	draw_multiline_string(sofia, Vector2(rx, 330), L10n.t("Πάτα ένα δωμάτιο και το βέλος σε οδηγεί εκεί.") + ("\n" + L10n.t("Πάτα ένα κόκκινο τηλέφωνο για να χτυπήσει.") if m.phones_on else ""), HORIZONTAL_ALIGNMENT_LEFT, w, 34, -1, Color(CREAM, .85))
-	if m.phones_on and m.ring_cd > 0: txt(L10n.t("Η γραμμή ελευθερώνεται σε %d") % ceili(m.ring_cd), Vector2(rx, 520), 30, Color(CREAM, .7))
+	var n: int = m.g.tape.size(); var flash := tape_new and fmod(t, .9) < .5
+	btn("tape", Rect2(rx, 134, w, 78), L10n.t("Τι άκουσε στη γραμμή (%d)") % n, 36, RED if flash else Color(.06, .035, .035, .82), CREAM, 4)
+	draw_multiline_string(sofia, Vector2(rx, 268), L10n.t(m.map_note if m.map_note != "" else objective), HORIZONTAL_ALIGNMENT_LEFT, w, int(40 * minf(scale_k, 1.1)), -1, Color(1, .75, .45))
+	draw_multiline_string(sofia, Vector2(rx, 420), L10n.t("Πάτα ένα δωμάτιο και το βέλος σε οδηγεί εκεί.") + ("\n" + L10n.t("Πάτα ένα κόκκινο τηλέφωνο για να χτυπήσει.") if m.phones_on else ""), HORIZONTAL_ALIGNMENT_LEFT, w, 34, -1, Color(CREAM, .85))
+	if m.phones_on and m.ring_cd > 0: txt(L10n.t("Η γραμμή ελευθερώνεται σε %d") % ceili(m.ring_cd), Vector2(rx, 560), 30, Color(CREAM, .7))
+	if m.eyes: txt("Το κόκκινο μάτι είναι αυτό.", Vector2(rx, 620), 34, RED)
+
+## «Τι άκουσε»: κάθε πράγμα που ειπώθηκε σε γραμμή, πού, αν ήταν ψέμα, και τι έχει κάνει με αυτό ως τώρα.
+const PER := 5
+func _tape() -> void:
+	tape_new = false; draw_rect(Rect2(Vector2.ZERO, size), Color(.02, .014, .012, .96)); txt("Τι άκουσε στη γραμμή", Vector2(60, 84), 60, CREAM); btn("map", Rect2(size.x - 290, 26, 230, 84), "Πίσω", 44, CREAM, INK)
+	var ks: Array = m.g.tape.keys(); ks.reverse(); var many := maxi(1, ceili(ks.size() / float(PER))); tape_page = clampi(tape_page, 0, many - 1)
+	if ks.is_empty(): txt("Τίποτα ακόμα. Ό,τι πεις σε τηλέφωνο γράφεται εδώ.", Vector2(60, 200), 40, Color(CREAM, .8))
+	for i in range(tape_page * PER, mini(ks.size(), tape_page * PER + PER)):
+		var e: Dictionary = m.g.tape[ks[i]]; var y := 132.0 + (i - tape_page * PER) * 98.0; var use: Array = e.use.filter(func(u): return u != "murmur") if e.use.size() > 1 else e.use
+		draw_rect(Rect2(60, y, size.x - 120, 88), Color(.10, .055, .045, .9)); draw_rect(Rect2(60, y, 8, 88), Color("d9a441") if e.lie else RED)
+		_fit("«%s»" % L10n.t(e.s), Vector2(88, y + 40), 38, size.x * .40, CREAM)
+		var where := L10n.t(Data.CHAPTERS[e.ck]) + (" · " + L10n.t(BY[e.by]) if BY.has(e.by) else ""); txt(where, Vector2(88, y + 74), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_LEFT, -1, null, false)
+		if e.lie: txt("ΨΕΜΑ", Vector2(88 + sofia.get_string_size(where, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 20, y + 74), 26, Color("d9a441"), HORIZONTAL_ALIGNMENT_LEFT, -1, null, false)
+		_fit(" ".join(use.map(func(u): return L10n.t(Data.USES[u]))) if not use.is_empty() else L10n.t("Δεν το έχει χρησιμοποιήσει ακόμα."), Vector2(size.x * .47, y + 40), 32, size.x * .53 - 90, Color("e39a86") if not use.is_empty() else Color(CREAM, .5), 2)
+	if many > 1: btn("tapes", Rect2(size.x - 330, size.y - 84, 270, 66), L10n.t("Σελίδα %d από %d") % [tape_page + 1, many], 32)
+	txt("Ό,τι ακούστηκε, το ξέρει. Το πιστεύει ακόμα κι αν ήταν ψέμα.", Vector2(60, size.y - 40), 32, Color(CREAM, .75))
+
+const BY := {"line": "το είπε η Βέργου", "sarri": "το είπε η γιατρός", "maria": "το είπε η Χρύσα"}
+
+## Κείμενο που μικραίνει ώσπου να χωρέσει, σε μία ή δύο γραμμές.
+func _fit(s: String, p: Vector2, px: int, w: float, col: Color, rows := 1) -> void:
+	while px > 18 and sofia.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, w, px).y > sofia.get_height(px) * rows + 4: px -= 1
+	draw_multiline_string(sofia, p, s, HORIZONTAL_ALIGNMENT_LEFT, w, px, -1, col)
 
 func _file() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, .8)); var r := Rect2(size.x / 2 - 520, 26, 1040, size.y - 52); draw_rect(r, Color("cdbf9d")); draw_rect(Rect2(r.position, Vector2(12, r.size.y)), Color("8f2a1c"))
@@ -446,7 +482,7 @@ const HOW := ["Είσαι στο κέντρο, στον όροφο −3. Βρε�
 	"Αριστερά σέρνεις για να περπατήσεις, δεξιά για να κοιτάξεις. Ό,τι γράφει το κουμπί κάτω δεξιά, το πατάς ή το κρατάς.",
 	"Αυτό δεν βλέπει, ακούει. Λίγο τον μοχλό: περπατάς σιγά. Αν είναι κοντά, μην κουνηθείς.",
 	"Στον χάρτη πατάς δωμάτιο για να σε οδηγήσει το βέλος, ή τηλέφωνο για να χτυπήσει και να το τραβήξεις εκεί.",
-	"Ό,τι πεις στο τηλέφωνο, το μαθαίνει. Πρόσεχε ποιον πιστεύεις."]
+	"Ό,τι πεις στο τηλέφωνο, το μαθαίνει. Μπορείς να μιλήσεις και να κερδίσεις κάτι τώρα, να μην πεις τίποτα, ή να πεις ψέμα. Στον χάρτη βλέπεις τι έχει ακούσει."]
 const PRIVACY := ["Το παιχνίδι δεν ζητάει όνομα, email ή λογαριασμό και δεν έχει διαφημίσεις. Η πρόοδός σου μένει σε αυτή τη συσκευή.",
 	"Μικρόφωνο: αν δεχτείς, η φράση σου γράφεται μόνο σε αυτή τη συσκευή. Δεν στέλνεται πουθενά. Σβήνεται στη νέα βάρδια, στο τέλος, ή όποτε πατήσεις «Σβήσε τη φωνή μου» στις Ρυθμίσεις."]
 ## Μπαίνουν στο «Απόρρητο» μόνο αν είναι στ' αλήθεια συνδεδεμένα.
@@ -521,18 +557,19 @@ func menu(a: PackedStringArray) -> bool:
 	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats", "calm", "bright-", "bright+", "gfx"]: m.apply_opt(); m._write_opt()
 	return true
 
-## «Όσα του έμαθες»: μία γραμμή για κάθε πράγμα, αριστερά τι είπες, δεξιά τι έκανε με αυτό.
+## «Όσα του έμαθες»: η αλυσίδα. Τι ειπώθηκε, πού, και τι έκανε με αυτό.
 func _learned(P: Dictionary) -> void:
-	var n: int = P.learned.size(); var step := minf(104.0, (size.y - 330.0) / maxi(n, 1)); var y := size.y * .5 - n * step * .5 - 10; var mid := size.x * .44
-	txt("Όσα του έμαθες", Vector2(size.x / 2, y - 66), 58, Color(RED, clampf(page_t * 1.2, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
+	var n: int = P.learned.size(); var step := 92.0; var y := 150.0; var a := size.x * .06; var b := size.x * .47; var w := size.x * .94 - b
+	txt("Όσα του έμαθες", Vector2(size.x / 2, 78), 56, Color(RED, clampf(page_t * 1.2, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
 	for i in n:
-		var q: Array = P.learned[i]; var k := clampf(page_t - .9 - i * 1.1, 0, 1); var yy := y + i * step + 40; var hit := k > 0 and k < .16
+		var q: Dictionary = P.learned[i]; var k := clampf(page_t - .6 - i * .8, 0, 1); var yy := y + i * step; var hit := k > 0 and k < .16
 		if k <= 0: continue
-		draw_line(Vector2(size.x * .09, yy + step * .36), Vector2(lerpf(size.x * .09, size.x * .91, k), yy + step * .36), Color(CREAM, .13), 2.0)
-		txt("«%s»" % q[0], Vector2(mid - 40 + (randf_range(-7, 7) if hit else 0.0), yy), 40, Color(CREAM, k), HORIZONTAL_ALIGNMENT_RIGHT)
-		txt(q[1], Vector2(mid + 20, yy), 36, Color(Color("c9998a"), clampf(page_t - 1.4 - i * 1.1, 0, 1)))
-	txt(P.kept, Vector2(size.x / 2, y + n * step + 74), 36, Color(Color("8fa58c"), clampf(page_t - 1.4 - n * 1.1, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER)
-	if page_t > 1.8 + n * 1.1: btn("page", Rect2(size.x - 330, size.y - 116, 280, 84), "Συνέχεια", 42, CREAM, INK)
+		_fit("«%s»" % q.s, Vector2(a + (randf_range(-7, 7) if hit else 0.0), yy + 6), 38, b - a - 70, Color(CREAM, k)); var where: String = q.at + (" · " + L10n.t(BY[q.by]) if BY.has(q.by) else "")
+		txt(where, Vector2(a, yy + 40), 26, Color(CREAM, k * .55)); if q.lie: txt("ΨΕΜΑ", Vector2(a + sofia.get_string_size(where, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 20, yy + 40), 26, Color("d9a441", k))
+		var k2 := clampf(page_t - 1.0 - i * .8, 0, 1); draw_line(Vector2(b - 54, yy + 8), Vector2(lerpf(b - 54, b - 18, k2), yy + 8), Color(RED, k2), 3.0, true); if k2 > .9: draw_colored_polygon(PackedVector2Array([Vector2(b - 20, yy), Vector2(b - 6, yy + 8), Vector2(b - 20, yy + 16)]), RED)
+		_fit(q.did, Vector2(b + 6, yy + 6), 33, w, Color(Color("e0a595"), k2), 2)
+	if P.kept != "": _fit(P.kept, Vector2(a, y + n * step + 18), 30, size.x * .72, Color(Color("8fa58c"), clampf(page_t - 1.0 - n * .8, 0, 1)), 3)
+	if page_t > 1.2 + n * .8: btn("page", Rect2(size.x - 330, size.y - 100, 280, 80), "Συνέχεια", 42, CREAM, INK)
 
 func _end() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)

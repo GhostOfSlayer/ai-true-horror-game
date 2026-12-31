@@ -179,8 +179,7 @@ func _laundry() -> void:
 		for k in 5:
 			if (row == 0 and k == 2) or (row == 1 and k == 4) or (row == 2 and k == 1): continue
 			var c := P(.95 + k * .96, 3.0 - row * .62) + Vector3(.1 * (row % 2), 0, -.15); solid(c, 1.75, .06)
-			for x in Level.thing("sheet%d" % ((row * 5 + k * 3) % 4), n, c + Vector3(0, 1.35, 0)).get_children():
-				if x.material_override == Level.dyn("sheet"): x.set_instance_shader_parameter("off", Vector2(row * .37 + k * .23, 0))
+			Level.thing("sheet%d" % ((row * 5 + k * 3) % 4), n, c + Vector3(0, 1.35, 0))
 		Kit.cyl(.008, 5 * C, P(3, 3.0 - row * .62) + Vector3(0, 2.33, -.15), dark, n, Vector3(0, 0, PI / 2), 5)
 	_room_lamp("L", P(3, 2), Color(1, .86, .62), .75, 9.0)
 
@@ -222,12 +221,30 @@ func lift_glow(on: bool) -> void:
 func ring(i: int, secs := 9.0) -> void: phones[i].ringing = secs
 
 # ---------------------------------------------------------------- κάθε καρέ
+var it: Subscriber                # ποιος σβήνει τις λάμπες γύρω του
+var back := [Color.BLACK, Vector3.UP]      # το φως που έχει πίσω του, όπως το βλέπεις
+
+## Οι λάμπες σβήνουν λίγο πριν φτάσει και ξανανάβουν αφού περάσει. Πόσο ανάβει η λάμπα L τώρα.
+func _dread(L: Dictionary, i: int, c: Vector3, me: Vector3) -> float:
+	var far: float = Vector2(L.pos.x - c.x, L.pos.z - c.z).length(); var was: float = L.get("eaten", 0.0); var want := 1.0 - smoothstep(4.0, 7.2, far)
+	var k := move_toward(was, want, .035 if want > was else .012); L.eaten = k
+	if was < .5 and k >= .5 and (L.pos - me).length() < 26.0: went_out.emit(L.pos)
+	if k <= .02: return 1.0
+	return (1.0 - k) * (.25 + .75 * absf(sin(t * 17.0 + i * 2.0) * sin(t * 5.3 + i))) + .015
+signal went_out(p: Vector3)
+
 func step(d: float, player: Vector3) -> void:
+	var on_it: bool = it != null and it.mode != "off" and it.body.visible and power == "on"; var ic: Vector3 = it.position + Vector3(sin(it.rotation.y), 0, cos(it.rotation.y)) * 2.5 if on_it else Vector3(0, 0, -99); var to_it: Vector3 = it.position - player if on_it else Vector3.ONE; to_it.y = 0
+	var bk := Color.BLACK; var bd := Vector3.UP * .4; var bs := 0.0
 	t += d; eye = player; var here := plan.room(player)
 	for i in lamps.size():
 		var L: Dictionary = lamps[i]; var near = (L.pos - player).length_squared() < 330.0
 		var on: float = L.base * (1.0 - L.dead)
 		if power == "off": on = 0.0
+		if on_it or L.get("eaten", 0.0) > 0.0: on *= _dread(L, i, ic, player)
+		if on_it:      # όσες έχει πίσω του δυναμώνουν, για να φαίνεται το σχήμα του
+			var q: Vector3 = L.pos - player; q.y = 0; var past := q.dot(to_it.normalized()) - to_it.length()
+			if past > 2.0 and past < 16.0 and q.normalized().dot(to_it.normalized()) > .9: on = minf(on * 1.7, 1.7); var w := on / (1.0 + past * .15); bk += L.col * w * .5; bd += q.normalized() * w; bs += w
 		if L.flick and (fmod(t * 1.3 + i, 4.1) < .3 or fmod(t + i * 2.0, 7.0) < .12): on *= .12
 		var col: Color = L.col
 		if power == "red":
@@ -248,6 +265,7 @@ func step(d: float, player: Vector3) -> void:
 		if r in ["I", "D", "A"] and fmod(t * 1.1 + r.unicode_at(0), 5.3) < .16: on *= .2
 		for i in level.keys[r].size(): level.light(level.keys[r][i], (L.col if not (r == "K" and i == 1) else Color(1, .72, .42)) * on * ROOM[r])
 		L.light.visible = vis and on > .02; L.light.light_energy = on * 1.35; L.mat.albedo_color = L.col * maxf(on, .03); L.halo.albedo_color = L.col * on * .5; rooms[r].visible = vis
+	back = [bk, bd.normalized()]
 	level.flush(player, func(r): return here == r or doors[r].open > .02)
 	for r in doors:
 		var D: Dictionary = doors[r]

@@ -111,3 +111,12 @@ t=T(1.0); bg=np.zeros(t.size)
 for s,g in ((0,1),(.2,.75),(.37,.9)):
     q=T(.45); h=np.sin(2*np.pi*(78-40*q)*q)*np.exp(-q*11)*3+lp(R.normal(size=q.size),600)*np.exp(-q*18)*5+reson(np.where(q<.003,1.,0.),310,14)*9*np.exp(-q*8); i=int(s*SR); bg[i:i+h.size]+=h*g
 save('bang',np.tanh(echo(bg,tail=.8)),.97)
+# --- πτέρυγες: τόνος κλήσης από ακουστικά, ξύλο που τρίζει, αέρας, σταγόνες
+t=T(6.0); save('dial',loop((np.sin(2*np.pi*425*t)*.5+np.sin(2*np.pi*427.5*t)*.5)*(.6+.4*np.sin(2*np.pi*.33*t))*.5+bp(R.normal(size=t.size),500,2600)*.18),.22)
+t=T(1.7); f=np.cumsum(38+34*np.sin(np.pi*t/1.7)**2+R.normal(size=t.size)*6)/SR; cr=np.sign(np.sin(2*np.pi*f))*.5+R.normal(size=t.size)*.12; cr=reson(cr,410,90)+reson(cr,960,140)*.6+reson(cr,1750,240)*.25
+save('creak',echo(cr/np.abs(cr).max()*np.sin(np.pi*t/1.7)**1.5,tail=.4),.5)
+t=T(8.0); w=bp(R.normal(size=t.size),120,420)*(.5+.5*np.sin(2*np.pi*t/8.0-1.2))+reson(R.normal(size=t.size),310,26)*.08*(.5+.5*np.sin(2*np.pi*t*2/8.0)); save('wind',loop(w/np.abs(w).max(),.8),.4)
+t=T(7.0); w=lp(R.normal(size=t.size),220)*.05
+for a,f in ((.4,1150),(1.35,1420),(2.9,980),(3.8,1290),(5.2,1100),(5.35,1500),(6.3,1210)):
+    n=int(SR*.28); u=T(.28); i=int(a*SR); w[i:i+n]+=(np.sin(2*np.pi*(f+900*np.exp(-u*60))*u)*np.exp(-u*26))[:len(w[i:i+n])]*(.5+R.random()*.5)
+save('drip',loop(w),.45)

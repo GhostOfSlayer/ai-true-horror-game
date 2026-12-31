@@ -12,6 +12,7 @@ var story: Story
 var app: App
 var mic: Mic
 var scares: Scares
+var wings: Wings
 var cam: Camera3D
 var torch: SpotLight3D
 var face: OmniLight3D
@@ -50,6 +51,7 @@ var heart := 0.0
 var fear := 0.0
 var body_cd := 0.0
 var ring_next := 0.0
+var eyes := false               # η Χρύσα σου δείχνει το τέρας στον χάρτη
 var auto := true                # false: τα bots οδηγούν το step μόνα τους
 
 func _ready() -> void:
@@ -60,20 +62,21 @@ func _ready() -> void:
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	world = World.new(plan); add_child(world); sub = Subscriber.new(plan); add_child(sub); sfx = Sfx.new(); add_child(sfx); mic = Mic.new(); add_child(mic)
 	cam = Camera3D.new(); cam.fov = 70; cam.near = .05; cam.far = 60; add_child(cam); cam.make_current()
-	torch = SpotLight3D.new(); torch.light_color = Color(1, .95, .87); torch.light_energy = 3.4; torch.spot_range = 19; torch.spot_angle = 38; torch.spot_angle_attenuation = .42; torch.spot_attenuation = .95
+	torch = SpotLight3D.new(); torch.light_color = Color(1, .95, .87); torch.light_energy = 3.4; torch.spot_range = 19; torch.spot_angle = 48; torch.spot_angle_attenuation = 1.25; torch.spot_attenuation = .95
 	torch.shadow_enabled = true; torch.shadow_bias = .06; torch.position = Vector3(.2, -.2, .05); cam.add_child(torch)
 	face = OmniLight3D.new(); face.light_color = Color(1, .8, .7); face.omni_range = 1.7; face.light_energy = 0.0; face.position = Vector3(.45, .2, -.45); cam.add_child(face)
-	fill = OmniLight3D.new(); fill.light_color = Color(1, .9, .78); fill.omni_range = 3.2; fill.light_energy = .22; fill.light_specular = 0.0; cam.add_child(fill)
+	fill = OmniLight3D.new(); fill.light_color = Color(1, .9, .78); fill.omni_range = 6.5; fill.omni_attenuation = .8; fill.light_energy = .22; fill.position = Vector3(0, .1, -.9); fill.light_specular = 0.0; cam.add_child(fill)
 	var dust := CPUParticles3D.new(); dust.amount = 36; dust.lifetime = 7; dust.preprocess = 7; dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; dust.emission_box_extents = Vector3(2, 1.2, 2.5); dust.gravity = Vector3(0, -.01, 0); dust.initial_velocity_max = .06; dust.position = Vector3(0, 0, -2.6)
 	var qm := QuadMesh.new(); qm.size = Vector2(.011, .011); var dm := Kit.glow(Color(.5, .42, .32)); dm.albedo_texture = Kit.tex("halo"); dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; dm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; qm.material = dm; dust.mesh = qm; cam.add_child(dust)
+	wings = Wings.new(); wings.m = self; add_child(wings); wings.build()
 	scares = Scares.new(); scares.m = self; add_child(scares)
 	var cl := CanvasLayer.new(); add_child(cl); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
-	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .30 + ln * .22) * (1.0 - v), v * .86 + .04 + fear * .04 + ln * .28); }"
+	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nuniform float edge = .8;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .30 + ln * .22) * (1.0 - v), v * edge + .04 + fear * .04 + ln * .28); }"
 	fx = ShaderMaterial.new(); fx.shader = sh; r.material = fx; cl.add_child(r); hud = Hud.new(); hud.m = self; cl.add_child(hud); hud.pressed.connect(_pressed)
 	sub.stepped.connect(func(): sfx.at("step", sub.position, 1.5 if sub.speed > 2 else 1.0, 1.0, not plan.sees(sub.position, pos)))
 	sub.heard.connect(func(): sfx.at("listen", sub.position + Vector3(0, 2.4, 0), 2.0, .8); if noise_matters and hud.objective != "": hud.hint = "Σε άκουσε. Σταμάτα."; story.clear_hint(2.6))
-	sub.caught.connect(caught)
+	sub.caught.connect(caught); world.went_out.connect(func(p: Vector3): if state == "play": sfx.at("off", p + Vector3(0, 2.5, 0), 1.7, randf_range(.75, 1.0), not plan.sees(p, pos)))
 	var saved: Variant = read_safe("user://options.json")
 	if saved != null: merge_opt(saved)
 	if opt.lang == "": opt.lang = "el" if OS.get_locale_language() == "el" else "en"
@@ -90,7 +93,8 @@ func merge_opt(o: Dictionary) -> void:
 
 func apply_opt() -> void:
 	L10n.lang = "en" if opt.lang == "en" else "el"
-	env.tonemap_exposure = 1.25 * BRIGHT[opt.bright - 1].x; env.ambient_light_energy = .10 * BRIGHT[opt.bright - 1].y
+	var hand := not hud.desk      # οθόνη στο χέρι, συχνά με φως στο δωμάτιο: πιο ανοιχτές σκιές, λιγότερο μαύρο στις άκρες
+	env.tonemap_exposure = (1.5 if hand else 1.25) * BRIGHT[opt.bright - 1].x; env.ambient_light_energy = (.22 if hand else .10) * BRIGHT[opt.bright - 1].y; fx.set_shader_parameter("edge", .55 if hand else .80)
 	_graphics()
 	AudioServer.set_bus_volume_db(0, linear_to_db(opt.vol / 8.0)); AudioServer.set_bus_mute(0, opt.vol == 0)
 	for l in get_tree().get_nodes_in_group("tr"): l.text = L10n.t(l.get_meta("src"))
@@ -101,17 +105,18 @@ func _notification(what: int) -> void:
 	if hud == null: return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if hud.screen in ["map", "file"]: _pressed("close")
+		elif hud.screen == "tape": _pressed("map")
 		elif hud.screen == "play" and state == "play": _pressed("pause")
 		elif hud.screen == "pause": _pressed("resume")
 		elif hud.screen in MENUS or hud.screen == "chapters": _pressed("back")
 		elif hud.screen == "title": get_tree().quit()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and (OS.has_feature("web") or OS.has_feature("windows")) and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
-	elif what == NOTIFICATION_APPLICATION_PAUSED and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and (OS.has_feature("web") or OS.has_feature("windows")) and state == "play" and hud.screen in ["play", "map", "tape"]: _pressed("pause")
+	elif what == NOTIFICATION_APPLICATION_PAUSED and state == "play" and hud.screen in ["play", "map", "tape"]: _pressed("pause")
 
 ## Browser: αν γυρίσεις το κινητό όρθιο, η σελίδα ζητά να το ξαναγυρίσεις και το παιχνίδι περιμένει.
 func _turned() -> void:
 	var s := get_window().size
-	if not hud.desk and s.y > s.x and state == "play" and hud.screen in ["play", "map"]: _pressed("pause")
+	if not hud.desk and s.y > s.x and state == "play" and hud.screen in ["play", "map", "tape"]: _pressed("pause")
 
 # ---------------------------------------------------------------- ροή
 const CAUGHT := 7.2            # πόσο κρατάει το πιάσιμο αν δεν το παραλείψεις
@@ -146,27 +151,27 @@ func title() -> void:
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18)
 
-func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "read": [], "known": [], "base": [], "said": [], "quoted": [], "did": {}, "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
+func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "read": [], "tape": {}, "base": {}, "said": [], "quoted": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
 func reset() -> void:
 	scares.reset()
 	if story: story.queue_free(); story = null
 	for p in people: p.queue_free()
 	people.clear(); uses.clear(); sub.hide_away(); sub.auto_roam = true; sub.kill = true; sub.body.visible = true; sub.deaf = 0; sub.heat = 0; sub.help = help(); sfx.stop_loops(); mic.stop(); hud.clear(); hud.dark = 0; world.power = "on"; world.set_window("dark"); world.lift_glow(false)
-	for L in world.lamps: L.dead = 0.0
+	for L in world.lamps: L.dead = 0.0; L.eaten = 0.0
 	for r in world.room_lamps: world.room_lamps[r].on = 1.0
 	for d in Plan.DOORS: world.snap_door(d, false)
 	for k in Plan.GATES: world.set_gate(k, true, true)
 	for p in world.phones: p.ringing = 0.0; p.handset.position = World.HANDSET
 	var hs: Node3D = world.desk_phone.get_node("hs"); hs.visible = true; hs.rotation.z = PI / 2; world.desk_light.albedo_color = Color(.15, .02, .01)
 	world.torch_item.visible = true; world.key_item.visible = true; world.breaker.rotation.x = 0; world.plate.albedo_color = Color(.5, .12, .05)
-	goal = null; marked = ""; map_note = ""; phones_on = false; ring_cd = 0; noise_matters = false; has_torch = false; frozen = false; face.light_energy = 0; cam.h_offset = 0; cam.v_offset = 0; trail.clear(); still_for = 9; fear = 0
+	goal = null; marked = ""; map_note = ""; phones_on = false; ring_cd = 0; noise_matters = false; eyes = false; has_torch = false; frozen = false; face.light_energy = 0; cam.h_offset = 0; cam.v_offset = 0; trail.clear(); still_for = 9; fear = 0
 
 func begin(ck: String) -> void:
 	reset(); state = "play"; hud.screen = "play"; story = Story.new(); story.m = self; add_child(story); sfx.loop("room", .5); story.start(ck)
 
 func save(ck: String) -> void:
-	g.ck = ck; g.base = g.known.duplicate(); var far := Story.ORDER.find(ck)
+	g.ck = ck; g.base = g.tape.duplicate(true); var far := Story.ORDER.find(ck)
 	if far > int(opt.far): opt.far = far; _write_opt()
 	write_safe(SAVE, JSON.stringify(g))
 
@@ -174,7 +179,21 @@ func load_save() -> bool:
 	var o: Variant = read_safe(SAVE)
 	if not o is Dictionary or not o.has("ck") or not o.ck in Story.ORDER: return false
 	g = fresh(); g.merge(o, true); for k in ["p", "deaths", "stuck", "w", "first"]: g[k] = int(g[k])
+	if not o.has("tape"): _old_save(o)
 	return true
+
+## Αποθηκεύσεις ως την 3.4 κρατούσαν μόνο τρία μυστικά (known) και το χειρότερο που έγινε με το καθένα (did).
+func _old_save(o: Dictionary) -> void:
+	basics(Story.ORDER.find(o.ck)); var was: Array = o.get("known", []) if o.get("known") is Array else []; var d: Dictionary = o.get("did", {}) if o.get("did") is Dictionary else {}
+	for q in [["coffee", "Η Χρύσα πίνει τον καφέ της σκέτο.", "sarri"], ["apple", "Ένα μήλο.", "lines"], ["word", Data.WORDS[clampi(g.w, 0, 2)] + ".", "choose"]]: if q[0] in was: g.tape[q[0]] = {"s": q[1], "lie": false, "by": "me", "ck": q[2], "use": []}
+	for k in d: if g.tape.has(k) and Data.USES.has(d[k]): g.tape[k].use = [d[k]]
+	for k in ["known", "did", "files", "dark"]: g.erase(k)
+
+## Ό,τι έχει σίγουρα ακουστεί ως το κεφάλαιο i, για όποιον ξεκινά από τη μέση.
+func basics(i: int) -> void:
+	if i > 0:
+		g.tape.phrase = {"s": Data.P[clampi(g.p, 0, 2)], "lie": false, "by": "me", "ck": "start", "use": []}; g.tape.voice = {"s": "Εδώ κέντρο. Σας ακούω.", "lie": false, "by": "me", "ck": "start", "use": []}
+	if i > 1: g.tape.key = {"s": Data.L.s3t[1], "lie": false, "by": "sarri", "ck": "sarri", "use": []}
 
 ## Βοήθεια για όποιον κολλάει: 0 στα δύο πρώτα πιασίματα στο ίδιο κεφάλαιο, μετά ανεβαίνει ως το 4.
 func help() -> int: return clampi(int(g.get("stuck", 0)) - 1, 0, 4)
@@ -249,6 +268,8 @@ func _pressed(id: String) -> void:
 				if ct < TIP_AT: ct = TIP_AT - .001       # το πρώτο πάτημα πάει στη συμβουλή, δεν την προσπερνά
 				elif ct > TIP_AT + .6: hud.big = ""; ct = maxf(ct, CAUGHT)
 		"map": sfx.play("tap"); hud.release(); hud.screen = "map"
+		"tape": sfx.play("tap"); hud.tape_page = 0; hud.screen = "tape"
+		"tapes": sfx.play("tap"); hud.tape_page = (hud.tape_page + 1) % maxi(1, ceili(g.tape.size() / float(Hud.PER)))
 		"pause": hud.release(); hud.screen = "pause"
 		"resume", "close": sfx.play("tap"); hud.screen = "play"; hud.objective_t = 0
 		"quit": title()
@@ -281,7 +302,7 @@ func ask_new(i: int) -> void: sfx.play("tap"); hud.ask = "new"; hud.chapter = i;
 func new_shift(i: int) -> void:
 	sfx.play("relay"); mic.forget(); g = fresh()
 	if i < 0: app.count("new-game"); begin("start")
-	else: g.direct = true; begin(Story.ORDER[i])
+	else: g.direct = true; basics(i); begin(Story.ORDER[i])
 
 func ring_phone(i: int) -> void:
 	if ring_cd > 0 or not phones_on: sfx.play("relay"); return
@@ -340,8 +361,12 @@ func step(d: float) -> void:
 	for p in people:
 		var ds: float = (sub.position - p.position).length() if sub.mode != "off" and sub.body.visible and plan.sees(sub.position, p.position) else 99.0
 		p.scared = clampf((11.0 - ds) / 7.0, 0, 1); p.step(d, pos, trail, has_torch and torch.visible and aim(p.mask_pos()) < .3 and (p.position - pos).length() < 6); _make_way(p, d)
-	_ambient(d); world.step(d, pos)
+	_ambient(d); world.it = sub if state != "title" else null; world.step(d, pos); wings.step(d); sub.rim.set_shader_parameter("dir", world.back[1]); sub.rim.set_shader_parameter("col", _rim())
 	cam.position = Vector3(pos.x, EYE + sin(bob * 2) * .03, pos.z); cam.rotation = Vector3(pitch, yaw, sin(bob) * .006 + (roll if state == "caught" else 0.0))
+
+## Περίγραμμα του τέρατος: δυνατό από μακριά, σχεδόν τίποτα από κοντά όπου το βλέπει ο φακός.
+func _rim() -> Vector3:
+	var b: Color = world.back[0] + Color(.10, .11, .12); return Vector3(b.r, b.g, b.b) * lerpf(.10, .85, smoothstep(2.5, 11.0, (sub.position - pos).length()))
 
 func _control(d: float) -> void:
 	var k = (1.1 + opt.sens * .42) / maxf(hud.size.x, 1.0); yaw -= hud.look.x * k * 1.25; pitch = clampf(pitch - hud.look.y * k, -1.0, .9); hud.look = Vector2.ZERO
@@ -433,7 +458,7 @@ func _caught(d: float) -> void:
 	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; var said := L10n.t(death_line()); hud.big = "«%s»" % said; sfx.say("it", said, opt.voice)
 	if ct > TIP_AT and ct - d <= TIP_AT: hud.big_col = Hud.CREAM; hud.big = Data.tip(caught_by, int(g.stuck))
 	if ct > CAUGHT:
-		g.deaths += 1; g.stuck += 1; g.known = g.base.duplicate()
+		g.deaths += 1; g.stuck += 1; g.tape = g.base.duplicate(true)
 		save(g.ck); begin(g.ck)
 
 func _ambient(d: float) -> void:
@@ -441,6 +466,7 @@ func _ambient(d: float) -> void:
 	var near := clampf(1.0 - (ds - 1.5) / (13.0 if see else 9.0), 0, 1) if state != "title" else 0.0
 	fear = lerpf(fear, near, minf(1, d * 3)); hud.static_k = clampf(1.0 - (ds - 1.0) / 15.0, 0, 1); fx.set_shader_parameter("fear", fear if state != "caught" else 0.0); fx.set_shader_parameter("glitch", fear * .7 if near > .45 else 0.0)
 	if state != "title": sfx.loop("dread", fear * .75)
+	sfx.loop("room", .5 * (1.0 if see or state != "play" else smoothstep(7.0, 17.0, ds)))      # πριν το δεις, σωπαίνει ο όροφος
 	sfx.loop("line", maxf(0.0, hud.static_k - .15) * .28 if hud.show_line else 0.0)
 	if sub.mode != "off": sfx.loop("slither", 1.3 if not sub.way.is_empty() and sub.mode != "stand" else .001, sub.position)
 	elif sfx.loops.has("slither"): sfx.loops.slither.volume_db = -60
@@ -455,7 +481,8 @@ func _ambient(d: float) -> void:
 		var to: Vector3 = p.position - pos; if to.length() < 2.6 and fw.dot(to.normalized()) > .75: free = minf(free, lerpf(1.25, 2.9, smoothstep(.7, 2.6, to.length())))
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
-	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (3.4 - fear * .7) * torch_k * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
+	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
+	fill.light_energy = lerpf(.55, .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
 	var here := plan.room(pos)
 	for a in [["water", "W", Vector2(4, 12), 1.5], ["washer", "L", Vector2(2, 1), 1.0], ["generator", "G", Vector2(14, 8), 1.2]]:
 		var on: bool = state == "play" and (a[0] != "generator" or world.power != "off") and (a[0] != "washer" or world.power == "on"); var p := Vector3(a[2].x, .5, a[2].y) * Vector3(Plan.C, 1, Plan.C); var dist := (p - pos).length()
