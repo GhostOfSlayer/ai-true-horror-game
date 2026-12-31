@@ -43,6 +43,7 @@ var has_torch := false
 var frozen := false
 var t := 0.0
 var caught_by := ""
+var grab_room := 2.0            # από πόσο μακριά χωράει να ορμήσει χωρίς να βγει από τοίχο
 var ct := 0.0                   # χρόνος μέσα στο caught
 var roll := 0.0                 # γέρσιμο της κάμερας όσο σε κρατάει
 var blink := 0.0
@@ -156,7 +157,7 @@ func title() -> void:
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18); sfx.music("title")
 
-func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "read": [], "tape": {}, "base": {}, "said": [], "quoted": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
+func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "read": [], "tape": {}, "base": {}, "past": {}, "said": [], "quoted": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
 func reset() -> void:
 	scares.reset()
@@ -206,7 +207,7 @@ func help() -> int: return clampi(int(g.get("stuck", 0)) - 1, 0, 4)
 ## how: πώς σε έπιασε, για να ταιριάζει η συμβουλή.
 func caught(how := "") -> void:
 	if state != "play" or frozen: return
-	caught_by = how if how != "" else sub.mode
+	caught_by = how if how != "" else "lift" if story.chapter == "choose" else sub.mode
 	roll = 0.0
 	scares.stop(); sfx.music("", .1); _face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", .3); sfx.play("sting", .3, 1.35)
 	if opt.calm: buzz(500)
@@ -228,20 +229,21 @@ func death_line() -> String:
 
 ## Πόσο ελεύθερος χώρος υπάρχει μπροστά, ως 2 μέτρα.
 func _free(a: float) -> float:
-	var dir := Vector3(-sin(a), 0, -cos(a))
+	var dir := Vector3(-sin(a), 0, -cos(a)); var side := Vector3(-dir.z, 0, dir.x)
 	for i in range(1, 21):
-		var q := pos + dir * i * .1
-		if plan.collide(q, .2).distance_to(q) > .01: return (i - 1) * .1
+		for s: float in [0.0, .35, -.35]:       # χωράει και η χοάνη του, όχι μόνο η μέση του
+			var q := pos + dir * i * .1 + side * s
+			if plan.collide(q, .12).distance_to(q) > .01: return (i - 1) * .1
 	return 2.0
 
 ## Κοντά σε τοίχο το τέρας θα έβγαινε πίσω του: γυρίζεις πρώτα εκεί που έχει χώρο.
 func _face_room() -> void:
 	var best := yaw; var room := 0.0
-	for off: float in [0.0, PI / 2, -PI / 2, PI]:
+	for off: float in [0.0, PI / 4, -PI / 4, PI / 2, -PI / 2, PI * .75, -PI * .75, PI]:
 		var f := _free(yaw + off)
 		if f > room + .05: room = f; best = yaw + off
 		if room >= 1.6: break
-	yaw = best
+	yaw = best; grab_room = clampf(room, .7, 2.0)
 
 func ending(pages: Array, n := 0) -> void:
 	if n > 0: app.count("ending-%d" % n)
@@ -431,7 +433,9 @@ func _use(d: float) -> void:
 		if u.pos == null: best = u; break
 		var to: Vector3 = u.pos - pos; to.y = 0
 		if to.length() > u.r or (plan.cell(u.pos) != plan.cell(pos) and not plan.sees(pos, u.pos) and not u.has("door")): continue
-		var a := aim(Vector3(u.pos.x, u.y, u.pos.z)); if a > .75 and to.length() > .5: continue
+		var a := aim(Vector3(u.pos.x, u.y, u.pos.z))
+		if to.length() < 1.3: a = minf(a, absf(Vector2(-sin(yaw), -cos(yaw)).angle_to(Vector2(to.x, to.z))))      # από κοντά, ό,τι είναι χαμηλά δεν θέλει να σκύψεις
+		if a > .75 and to.length() > .5: continue
 		if a + to.length() * .2 < bs: bs = a + to.length() * .2; best = u
 	hud.use_label = best.label if best != null else ""; hud.use_hold = best.hold if best != null else 0.0
 	if best == null: hud.use_prog = 0; return
@@ -458,11 +462,21 @@ func _warn() -> void:
 	if state != "play" or help() < 1 or not noise_matters or vel < .1 or hud.hint != "" or not sub.mode in ["roam", "hunt", "listen"]: return
 	if (sub.position - pos).length() < 7.5 and plan.sees(sub.position, pos): story.hint("Σταμάτα. Μην κουνηθείς.", 1.5)
 
+## Σε έπιασε: η ιστορία γυρίζει πίσω, αλλά ό,τι έκανε με τα λόγια σου έγινε. Το «Όσα του έμαθες» το θυμάται.
+func _remember() -> void:
+	for k in g.tape: g.past["%s|%s" % [k, g.tape[k].s]] = g.tape[k].use.duplicate()
+	g.tape = g.base.duplicate(true)
+	for k in g.tape: g.tape[k].use = done_with(k, g.tape[k].s, g.tape[k].use)
+func done_with(k: String, said: String, use := []) -> Array:
+	var o: Array = use.duplicate()
+	for u in g.past.get("%s|%s" % [k, said], []): if not u in o: o.append(u)
+	return o
+
 func _caught(d: float) -> void:
 	ct += d; var fw := Vector3(-sin(yaw), 0, -cos(yaw)); var wild: bool = not opt.calm
 	var v: int = int(g.deaths) % ANGLES.size(); var tilt: float = ANGLES[v][0]; roll = ANGLES[v][1] * minf(1.0, ct / .15)
 	# ορμάει πάνω σου: από τα δύο μέτρα στα μούτρα σου σε ένα πέμπτο του δευτερολέπτου
-	var far: float = lerpf(2.0, .5, minf(1.0, pow(ct / .2, 2))) - maxf(0.0, ct - .2) * .08 if wild else maxf(1.02, 1.5 - ct * 1.4)
+	var far: float = lerpf(grab_room, .5, minf(1.0, pow(ct / .2, 2))) - maxf(0.0, ct - .2) * .08 if wild else minf(grab_room, maxf(1.02, 1.5 - ct * 1.4))
 	sub.position = Vector3(pos.x, EYE - 2.33, pos.z) + fw * far; sub.rotation.y = atan2(-fw.x, -fw.z); sub.bend = 0; sub.t += d * (2.5 if wild else 1.0); sub.grab = true; sub._pose(d, 0)
 	if wild or tilt != 0.0:       # το κεφάλι του εκεί που κοιτάς, όποια στάση κι αν έχει
 		var head: Vector3 = sub.sk.global_transform * sub.sk.get_bone_global_pose(sub.sk.find_bone("head")).origin
@@ -474,7 +488,7 @@ func _caught(d: float) -> void:
 	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; var said := L10n.t(death_line()); hud.big = "«%s»" % said; sfx.say("it", said, opt.voice)
 	if ct > TIP_AT and ct - d <= TIP_AT: hud.big_col = Hud.CREAM; hud.big = Data.tip(caught_by, int(g.stuck))
 	if ct > CAUGHT:
-		g.deaths += 1; g.stuck += 1; g.tape = g.base.duplicate(true)
+		g.deaths += 1; g.stuck += 1; _remember()
 		save(g.ck); begin(g.ck)
 
 func _ambient(d: float) -> void:

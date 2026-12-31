@@ -216,7 +216,7 @@ func set_window(k: String) -> void:
 
 ## Ένα κόκκινο φως ασφαλείας πάνω από το ασανσέρ, για την τελευταία σκηνή.
 func lift_glow(on: bool) -> void:
-	ward_lamp.position = Vector3(9 * C, 2.2, 13.65 * C); ward_lamp.light_color = Color(1, .3, .16); ward_lamp.light_energy = 2.2 if on else 0.0; ward_lamp.omni_range = 4.0
+	ward_lamp.position = Vector3(9 * C, 2.1, 13.3 * C); ward_lamp.light_color = Color(1, .47, .3); ward_lamp.light_energy = 7.5 if on else 0.0; ward_lamp.omni_range = 5.0
 
 func ring(i: int, secs := 9.0) -> void: phones[i].ringing = secs
 

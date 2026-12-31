@@ -28,6 +28,7 @@ var tall := false
 var rise := 9.0                # πόσο έχει προχωρήσει η εναλλαγή από τα τέσσερα στα δύο (0..1)
 var crawl_k := 0.0
 var near := 99.0               # απόσταση από τον παίκτη
+var arms_back := false
 var grab := false              # στο πιάσιμο: χέρια γύρω από το πρόσωπό σου
 var body: Node3D
 var cord := MultiMesh.new()
@@ -255,6 +256,9 @@ func _pose(d: float, v: float) -> void:
 	if grab: root = Person.sample(clips.grab, fposmod(t / clips.grab.len, 1.0), nb, pose)
 	else: _weight(d, v)
 	for i in nb: sk.set_bone_pose_rotation(i, pose[i])
+	if grab or arms_back:      # μούρη με μούρη τα χέρια μένουν δίπλα στο κεφάλι του: αλλιώς περνούν μέσα από την κάμερα και κόβονται
+		var back := smoothstep(1.3, .55, near) if grab else 0.0; arms_back = grab
+		for q in ["armL", "armR"]: var i: int = bone[q]; sk.set_bone_pose_position(i, rest[i] - rest[int(H.up[i])] + Vector3(.10 if q == "armL" else -.10, .02, -.42) * back)
 	sk.set_bone_pose_position(0, rest[0] + root); sk.set_bone_pose_scale(bone.head, Vector3.ONE * (1.0 if grab else lerpf(1.0, 1.3, smoothstep(3.5, 9.0, near))))
 	# το λαμπάκι: αργός σφυγμός όσο γυρνάει, σταθερό και δυνατό όταν σε ακούει
 	var on := 1.0 if mode in ["listen", "hunt", "final"] or rear < 2.0 else .35 + .45 * pow(maxf(0.0, sin(t * 2.1)), 3.0)

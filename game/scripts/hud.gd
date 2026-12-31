@@ -183,6 +183,7 @@ func _key(e: InputEventKey) -> void:
 		else: pressed.emit("close")
 	elif k in [ctl.key("skip"), KEY_ENTER, KEY_KP_ENTER]:
 		if m.state == "caught": pressed.emit("again")
+		elif screen in ["title", "warn"]: pressed.emit("go" if screen == "warn" else "continue" if m.has_save() else "new")
 		elif screen == "end":
 			for h in hot: if h[1] == "page": pressed.emit("page"); break
 		elif screen == "play" and line != "" and choices.is_empty(): pressed.emit("skip")
@@ -312,7 +313,7 @@ func _play() -> void:
 		if buzz: r.position += Vector2(randf_range(-6, 6), randf_range(-4, 4))
 		draw_rect(r, Color(CREAM, .95)); if use_prog > 0: draw_rect(Rect2(r.position, Vector2(r.size.x * use_prog, r.size.y)), Color(RED, .9))
 		txt(label, Vector2(r.position.x, r.get_center().y + 16), 46, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, null, false)
-		if use_hold > 0: txt("κράτα το πατημένο", Vector2(r.position.x, r.position.y - 16), 32, CREAM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if use_hold > 0: var hw := maxf(r.size.x, sofia.get_string_size(L10n.t("κράτα το πατημένο"), HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x + 12); txt("κράτα το πατημένο", Vector2(minf(r.get_center().x - hw / 2, size.x - 24 - hw), r.position.y - 16), 32, CREAM, HORIZONTAL_ALIGNMENT_CENTER, hw)
 		hot.append([r.grow(24), "use"])
 	if desk and not pad and m.state == "play" and choices.is_empty() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: txt("Κάνε κλικ για να κοιτάς με το ποντίκι", Vector2(size.x / 2, size.y * .56), 34, Color(CREAM, .8), HORIZONTAL_ALIGNMENT_CENTER)
 	if rec: _rec()
@@ -419,7 +420,7 @@ func _map() -> void:
 	draw_multiline_string(sofia, Vector2(rx, 268), L10n.t(m.map_note if m.map_note != "" else objective), HORIZONTAL_ALIGNMENT_LEFT, w, int(40 * minf(scale_k, 1.1)), -1, Color(1, .75, .45))
 	draw_multiline_string(sofia, Vector2(rx, 420), L10n.t("Πάτα ένα δωμάτιο και το βέλος σε οδηγεί εκεί.") + ("\n" + L10n.t("Πάτα ένα κόκκινο τηλέφωνο για να χτυπήσει.") if m.phones_on else ""), HORIZONTAL_ALIGNMENT_LEFT, w, 34, -1, Color(CREAM, .85))
 	if m.phones_on and m.ring_cd > 0: txt(L10n.t("Η γραμμή ελευθερώνεται σε %d") % ceili(m.ring_cd), Vector2(rx, 560), 30, Color(CREAM, .7))
-	if m.eyes: txt("Το κόκκινο μάτι είναι αυτό.", Vector2(rx, 620), 34, RED)
+	if m.eyes: txt("Το κόκκινο μάτι είναι αυτό." if m.sub.mode != "off" else "Τώρα δεν το πιάνει καμία κάμερα.", Vector2(rx, 620), 34, RED)
 
 ## «Τι άκουσε»: κάθε πράγμα που ειπώθηκε σε γραμμή, πού, αν ήταν ψέμα, και τι έχει κάνει με αυτό ως τώρα.
 const PER := 5
@@ -447,6 +448,7 @@ func _fit(s: String, p: Vector2, px: int, w: float, col: Color, rows := 1) -> vo
 func _file() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, .8)); var r := Rect2(size.x / 2 - 520, 26, 1040, size.y - 52); draw_rect(r, Color("cdbf9d")); draw_rect(Rect2(r.position, Vector2(12, r.size.y)), Color("8f2a1c"))
 	var body := L10n.t(file_text); var px := int(29 * minf(scale_k, 1.1))
+	while px > 20 and mono.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 940: px -= 1      # οι γραμμές σπάνε μόνο εκεί που τις έκοψε όποιος το έγραψε
 	while px > 20 and mono.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, 940, px).y > r.size.y - 132: px -= 1     # να μη φτάνει στη σημείωση
 	draw_multiline_string(mono, r.position + Vector2(56, 62), body, HORIZONTAL_ALIGNMENT_LEFT, 940, px, -1, INK); txt(file_note, r.position + Vector2(56, r.size.y - 46), 42, Color("7a1f16"), HORIZONTAL_ALIGNMENT_LEFT, -1, hand, false)
 	btn("close", Rect2(r.end.x + 20, r.position.y, 220, 110), "Κλείσε", 46, CREAM, INK)

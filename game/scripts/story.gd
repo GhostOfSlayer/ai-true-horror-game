@@ -119,7 +119,7 @@ func knows(k: String) -> bool: return m.g.tape.has(k) and not m.g.tape[k].lie
 func lied(k: String) -> bool: return m.g.tape.has(k) and m.g.tape[k].lie
 ## Ειπώθηκε σε γραμμή. by: ποιος το είπε.
 func tell(k: String, said_: String, lie := false, by := "me") -> void:
-	if not m.g.tape.has(k): m.g.tape[k] = {"s": said_, "lie": lie, "by": by, "ck": chapter, "use": []}; m.hud.tape_new = true
+	if not m.g.tape.has(k): m.g.tape[k] = {"s": said_, "lie": lie, "by": by, "ck": chapter, "use": m.done_with(k, said_)}; m.hud.tape_new = true
 	m.sfx.play("relay", .8, .5); hint("Ακούστηκε στη γραμμή. Το πιστεύει." if lie else "Ακούστηκε στη γραμμή.", 2.6)
 
 ## Ερώτηση πάνω σε γραμμή. Επιστρέφει το είδος της απάντησης (Data.ASK). Το save κρατάει μόνο ό,τι ειπώθηκε.
@@ -776,7 +776,7 @@ func ch_run() -> void:
 	for p in m.people.duplicate(): if p.get_meta("cord"): m.drop(p)
 	if fresh_ck: stand(16, 7.3, -PI / 2)
 	var w: Person = m.add_person("maria", false, P(15.4, 7.0), PI / 2); var stop := P(14.6, 14) if way == "east" else P(9, 12.4); obj("Τρέχα στο ασανσέρ.", P(9, 14) if ready else stop); m.phones_on = false; talk("w3b" if fresh_ck else "w3", w); follow(w); w.position = P(15.4, 7.0)
-	var n := 0.0; var calls := 0.0; var fooled := 0.0
+	var n := 0.0; var calls := 0.0; var fooled := 0.0; var began := now
 	if claim != "" and claim != way: did("exit", "gate"); fooled = now + 6.5; m.sub.place(P(17, 13) if claim == "east" else P(9, 11.2), "script", 0); _bang(P(14.5, 14) if claim == "east" else P(9, 12.5), fooled)      # χτυπάει το ρολό που του είπες
 	else:
 		if claim != "": did("exit", "ahead")
@@ -785,9 +785,17 @@ func ch_run() -> void:
 	while m.pos.x > 13.3 * C or m.pos.z < 13 * C:
 		n -= dt; calls -= dt
 		if not ready and far(stop) < 7.5: ready = true; gate(way, true); m.goal = P(9, 14)
-		if n <= 0 and now > fooled: n = .25; var gap: float = m.plan.dist(m.sub.position, m.pos); m.sub.go(Plan.pos(m.plan.corridor_of(m.pos)) if m.plan.room(m.pos) != "." else m.pos, 3.8 if gap > 9 else 2.72 if gap > 3.5 else 2.55, "final")
+		if n <= 0 and now > fooled: n = .25; var gap: float = m.plan.dist(m.sub.position, m.pos); _after(now - began > 9.0, 3.8 if gap > 9 else 2.72 if gap > 3.5 else 2.55)
 		if calls <= 0 and now > fooled: calls = 5.5; murmur(m.sub.position + Vector3(0, 2.3, 0))
 		await tick
+
+## Στο κυνηγητό κανένα δωμάτιο δεν σε κρύβει: μπαίνει από την πόρτα, και βγαίνει από την πόρτα.
+func _after(enter: bool, sp: float) -> void:
+	if not enter and m.plan.room(m.pos) != "." and m.plan.room(m.sub.position) == ".": m.sub.go(Plan.pos(m.plan.corridor_of(m.pos)), sp, "final"); return      # στην αρχή περιμένει έξω
+	if m.plan.room(m.pos) == "." and m.plan.room(m.sub.position) == ".": m.sub.go(m.pos, sp, "final"); return
+	var way := []; var cells: PackedVector2Array = m.plan.path(Plan.cell(m.sub.position), Plan.cell(m.pos))
+	for i in range(1, cells.size() - 1): way.append(Vector3(cells[i].x * C, 0, cells[i].y * C))
+	way.append(Vector3(m.pos.x, 0, m.pos.z)); m.sub.mode = "final"; m.sub.speed = sp; m.sub.target = m.pos; m.sub.way = way
 
 func _bang(p: Vector3, end: float) -> void:
 	while now < end and chapter == "run": m.sfx.at("bang", p + Vector3(0, 1.4, 0), 3.2, randf_range(.8, 1.0)); m.buzz(60); await wait(.9)
@@ -805,14 +813,16 @@ func ch_choose() -> void:
 	var real: Person = a if not a.copy else b; var fake: Person = b if real == a else a; m.world.room_lamps.E.on = 1.0
 	obj("Δύο Χρύσες στο ασανσέρ. Πλησίασε.", P(9, 13.8)); await until(func(): return far(P(9, 14.2)) < 3.4); obj(""); await _stage()
 	var nm := {real: "Η ΜΙΑ ΧΡΥΣΑ", fake: "Η ΑΛΛΗ ΧΡΥΣΑ"}; var pair := [real, fake]; if randf() < .5: pair.reverse()
-	for p in pair: _spot(p); await talk("w5" if p == real else "f5", p, "ΧΡΥΣΑ, ΑΡΙΣΤΕΡΑ" if p == a else "ΧΡΥΣΑ, ΔΕΞΙΑ")
-	# μία από τις τέσσερις ερωτήσεις έχει απάντηση που ακούστηκε σε γραμμή. Οι άλλες ξεχωρίζουν μόνο αν θυμάσαι, και μόνο αν δεν τις πρόδωσες εσύ.
+	var first := ["w5", "f5"]; first.shuffle()      # ποια λέει τι είναι τύχη: η πρώτη φράση δεν προδίδει καμία
+	for i in 2: _spot(pair[i]); await talk(first[i], pair[i], "ΧΡΥΣΑ, ΑΡΙΣΤΕΡΑ" if pair[i] == a else "ΧΡΥΣΑ, ΔΕΞΙΑ")
+	# κρίνεται από όσα είπες: ό,τι ακούστηκε στη γραμμή το απαντούν και οι δύο. Ερώτηση που δεν μπορεί να έχει ακούσει υπάρχει μόνο αν δεν του έμαθες κανένα μυστικό της Χρύσας.
+	var gave := ["fear", "coffee", "word"].filter(func(k): return knows(k)); m.app.note("final %s" % str(gave))
 	var say_f := {"a": "f6a" if knows("fear") else "f6al" if lied("fear") else "f6ax", "b": "f6b", "c": "f6ck" if knows("coffee") else "f6cy" if lied("coffee") else ["f6cx", "f6cy"].pick_random(), "d": ["f6dx", "f6dy"].pick_random(), "e": "w6e" if knows("word") else "f6ex" if lied("word") else ["f6ex", "f6ey"].pick_random()}
-	var qs := [[["Τι δεν έχεις πει σε κανέναν;", "a"], ["Τι μου είπες να θυμάμαι;", "b"]].pick_random(), ["Πώς πίνεις τον καφέ σου;", "c"], ["Τι μου είπες όταν με είδες;", "d"], ["Ποια είναι η λέξη μας;", "e"]]; qs.shuffle()
+	var qs := [["Τι δεν έχεις πει σε κανέναν;", "a"], ["Πώς πίνεις τον καφέ σου;", "c"], ["Ποια είναι η λέξη μας;", "e"], ["Τι μου είπες όταν με είδες;", "d"] if gave.is_empty() else ["Τι μου είπες να θυμάμαι;", "b"]]; qs.shuffle()
 	hint("Κρατούν και οι δύο την ανάσα τους. Καμία δεν φοράει κάρτα.", 4.0); await wait(1.2)
-	var many := 3 if knows("word") else 2      # της είπες τη λέξη στη γραμμή: κρατάει την πόρτα παραπάνω, αλλά την ξέρει κι εκείνο
+	var many := 2 + int(knows("word")) - int(knows("fear") and knows("coffee"))      # της είπες τη λέξη στη γραμμή: κρατάει την πόρτα παραπάνω, αλλά την ξέρει κι εκείνο. Του έμαθες και τα δύο μυστικά της: μία λιγότερη
 	for i in many:
-		hint("Μία ακόμα." if i == many - 1 else "Τρεις ερωτήσεις." if many == 3 and i == 0 else "Δύο ερωτήσεις."); var c := maxi(0, await choose(qs.map(func(q): return q[0]))); hint(""); var q: Array = qs[c]; qs.remove_at(c); await me(q[0]); pair.shuffle()
+		hint("Μία ερώτηση. Ξέρει ήδη πολλά." if many == 1 else "Μία ακόμα." if i == many - 1 else "Τρεις ερωτήσεις." if many == 3 and i == 0 else "Δύο ερωτήσεις."); var c := maxi(0, await choose(qs.map(func(q): return q[0]))); hint(""); var q: Array = qs[c]; qs.remove_at(c); await me(q[0]); pair.shuffle()
 		var kk: String = {"a": "fear", "c": "coffee", "e": "word"}.get(q[1], "")
 		if kk != "": did(kk, "lie" if lied(kk) else "maria")
 		for p in pair: _spot(p); await talk("w6" + q[1] if p == real else say_f[q[1]], p, "ΧΡΥΣΑ, ΑΡΙΣΤΕΡΑ" if p == a else "ΧΡΥΣΑ, ΔΕΞΙΑ")
@@ -825,7 +835,7 @@ func ch_choose() -> void:
 
 ## Η σκηνή στήνεται μόνη της: ο παίκτης έρχεται απέναντι και βλέπει και τις δύο.
 func _stage() -> void:
-	m.frozen = true; m.hud.release(); var to := P(9, 13.0); var end := now + 5.0
+	m.frozen = true; m.hud.release(); var to := P(9, 13.35); var end := now + 5.0
 	while now < end and (absf(m.pos.x - to.x) > .06 or absf(m.pos.z - to.z) > .06 or absf(angle_difference(m.yaw, PI)) > .03):
 		if absf(m.pos.x - to.x) > .06: m.pos.x = move_toward(m.pos.x, to.x, dt * 2.2)
 		else: m.pos.z = move_toward(m.pos.z, to.z, dt * 2.0)
