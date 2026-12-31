@@ -1,8 +1,8 @@
 class_name App
 extends Node
 ## Ό,τι δεν είναι παιχνίδι: ρυθμίσεις, αντίγραφο προόδου, ενημέρωση, σχόλια, μέτρηση.
-const VERSION := "3.4"
-const CODE := 19
+const VERSION := "4.0"
+const CODE := 20
 const REPO := "https://github.com/GhostOfSlayer/ai-true-horror-game"
 const PLAY := "https://ghostofslayer.github.io/ai-true-horror-game/play/"
 const UPDATE_URL := "https://raw.githubusercontent.com/GhostOfSlayer/ai-true-horror-game/main/version.json"
@@ -13,6 +13,8 @@ const FORM_DETAILS := ""       # entry.NNN της ερώτησης «Στοιχ�
 ## Κωδικός site στο GoatCounter. Άδειος: καμία μέτρηση.
 const STATS := ""
 const BACKUP := "SYN1."
+## Δοκιμαστικό build που τελειώνει μετά το 5ο κεφάλαιο (tools/build_test.sh). Στα bots: όρισμα part5.
+static func part() -> int: return 5 if OS.has_feature("part5") or "part5" in OS.get_cmdline_user_args() else 0
 
 var m: Node
 var update_msg := ""
@@ -125,7 +127,7 @@ func _download_pack() -> void:
 ## Online: κατεβάζει πρώτα όλα τα νέα αρχεία, μετά τα βάζει στην cache του browser και ξαναφορτώνει.
 func _update_web() -> void:
 	busy = true; update_msg = "Κατεβαίνει…"
-	JavaScriptBridge.eval(WEB_UPDATE % JSON.stringify(str(latest.sha256)))
+	JavaScriptBridge.eval(WEB_UPDATE % JSON.stringify({"index.pck": str(latest.sha256), "mobile.pck": str(latest.get("mobile_sha256", ""))}))
 
 func _process(_d: float) -> void:
 	if busy and OS.has_feature("web") and str(JavaScriptBridge.eval("window.synUpd || ''")) == "fail":
@@ -136,10 +138,12 @@ const WEB_UPDATE := """(async () => { window.synUpd = 'busy'; try {
 	const sw = await (await get('index.service.worker.js')).text();
 	const name = /CACHE_PREFIX = '([^']*)'/.exec(sw)[1] + /CACHE_VERSION = '([^']*)'/.exec(sw)[1];
 	const files = ['CACHED_FILES', 'CACHEABLE_FILES'].flatMap(k => JSON.parse(new RegExp(k + ' = (\\\\[.*?\\\\])').exec(sw)[1]));
+	const sha = %s, mine = !matchMedia('(pointer: fine)').matches && files.includes('mobile.pck') ? 'mobile.pck' : 'index.pck';
 	const got = [];
 	for (const f of files) {
+		if (f.endsWith('.pck') && f !== mine) continue;
 		const r = await get(f), body = await r.arrayBuffer();
-		if (f === 'index.pck') { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', body)); if (Array.from(h, b => b.toString(16).padStart(2, '0')).join('') !== %s) throw 'sha'; }
+		if (f === mine) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', body)); if (Array.from(h, b => b.toString(16).padStart(2, '0')).join('') !== sha[mine]) throw 'sha'; }
 		got.push([f, new Response(body, {status: 200, headers: r.headers})]);
 	}
 	const cache = await caches.open(name);

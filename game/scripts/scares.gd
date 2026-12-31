@@ -123,11 +123,11 @@ func _run(d: float) -> void:
 				vel = -vel * .28 if bounces < 3 else 0.0
 				if bounces >= 3: kind = ""
 		"lamp":
-			if flash: flash.light_energy = 6.0 * maxf(0.0, 1.0 - t / .25) * (1.0 if fmod(t, .09) < .06 else .2)
+			if flash: flash.light_energy = 6.0 * maxf(0.0, 1.0 - t / .25) * (.35 if not m.opt.flash else 1.0 if fmod(t, .09) < .06 else .2)
 			if t > 1.3: flash.queue_free(); flash = null; kind = ""
 		"door":
 			if door != "" and t < .7: m.world.doors[door].pivot.rotation.y = absf(sin(t * 34.0)) * .09 * (1.0 - t / .7)
 			elif t >= .7: stop()
 		"figure":
 			ghost.step(d, m.pos, 0.0, 9.0)
-			if t > 1.1 or ghost.position.distance_to(m.pos) < 3.2: m.blink = .3; m.sfx.play("off", .9); ghost.hide_away(); kind = ""
+			if t > 1.1 or ghost.position.distance_to(m.pos) < 3.2: m.blink = .3 if m.opt.flash else 0.0; m.sfx.play("off", .9); ghost.hide_away(); kind = ""

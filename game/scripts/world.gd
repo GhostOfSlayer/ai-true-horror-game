@@ -36,7 +36,16 @@ func _ready() -> void:
 	for r in Plan.ROOMS: 
 		rooms[r] = Node3D.new(); add_child(rooms[r])
 	_office(); _pumps(); _laundry(); _infirmary(); _dorms(); _archive(); _generator(); _lift()
+	_papers()
 	for r in rooms: _layer(rooms[r], LAYER[r])
+
+## Οι φάκελοι που δεν είναι ήδη πάνω σε κάποιο γραφείο: ντοσιέ με κλιπ, κρεμασμένα στον τοίχο ή ακουμπισμένα.
+func _papers() -> void:
+	for q in [["K", P(12, 11) + Vector3(-.12, .815, -.5), Vector3(-PI / 2, .25, 0)], ["W", P(3, 13.5) + Vector3(0, 1.5, -.03), Vector3(0, PI, .04)], ["L", P(4.6, 3.5) + Vector3(0, 1.5, -.03), Vector3(0, PI, -.05)], ["D", P(13.4, .5) + Vector3(0, 1.5, .03), Vector3(0, 0, .03)]]:
+		var n := Node3D.new(); n.position = q[1]; n.rotation = q[2]; rooms[q[0]].add_child(n)
+		Kit.box(Vector3(.25, .35, .012), Vector3.ZERO, Kit.mat("", .8, Color(.20, .11, .06)), n); Kit.box(Vector3(.215, .30, .004), Vector3(0, -.012, .008), Kit.mat("", .95, Color(.80, .74, .60)), n)
+		Kit.box(Vector3(.10, .03, .02), Vector3(0, .155, .012), Kit.mat("", .35, Color(.45, .45, .46), .8), n); Kit.box(Vector3(.05, .05, .001), Vector3(.06, -.12, .0105), Kit.mat("", .9, Color(.55, .10, .07)), n)
+		for i in 7: Kit.box(Vector3(.17 - .05 * float(i % 3 == 2), .005, .001), Vector3(-.01 - .025 * float(i % 3 == 2), .09 - i * .025, .0105), Kit.mat("", .9, Color(.16, .13, .11)), n)
 
 func _layer(n: Node, l: int) -> void:
 	if n is VisualInstance3D and not n is Light3D: n.layers = l
@@ -170,8 +179,7 @@ func _laundry() -> void:
 		for k in 5:
 			if (row == 0 and k == 2) or (row == 1 and k == 4) or (row == 2 and k == 1): continue
 			var c := P(.95 + k * .96, 3.0 - row * .62) + Vector3(.1 * (row % 2), 0, -.15); solid(c, 1.75, .06)
-			for x in Level.thing("sheet%d" % ((row * 5 + k * 3) % 4), n, c + Vector3(0, 1.35, 0)).get_children():
-				if x.material_override == Level.dyn("sheet"): x.set_instance_shader_parameter("off", Vector2(row * .37 + k * .23, 0))
+			Level.thing("sheet%d" % ((row * 5 + k * 3) % 4), n, c + Vector3(0, 1.35, 0))
 		Kit.cyl(.008, 5 * C, P(3, 3.0 - row * .62) + Vector3(0, 2.33, -.15), dark, n, Vector3(0, 0, PI / 2), 5)
 	_room_lamp("L", P(3, 2), Color(1, .86, .62), .75, 9.0)
 
@@ -208,21 +216,41 @@ func set_window(k: String) -> void:
 
 ## Ένα κόκκινο φως ασφαλείας πάνω από το ασανσέρ, για την τελευταία σκηνή.
 func lift_glow(on: bool) -> void:
-	ward_lamp.position = Vector3(9 * C, 2.2, 13.65 * C); ward_lamp.light_color = Color(1, .3, .16); ward_lamp.light_energy = 2.2 if on else 0.0; ward_lamp.omni_range = 4.0
+	ward_lamp.position = Vector3(9 * C, 2.1, 13.3 * C); ward_lamp.light_color = Color(1, .47, .3); ward_lamp.light_energy = 7.5 if on else 0.0; ward_lamp.omni_range = 5.0
 
 func ring(i: int, secs := 9.0) -> void: phones[i].ringing = secs
 
 # ---------------------------------------------------------------- κάθε καρέ
+var it: Subscriber                # ποιος σβήνει τις λάμπες γύρω του
+var back := [Color.BLACK, Vector3.UP]      # το φως που έχει πίσω του, όπως το βλέπεις
+
+## Οι λάμπες σβήνουν λίγο πριν φτάσει και ξανανάβουν αφού περάσει. Πόσο ανάβει η λάμπα L τώρα.
+func _dread(L: Dictionary, i: int, c: Vector3, me: Vector3) -> float:
+	var far: float = Vector2(L.pos.x - c.x, L.pos.z - c.z).length(); var was: float = L.get("eaten", 0.0); var want := 1.0 - smoothstep(4.0, 7.2, far)
+	var k := move_toward(was, want, .035 if want > was else .012); L.eaten = k
+	if was < .5 and k >= .5 and (L.pos - me).length() < 26.0: went_out.emit(L.pos)
+	if k <= .02: return 1.0
+	if steady: return 1.0 - k + .015
+	return (1.0 - k) * (.25 + .75 * absf(sin(t * 17.0 + i * 2.0) * sin(t * 5.3 + i))) + .015
+signal went_out(p: Vector3)
+var steady := false               # χωρίς φώτα που αναβοσβήνουν: σβήνουν και ανάβουν μαλακά
+
 func step(d: float, player: Vector3) -> void:
+	var on_it: bool = it != null and it.mode != "off" and it.body.visible and power == "on"; var ic: Vector3 = it.position + Vector3(sin(it.rotation.y), 0, cos(it.rotation.y)) * 2.5 if on_it else Vector3(0, 0, -99); var to_it: Vector3 = it.position - player if on_it else Vector3.ONE; to_it.y = 0
+	var bk := Color.BLACK; var bd := Vector3.UP * .4; var bs := 0.0
 	t += d; eye = player; var here := plan.room(player)
 	for i in lamps.size():
 		var L: Dictionary = lamps[i]; var near = (L.pos - player).length_squared() < 330.0
 		var on: float = L.base * (1.0 - L.dead)
 		if power == "off": on = 0.0
-		if L.flick and (fmod(t * 1.3 + i, 4.1) < .3 or fmod(t + i * 2.0, 7.0) < .12): on *= .12
+		if on_it or L.get("eaten", 0.0) > 0.0: on *= _dread(L, i, ic, player)
+		if on_it:      # όσες έχει πίσω του δυναμώνουν, για να φαίνεται το σχήμα του
+			var q: Vector3 = L.pos - player; q.y = 0; var past := q.dot(to_it.normalized()) - to_it.length()
+			if past > 2.0 and past < 16.0 and q.normalized().dot(to_it.normalized()) > .9: on = minf(on * 1.7, 1.7); var w := on / (1.0 + past * .15); bk += L.col * w * .5; bd += q.normalized() * w; bs += w
+		if L.flick and not steady and (fmod(t * 1.3 + i, 4.1) < .3 or fmod(t + i * 2.0, 7.0) < .12): on *= .12
 		var col: Color = L.col
 		if power == "red":
-			col = Color(1, .1, .05); on = .3 + .8 * pow(maxf(0, sin(t * 4.5 + L.path * .8)), 3.0)
+			col = Color(1, .1, .05); on = .55 if steady else .3 + .8 * pow(maxf(0, sin(t * 4.5 + L.path * .8)), 3.0)
 		L.light.visible = near and on > .02; L.light.light_color = col; L.light.light_energy = on * (3.4 if power == "red" else 1.35)
 		level.light(i, col * on)
 		L.mat.albedo_color = Color(col.r, col.g * 1.15, col.b * 1.3) * maxf(on, .03); L.halo.albedo_color = col * on * .5; L.hnode.visible = near and on > .05
@@ -230,15 +258,16 @@ func step(d: float, player: Vector3) -> void:
 		if r[0] != "v": continue            # τα σημάδια των πτερύγων έχουν μπαταρία: μένουν και στο σκοτάδι
 		var k := 1.0 if power == "on" else .45
 		if r == "vW": k *= .82 + .12 * sin(t * 7.3) + .10 * sin(t * 12.7 + 1.0)
-		elif r == "vE": k *= .25 if fmod(t, 5.7) < .10 or fmod(t + 1.0, 8.3) < .22 and fmod(t, .10) < .05 else 1.0
+		elif r == "vE" and not steady: k *= .25 if fmod(t, 5.7) < .10 or fmod(t + 1.0, 8.3) < .22 and fmod(t, .10) < .05 else 1.0
 		for i in level.keys[r]: level.light(i, MARK[r] * k)
 	for r in room_lamps:
 		var L: Dictionary = room_lamps[r]; var vis: bool = here == r or doors[r].open > .02
 		var on: float = L.base * L.on
 		if power != "on" and r != "E" and r != "G": on = 0.0
-		if r in ["I", "D", "A"] and fmod(t * 1.1 + r.unicode_at(0), 5.3) < .16: on *= .2
+		if r in ["I", "D", "A"] and not steady and fmod(t * 1.1 + r.unicode_at(0), 5.3) < .16: on *= .2
 		for i in level.keys[r].size(): level.light(level.keys[r][i], (L.col if not (r == "K" and i == 1) else Color(1, .72, .42)) * on * ROOM[r])
 		L.light.visible = vis and on > .02; L.light.light_energy = on * 1.35; L.mat.albedo_color = L.col * maxf(on, .03); L.halo.albedo_color = L.col * on * .5; rooms[r].visible = vis
+	back = [bk, bd.normalized()]
 	level.flush(player, func(r): return here == r or doors[r].open > .02)
 	for r in doors:
 		var D: Dictionary = doors[r]
@@ -248,4 +277,4 @@ func step(d: float, player: Vector3) -> void:
 		if G.y != G.target: G.y = move_toward(G.y, G.target, d * (1.1 if G.target > 0 else 5.0)); G.node.position.y = G.y; G.node.visible = G.y < H - .05
 	for p in phones:
 		p.ringing = maxf(0.0, p.ringing - d); var r: bool = p.ringing > 0 and fmod(p.ringing, 2.0) > .8
-		p.led.albedo_color = Color(1, .15, .05) if r and fmod(t, .12) < .06 else Color(.12, .02, .01); p.handset.rotation.z = randf_range(-.08, .08) if r else 0.0
+		p.led.albedo_color = Color(1, .15, .05) if r and (steady or fmod(t, .12) < .06) else Color(.12, .02, .01); p.handset.rotation.z = randf_range(-.08, .08) if r else 0.0

@@ -140,9 +140,14 @@ varying vec3 tint;
 void vertex(){ UNPACK }
 void fragment(){ vec4 t = texture(alb, UV); t.a = clamp((t.a - .1) / .9, 0.0, 1.0); vec3 m = texture(nm, UV).rgb; ALBEDO = t.rgb * (masked ? mix(vec3(1.0), tint * 2.0, t.a) : tint) * mix(.25, 1.0, COLOR.r); vec2 n = (m.rg - .5) * bump + .5; NORMAL_MAP = vec3(n, 1.0); ROUGHNESS = clamp(m.b * gloss, .06, 1.0); SPECULAR = .5; AO = COLOR.r; AO_LIGHT_AFFECT = .4; }"
 const DYNS := {"metal": ["metal", .85, .8], "bake": ["wood", .42, .12], "glass": ["wood", .12, .04], "shutter": ["shutter", 1.0, 1.0], "wood": ["wood", .9, 1.0], "card": ["card", 1.0, .6], "paper": ["conc", 1.0, .3]}
-const SHEET := "shader_type spatial; render_mode cull_disabled; uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D nm : filter_linear_mipmap, repeat_enable; instance uniform float push = 0.0; instance uniform vec2 off = vec2(0.0);
-void vertex(){ float k = clamp(.5 - VERTEX.y / 1.95, 0.0, 1.0); VERTEX.z += (sin(VERTEX.x * 3.1 + TIME * .7 + NODE_POSITION_WORLD.x) * .030 + sin(VERTEX.x * 7.0 - TIME * .4) * .012) * k + push * k * exp(-VERTEX.x * VERTEX.x * 3.0); }
-void fragment(){ vec3 c = texture(alb, UV + off).rgb; ALBEDO = c * mix(.45, 1.0, COLOR.r) * .8; NORMAL_MAP = vec3(texture(nm, UV * 2.0).rg, 1.0); ROUGHNESS = .96; SPECULAR = .2; BACKLIGHT = c * .30; }"
+const SHEET := "shader_type spatial; render_mode cull_disabled; uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D nm : filter_linear_mipmap, repeat_enable; instance uniform float push = 0.0; varying flat vec4 own;
+void vertex(){ vec3 np = NODE_POSITION_WORLD; own = fract(sin(vec4(dot(np.xz, vec2(12.9, 78.2)), dot(np.xz, vec2(39.3, 11.1)), dot(np.xz, vec2(73.1, 52.2)), dot(np.xz, vec2(26.6, 94.7)))) * 4375.5); float k = clamp(.5 - VERTEX.y / 1.95, 0.0, 1.0); VERTEX.z += (sin(VERTEX.x * 3.1 + TIME * .7 + NODE_POSITION_WORLD.x) * .030 + sin(VERTEX.x * 7.0 - TIME * .4) * .012) * k + push * k * exp(-VERTEX.x * VERTEX.x * 3.0); }
+void fragment(){
+	// κάθε σεντόνι έχει δικό του λεκέ: άλλη θέση, άλλο μέγεθος, άλλη φορά, άλλη ηλικία. Μερικά είναι καθαρά.
+	vec2 u = UV - .5; if (own.x > .5) u.x = -u.x; if (own.y > .5) u.y = -u.y; float an = (own.z - .5) * 2.4; u = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * u * mix(.55, 1.7, own.w) + own.yx; vec3 s = texture(alb, u).rgb; vec2 w = texture(nm, UV * 2.0).rg - .5;
+	float st = clamp((s.r - s.b * 1.12) * 5.0 - .35, 0.0, 1.0); vec3 c = vec3(.70, .665, .585) * (1.0 + (w.x + w.y) * .5) * mix(1.0, .82, smoothstep(.2, 1.0, own.y) * UV.y);
+	c = mix(c, mix(s, own.z > .6 ? vec3(.16, .045, .03) : own.z > .3 ? vec3(.34, .25, .12) : s, .75), st * step(.22, own.w) * mix(.55, 1.0, own.x));
+	ALBEDO = c * mix(.45, 1.0, COLOR.r) * .8; NORMAL_MAP = vec3(texture(nm, UV * 2.0).rg, 1.0); ROUGHNESS = .96; SPECULAR = .2; BACKLIGHT = c * .30; }"
 static var _things := {}
 static var _dyn := {}
 

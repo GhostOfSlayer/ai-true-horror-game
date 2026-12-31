@@ -46,3 +46,6 @@ for p in sorted(glob.glob('level/*.webp') + glob.glob('people/*.webp')):
         im.load(); im.save(out, 'WEBP', quality=82, method=6, exif=b'slim')
         if out.tell() > n * .8: continue             # δεν αξίζει η απώλεια
     open(p, 'wb').write(out.getvalue()); print(p, n // 1024, '->', out.tell() // 1024, 'KB')
+
+for p in sorted(glob.glob('small/*.raw')):                          # υφές κινητού από το tools/small.gd
+    d = open(p, 'rb').read(); open(p[:-3] + 'bin', 'wb').write(d[:12] + brotli.compress(d[12:], quality=11, lgwin=24)); os.remove(p)

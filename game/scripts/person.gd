@@ -141,7 +141,7 @@ static func _lens(arr: Array) -> void:
 	arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = u2; arr[Mesh.ARRAY_TANGENT] = tn
 
 ## Διαβάζει people/*.bin (φτιάχνονται με το Blender, tools/blender/). Επιστρέφει [πλέγμα, στοιχεία, κινήσεις].
-static func read(path: String, mats: Dictionary) -> Array:
+static func read(path: String, mats: Dictionary, shape := Callable()) -> Array:
 	var f := FileAccess.open(path, FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_BROTLI); var hn := b.decode_u32(0)
 	var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var at := 4 + hn; var me := ArrayMesh.new()
 	for su in h.surfaces:
@@ -155,6 +155,7 @@ static func read(path: String, mats: Dictionary) -> Array:
 				_: arr[q[0]] = c.to_float32_array()
 		var n := int(su[2]) * 4; arr[Mesh.ARRAY_INDEX] = b.slice(at, at + n).to_int32_array(); at += n
 		if su[0] == "glass": _lens(arr)
+		if shape.is_valid(): shape.call(arr, su[0], h)
 		me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); me.surface_set_material(me.get_surface_count() - 1, mats[su[0]])
 	var cl := {}; var nb: int = h.bones.size()
 	for c in h.clips:

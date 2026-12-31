@@ -13,7 +13,7 @@ var clip: AudioStreamWAV
 
 func _ready() -> void:
 	var i := AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, "Mic"); AudioServer.set_bus_mute(i, true); cap = AudioEffectCapture.new(); cap.buffer_length = .5; AudioServer.add_bus_effect(i, cap)
-	i = AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, "You")
+	i = AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, "You"); AudioServer.set_bus_send(i, "Voice")
 	var hp := AudioEffectHighPassFilter.new(); hp.cutoff_hz = 330; var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 2700
 	var ds := AudioEffectDistortion.new(); ds.mode = AudioEffectDistortion.MODE_OVERDRIVE; ds.drive = .28; ds.post_gain = -2; var rv := AudioEffectReverb.new(); rv.room_size = .7; rv.wet = .3; rv.dry = .9
 	for e in [hp, lp, ds, rv]: AudioServer.add_bus_effect(i, e)

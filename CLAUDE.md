@@ -3,19 +3,34 @@
 Godot 4.6.3, GL Compatibility, οριζόντια οθόνη κινητού 1600×720. Android, Web (iPhone/υπολογιστής), Windows. Όλος ο κώδικας στο `game/`.
 
 ## Πού είναι τι
-- `scripts/main.gd` κατάσταση και καρέ, `story.gd` τα 10 κεφάλαια, `data.gd` διάλογοι, `lang_en.gd` αγγλικά, `hud.gd` οθόνες, `plan.gd` κάτοψη, `world.gd` φώτα, πόρτες, αντικείμενα, `level.gd` ο χώρος από το Blender, `person.gd` άνθρωποι, `subscriber.gd` το τέρας, `scares.gd` τρομάγματα, `app.gd` έκδοση και ενημερώσεις.
+- `scripts/main.gd` κατάσταση και καρέ, `story.gd` τα 10 κεφάλαια, `data.gd` διάλογοι, `lang_en.gd` αγγλικά, `hud.gd` οθόνες, `plan.gd` κάτοψη, `world.gd` φώτα, πόρτες, αντικείμενα, `level.gd` ο χώρος από το Blender, `wings.gd` ό,τι ξεχωρίζει κάθε πτέρυγα (αντικείμενα και ήχοι), `person.gd` άνθρωποι, `subscriber.gd` το τέρας, `scares.gd` τρομάγματα, `app.gd` έκδοση και ενημερώσεις, `controls.gd` πλήκτρα και χειριστήριο, `kit.gd` υλικά και άνοιγμα υφών.
+- `voices/` (έξω από το `game/`): λίστα ατακών για ηθοποιούς (`lines.csv`, από το `tools/voice_list.py`) και οι ηχογραφήσεις στο `voices/rec/<el|en>/`. `tools/make_music.py` φτιάχνει τη μουσική.
 - `tools/blender/` φτιάχνει τα πάντα: `make_level.py` + `rooms.py` (όροφος και ψημένο φως, ~10 λεπτά), `make_things.py` (πόρτες, τηλέφωνα), `make_surfaces.py` + `make_panel.py` (υφές), `make_people.py` + `scanmask.py` + `anim.py` (άνθρωποι), `make_subscriber.py` + `subanim.py` (τέρας). Τα σαρωμένα υλικά κατεβαίνουν με `fetch.sh` και `fetch_ph.py`.
 
 ## Κανόνες
 - Κάθε νέο ελληνικό κείμενο θέλει και αγγλικό στο `lang_en.gd`.
 - Κάθε λάμπα είναι ψημένη σε ένα από τρία κανάλια. Αν αλλάξει γεωμετρία στο `make_level.py` ή στο `rooms.py`, ξαναψήνεται όλος ο όροφος.
+- Μετά από κάθε αλλαγή σε υφή του `level/` ή του `people/`: `godot --headless --path . -s tools/small.gd` και μετά `python3 tools/slim.py`. Το κινητό παίρνει μόνο το `small/` (ETC2), ο υπολογιστής μόνο τα webp.
 - Μετά από κάθε εξαγωγή του Blender: `python3 tools/slim.py` (brotli στα πλέγματα, ελαφρύτερες υφές). Τα `anim.py`/`subanim.py` διαβάζουν και τις δύο μορφές, θέλουν `brotli` στο Python του Blender.
-- Οι ομιλίες είναι αρχεία στο `game/voice/`, με όνομα από το (ποιος|κείμενο). Αν αλλάξει ατάκα: `godot --headless --path . -s tools/lines.gd -- lines.json` και `python3 tools/make_voices.py <μοντέλο Supertonic 3> lines.json` (φτιάχνει μόνο όσες λείπουν, σβήνει τις παλιές).
+- Οι ομιλίες είναι αρχεία στο `game/voice/`, με όνομα από το (ποιος|κείμενο). Το `ποιος~1` είναι η καλή αντιγραφή του τέρατος, το `ποιος~2` η κακή. Αν αλλάξει ατάκα ή μπει ηχογράφηση: `godot --headless --path . -s tools/lines.gd -- lines.json`, `python3 tools/make_voices.py lines.json <μοντέλο Supertonic 3 ή ->` (οι ηχογραφήσεις πάνε πρώτες, φτιάχνει μόνο όσες λείπουν, σβήνει τις παλιές) και `voice_list.py`.
 - Στα φορητά μετράει η ταχύτητα: τα έξτρα εφέ (`_rich` στο `main.gd`) μόνο σε υπολογιστή.
+- Οι ατάκες της Χρύσας είναι κλειδωμένες για ηχογράφηση (`tools/record_list.py` βγάζει τη λίστα). Μην τις αλλάξεις χωρίς ερώτηση.
 - Ποτέ στο repo: κλειδιά υπογραφής, κωδικοί.
 - Σε νέα έκδοση ανεβαίνουν μαζί `VERSION`/`CODE` στο `app.gd`, το `export_presets.cfg` και το `version.json`.
 
+## Αποφάσεις του δημιουργού που δεν αλλάζουν χωρίς ερώτηση
+- Ένα μόνο τέρας. Ακούει και δεν βλέπει. Ξέρει μόνο όσα ειπώθηκαν σε τηλέφωνο, τα υπόλοιπα τα μαντεύει.
+- Ο παίκτης είναι άνθρωπος. Τέσσερις χαρακτήρες: Μάνος, Σαρρή, Βέργου, Χρύσα (στον κώδικα `maria`). Τρία τέλη.
+- Το τέρας πάει στα τέσσερα από μακριά και όρθιο από κοντά.
+- Ελληνικά και αγγλικά πάντα μαζί.
+- Καμία αναφορά σε άλλον κόσμο: το τέρας είναι η «Γραμμή 16», δική μας ιστορία.
+- Άδεια: κώδικας MIT, ιστορία, γραφικά και ήχοι όλα δικά του από την 4.0.
+- Τίποτα δεν δημοσιεύεται και δεν μπαίνει στο `main` χωρίς το οκ του, όσο τρέχει πλάνο μεγάλης έκδοσης (`docs/PLANO_*.md`). Οι ρυθμίσεις του GitHub Pages δεν αλλάζουν.
+
 ## Έλεγχοι (από το `game/`)
 - `godot --headless --path . -s tools/touch.gd` κουμπιά και μικρόφωνο
-- `godot --headless --path . -s tools/bots.gd -- good careful 0` ολόκληρο παιχνίδι. Τέλη: good, bad, alone. Στυλ: careful, reckless, learner.
+- `godot --headless --path . -s tools/bots.gd -- good careful 0` ολόκληρο παιχνίδι. Τέλη: good, bad, alone. Στυλ: careful, reckless, learner. Στη γραμμή: all, none, lies. Με `part5` σταματά μετά το κεφάλαιο 5.
 - `xvfb-run godot --path . --rendering-driver opengl3 -s tools/shots.gd -- /tmp/shots corr near_manos` εικόνες
+- `xvfb-run godot --path . --rendering-driver opengl3 -s tools/measure.gd -- small` φόρτωση, μνήμη και κλήσεις σχεδίασης όπως στο κινητό
+- `tools/build_release.sh <έξοδος> <keystore> <αρχείο κωδικού>` APK, exe και web χωρίς δημοσίευση
+- `tools/build_test.sh <έξοδος> <keystore> <αρχείο κωδικού> <έκδοση>` δοκιμαστικό APK και exe με τα κεφάλαια 1-5, δίπλα στο κανονικό παιχνίδι

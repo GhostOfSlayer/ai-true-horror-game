@@ -3,22 +3,32 @@ extends RefCounted
 ## Βοηθοί για υλικά και πλέγματα.
 static var _tex := {}
 
-## Οι υφές του χώρου και των ανθρώπων ανοίγουν από τα ίδια τα webp, όλες μαζί σε παράλληλα νήματα. Στο κινητό οι μεγάλες και τα ανάγλυφα μπαίνουν στο μισό, για να χωράνε στη μνήμη του.
+## Οι υφές του χώρου και των ανθρώπων ανοίγουν από τα ίδια τα webp, όλες μαζί σε παράλληλα νήματα.
+## Στο κινητό διαβάζονται έτοιμες από το small/ (tools/small.gd): μικρότερες, και μένουν συμπιεσμένες και στην κάρτα.
 static var _pics := {}
-static var small := false
+static var small := "small" in OS.get_cmdline_user_args()      # στις εικόνες και στις μετρήσεις: -- small
+const PEOPLE := ["manos", "maria", "sarri", "vergou", "mask"]
 static func _open(p: String) -> Image:
+	var s := "res://small/%s.bin" % p.get_file().get_basename()
+	if (small or not FileAccess.file_exists(p)) and FileAccess.file_exists(s):
+		var f := FileAccess.open(s, FileAccess.READ); var w := f.get_16(); var h := f.get_16(); var fm := f.get_32(); var n := f.get_32()
+		return Image.create_from_data(w, h, true, fm, f.get_buffer(f.get_length() - 12).decompress(n, FileAccess.COMPRESSION_BROTLI))
+	return _webp(p)
+static func _webp(p: String) -> Image:
 	var im := Image.new(); im.load_webp_from_buffer(FileAccess.get_file_as_bytes(p)); var w := im.get_width()
 	if small and not p.contains("/light") and (w > 1024 or p.ends_with("_m.webp") or p.begins_with("res://level/") and w <= 512): im.resize(w / 2, im.get_height() / 2, Image.INTERPOLATE_BILINEAR)
 	if not p.contains("/light"): im.generate_mipmaps()
 	return im
 static func open_all() -> void:
 	var L := []; for d in ["res://level/", "res://people/"]: for f in DirAccess.get_files_at(d): if f.ends_with(".webp"): L.append(d + f)
+	if L.size() < 20:      # το πακέτο κινητού δεν έχει τα μεγάλα
+		for f in DirAccess.get_files_at("res://small"): if f.ends_with(".bin"): L.append("res://%s/%s.webp" % ["people" if f.begins_with("sub") or f.get_basename().get_slice("_", 0) in PEOPLE else "level", f.get_basename()])
 	var im := []; im.resize(L.size())
 	# ο browser δεν έχει νήματα: εκεί μία μία, και το WorkerThreadPool ούτε να αναφέρεται με το όνομά του
 	var wp: Object = Engine.get_singleton("WorkerThreadPool") if not OS.has_feature("web") else null
 	if wp: wp.wait_for_group_task_completion(wp.add_group_task(func(i: int) -> void: im[i] = _open(L[i]), L.size(), -1, true))
 	else: for i in L.size(): im[i] = _open(L[i])
-	for i in L.size(): _pics[L[i]] = ImageTexture.create_from_image(im[i])
+	for i in L.size(): _pics[L[i]] = ImageTexture.create_from_image(im[i]); im[i] = null
 static func pic(p: String) -> Texture2D:
 	if not _pics.has(p): _pics[p] = ImageTexture.create_from_image(_open(p))
 	return _pics[p]

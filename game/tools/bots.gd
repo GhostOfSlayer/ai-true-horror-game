@@ -1,6 +1,7 @@
 extends SceneTree
 ## Αυτόματος παίκτης από την αρχή ως το τέλος, χωρίς οθόνη.
-## godot --headless --path . -s tools/bots.gd -- τέλος(good|bad|alone) στυλ(careful|reckless|learner) λάθος(0|1) [read] [κεφάλαιο] [knows=apple] [sign=apple|steps|phrase] [real=D|A]
+## godot --headless --path . -s tools/bots.gd -- τέλος(good|bad|alone) στυλ(careful|reckless|learner) λάθος(0|1) [all|none|lies] [read] [κεφάλαιο] [knows=apple] [lied=sign] [sign=apple|steps|phrase] [real=D|A]
+## all: τα λέει όλα στη γραμμή, none: δεν λέει τίποτα, lies: λέει μόνο ψέματα. Αλλιώς στην τύχη.
 const DT := 1.0 / 30
 var g: Node
 var end_want := "good"
@@ -8,6 +9,7 @@ var careful := true
 var wrong := false
 var learner := false
 var read := false
+var tongue := ""         # all, none, lies
 var log_t := 0.0
 var stuck := 0.0
 var last := Vector3.ZERO
@@ -47,6 +49,18 @@ func walk(p: Vector3, near := .9) -> bool:
 	return false
 
 func lure() -> String: return "A" if g.g.real == "D" else "D"
+## Ποια απάντηση δίνει στη γραμμή, ανάλογα με το στόμα του. Στο route και στο exit ο δρόμος του είναι η μέση.
+func speak(k: String, kinds: Array) -> int:
+	var want := {"all": "true", "none": "", "lies": "lie"}.get(tongue, "") as String
+	if k == "way": want = {"all": g.g.get("claim", "east"), "lies": "mid" if g.g.get("claim", "") == "east" else "east"}.get(tongue, "east") if tongue != "" else ["east", "mid"].pick_random()
+	elif want != "":
+		match k:
+			"route": want = "mid" if want == "true" else "west"
+			"coming": want = g.g.real if want == "true" else lure()
+			"exit": want = "east"
+	if want == "" and k == "apple": return kinds.find("")
+	return maxi(0, kinds.find(want))
+
 func think() -> void:
 	var h: Variant = g.hud; g.hud.move = Vector2.ZERO
 	if learner and (h.hint.begins_with("Σταμάτα") or g.sub.mode == "listen" and (g.sub.position - g.pos).length() < 2.5): h.holding = false; return      # τρέχει, αλλά υπακούει στην προειδοποίηση
@@ -55,7 +69,9 @@ func think() -> void:
 	if h.screen == "map": g._pressed("close"); return
 	if not h.choices.is_empty():
 		wait_c += DT; if wait_c < (2.5 if read else .3): return
-		wait_c = 0; var n: int = h.choices.size(); var i := randi() % n; var safe := ["Όχι από το τηλέφωνο.", "Όχι στο τηλέφωνο.", "Πεινάω.", "Η Μαρία πίνει τον καφέ της σκέτο.", "Ο Μάνος μετράει τα βήματά του.", "Δώδεκα. Δεκατρία."]
+		wait_c = 0
+		if not g.story.kinds.is_empty() and (tongue != "" or g.story.asking == "way"): g._pressed("choice:%d" % speak(g.story.asking, g.story.kinds)); return
+		var n: int = h.choices.size(); var i := randi() % n; var safe := ["Όχι από το τηλέφωνο.", "Όχι στο τηλέφωνο.", "Πεινάω.", "Ένα μήλο.", "Η Χρύσα πίνει τον καφέ της σκέτο.", "Ο Μάνος μετράει τα βήματά του.", "Δώδεκα. Δεκατρία."]
 		if not wrong: for q in safe: if q in h.choices: i = h.choices.find(q); break
 		if wrong and n >= 2: i = h.choices.find(Data.P[g.g.p]) if Data.P[g.g.p] in h.choices else i
 		g._pressed("choice:%d" % maxi(0, i)); return
@@ -70,6 +86,7 @@ func think() -> void:
 	if h.hint.begins_with("Μην κουνηθείς") or h.hint.begins_with("Σίγασέ"): return
 	if h.objective.begins_with("Άνοιξε τον χάρτη και βρες"): g.marked = "W"
 	if h.objective.begins_with("Άνοιξε τον χάρτη και χτύπα") and g.ring_cd <= 0: g._pressed("ph:3"); return
+	if h.objective.begins_with("Βρες πού σου έδεσε"): g.marked = "I"
 	if h.objective.begins_with("Ποια είναι η αληθινή"): g.marked = lure() if wrong and not g.has_meta("trapped") else g.g.real
 	# χρήση που φτάνω
 	var goal: Variant = g.goal if g.goal != null else (Plan.pos(Plan.DOORS[g.marked][0]) if g.marked != "" else null)
@@ -111,6 +128,7 @@ func _door_on_path(u: Dictionary, goal: Vector3) -> bool:
 
 func run() -> void:
 	var a := OS.get_cmdline_user_args(); end_want = a[0]; careful = a[1] == "careful"; learner = a[1] == "learner"; wrong = a[2] == "1"; read = "read" in a
+	for q in ["all", "none", "lies"]: if q in a: tongue = q
 	if "film" in a: root.size = Vector2i(1600, 720)
 	g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; seed(hash(a))
 	var st := "start"
@@ -118,8 +136,9 @@ func run() -> void:
 	var gap := {}; var heard := {}; var seen := {}; g.sub.heard.connect(func(): heard[ck] = heard.get(ck, 0) + 1)
 	g.g = g.fresh()
 	for q in a:       # π.χ. knows=apple sign=apple real=D, για να δοκιμάσεις ένα κεφάλαιο με ό,τι έχει ήδη ακουστεί
-		if q.begins_with("knows="): g.g.known.append(q.substr(6))
+		for w in ["knows=", "lied="]: if q.begins_with(w): g.g.tape[q.get_slice("=", 1)] = {"s": "Ένα μήλο.", "lie": w == "lied=", "by": "me", "ck": "start", "use": []}
 		if q.begins_with("sign=") or q.begins_with("real="): g.g[q.get_slice("=", 0)] = q.get_slice("=", 1)
+	if st != "start": g.basics(Story.ORDER.find(st))
 	g.begin(st); var ct := 0.0; var deaths := 0
 	while g.state in ["play", "caught"] and total < 2600:
 		if g.state == "play": think()
@@ -137,4 +156,6 @@ func run() -> void:
 		if "film" in a and int(total * 30) % 60 == 0:
 			await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("/tmp/w/film/%04d.jpg" % int(total), .8)
 		elif int(total * 30) % 400 == 0: await process_frame
-	print("  σκηνή Βέργου: ", vlog); print("  real=", g.g.real, " first=", g.g.first, " known=", g.g.known); print("%7.1f  ΤΕΛΟΣ state=%s deaths=%d %s" % [total, g.state, g.g.deaths, g.hud.pages[-1].text if not g.hud.pages.is_empty() else ""]); print("  άκουσε ", heard, "  φάνηκε(δ) ", seen, "  κοντά(μ) ", gap); quit()
+	print("  σκηνή Βέργου: ", vlog); print("  real=", g.g.real, " first=", g.g.first, "")
+	for k in g.g.tape: print("    %-7s %s %s" % [k, "ΨΕΜΑ" if g.g.tape[k].lie else "     ", g.g.tape[k].use])
+	print("%7.1f  ΤΕΛΟΣ state=%s deaths=%d %s" % [total, g.state, g.g.deaths, g.hud.pages[-1].text if not g.hud.pages.is_empty() else ""]); print("  άκουσε ", heard, "  φάνηκε(δ) ", seen, "  κοντά(μ) ", gap); quit()
