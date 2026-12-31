@@ -485,7 +485,9 @@ func _caught(d: float) -> void:
 	torch.visible = ct < (.95 if wild else .8) and (not opt.flash or fmod(ct, .12) < (.1 if wild else .08)); face.light_energy = (1.5 if wild else 1.0) if ct < .95 else 0.0
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
-	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; var said := L10n.t(death_line()); hud.big = "«%s»" % said; sfx.say("it", said, opt.voice)
+	if ct > 1.6 and ct - d <= 1.6:
+		var raw := death_line(); var said := L10n.t(raw); hud.big_col = Hud.RED; hud.big = "«%s»" % said; sfx.say("it", said, opt.voice)
+		for k: String in g.tape: if g.tape[k].s == raw: story.did(k, "grab")
 	if ct > TIP_AT and ct - d <= TIP_AT: hud.big_col = Hud.CREAM; hud.big = Data.tip(caught_by, int(g.stuck))
 	if ct > CAUGHT:
 		g.deaths += 1; g.stuck += 1; _remember()

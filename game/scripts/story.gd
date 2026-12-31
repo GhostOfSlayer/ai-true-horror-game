@@ -891,7 +891,7 @@ func _finish(pages: Array, n: int) -> void:
 func _learned() -> Array:
 	var out := []; var rows := []; var T: Dictionary = m.g.tape; var kept := Data.INFO.keys().filter(func(k): return not T.has(k)).map(func(k): return L10n.t(Data.INFO[k]))
 	for k in T:
-		var e: Dictionary = T[k]; var use: Array = e.use.filter(func(u): return u != "murmur") if e.use.size() > 1 else e.use
+		var e: Dictionary = T[k]; var use: Array = e.use.filter(func(u): return not u in ["murmur", "grab"]); if use.is_empty(): use = e.use.slice(-1)      # ό,τι έκανε με αυτό μετράει πιο πολύ από το ότι σου το είπε
 		rows.append({"s": L10n.t(e.s), "at": L10n.t(Data.CHAPTERS[e.ck]), "by": e.by, "lie": e.lie, "did": " ".join((use if not use.is_empty() else ["none"]).map(func(u): return L10n.t(Data.USES[u])))})
 	for i in range(0, rows.size(), 5): out.append({"learned": rows.slice(i, i + 5), "kept": ""})
 	out[-1].kept = L10n.t("Δεν του είπες: %s.") % ", ".join(kept) if not kept.is_empty() else L10n.t("Του τα είπες όλα.")
