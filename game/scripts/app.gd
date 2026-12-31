@@ -13,6 +13,8 @@ const FORM_DETAILS := ""       # entry.NNN της ερώτησης «Στοιχ�
 ## Κωδικός site στο GoatCounter. Άδειος: καμία μέτρηση.
 const STATS := ""
 const BACKUP := "SYN1."
+## Δοκιμαστικό build που τελειώνει μετά το 5ο κεφάλαιο (tools/build_test.sh). Στα bots: όρισμα part5.
+static func part() -> int: return 5 if OS.has_feature("part5") or "part5" in OS.get_cmdline_user_args() else 0
 
 var m: Node
 var update_msg := ""

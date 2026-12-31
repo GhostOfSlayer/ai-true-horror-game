@@ -29,6 +29,7 @@ func step(d: float) -> void:
 func start(ck: String) -> void:
 	var i := ORDER.find(ck); fresh_ck = true
 	while i < ORDER.size():
+		if App.part() > 0 and i >= App.part(): await _part(); return
 		chapter = ORDER[i]; m.app.note("chapter " + chapter)
 		if not fresh_ck: m.g.stuck = 0; m.sub.help = 0
 		m.save(chapter); m.sub.heat = HEAT.get(chapter, 0.0); if m.g.get("direct", false) and BRIEF.has(chapter): hint(Data.fill(BRIEF[chapter], m.g), 7.0)
@@ -855,9 +856,17 @@ func _alone(a: Person, b: Person) -> void:
 	_open_lift(); obj("Μπες στο ασανσέρ.", P(9, 15.1)); await _ride(); m.world.set_door("E", false); obj(""); a.position = P(8.72, 14.0); b.position = P(9.28, 14.0); while m.world.doors.E.open > .05: m.yaw = lerp_angle(m.yaw, 0, dt * 6); await tick
 	m.sfx.play("lift", .8); await wait(3.0); _finish([{"text": ["Δεν ήξερες ποια να πιστέψεις. Ανέβηκες χωρίς καμία."]}, {"text": ["Το τηλέφωνο χτυπάει ακόμα κάθε βράδυ.", "«Έλα σε μένα όταν βγουν όλοι. Αντέχω.»"]}], 3)
 
+## Τέλος του δοκιμαστικού build: ό,τι του έμαθες ως εδώ, χωρίς τέλος ιστορίας.
+func _part() -> void:
+	var d: int = m.g.deaths; var pages: Array = [{"text": ["Εδώ τελειώνει το δοκιμαστικό.", "Κεφάλαια 1 ως 5 από τα 10."]}]; pages.append_array(_learned())
+	pages.append({"text": [_deaths(d), L10n.t("Διάβασες %d από τους %d φακέλους.") % [m.g.read.size(), Data.FILES.size()]], "px": 48}); m.ending(pages)
+	while true: await tick
+
+func _deaths(d: int) -> String: return L10n.t("Σε έπιασε %d φορά." if d == 1 else "Σε έπιασε %d φορές.") % d if d > 0 else L10n.t("Δεν σε έπιασε ούτε μία φορά.")
+
 func _finish(pages: Array, n: int) -> void:
 	var d: int = m.g.deaths; pages.append_array(_learned())
-	pages.append({"text": [L10n.t("ΤΕΛΟΣ %d ΑΠΟ 3") % n, Data.ENDS[n - 1], L10n.t("Σε έπιασε %d φορά." if d == 1 else "Σε έπιασε %d φορές.") % d if d > 0 else "Δεν σε έπιασε ούτε μία φορά.", L10n.t("Διάβασες %d από τους %d φακέλους.") % [m.g.read.size(), Data.FILES.size()]], "px": 48}); m.ending(pages, n)
+	pages.append({"text": [L10n.t("ΤΕΛΟΣ %d ΑΠΟ 3") % n, Data.ENDS[n - 1], _deaths(d), L10n.t("Διάβασες %d από τους %d φακέλους.") % [m.g.read.size(), Data.FILES.size()]], "px": 48}); m.ending(pages, n)
 	while true: await tick
 
 ## «Όσα του έμαθες»: όλη η αλυσίδα. Τι ειπώθηκε, πού, και τι έκανε με αυτό. Πέντε σε κάθε σελίδα.

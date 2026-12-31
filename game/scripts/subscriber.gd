@@ -189,6 +189,9 @@ func step(d: float, player: Vector3, moving: float, still_for: float) -> void:
 				if wait <= 0: bend_to = 0; roam(player)
 	var keep := 1.75 if mode == "listen" else .8
 	if dist < keep and mode != "script" and dist > .01: position -= to / dist * minf(keep - dist, d * 2.5 if mode == "listen" else 9.0)
+	elif mode == "script" and v > 0 and dist < .95 and dist > .01:      # σε προσπερνάει από το πλάι, ποτέ από μέσα σου
+		var n := to / dist; var side := Vector3(n.z, 0, -n.x); if not way.is_empty() and side.dot(way[0] - position) < 0: side = -side
+		position = plan.collide(player - n * .95 + side * speed * d, .3)
 	# το κεφάλι γυρίζει προς τον ήχο: όσο ακούει προς εσένα, όσο περπατά προς εκεί που πάει
 	var at: Vector3 = to if mode == "listen" else (way[0] - position if not way.is_empty() else Vector3.ZERO)
 	ear_to = clampf(wrapf(atan2(at.x, at.z) - rotation.y, -PI, PI), -.9, .9) if at.length() > .1 else 0.0

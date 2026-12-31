@@ -414,6 +414,8 @@ const T := {
 	"Η πρόοδος σβήστηκε.": "Progress erased.",
 	"Η πρόοδος επανήλθε.": "Progress restored.",
 	"Στέλνεται…": "Sending…",
+	"Εδώ τελειώνει το δοκιμαστικό.": "The test build ends here.",
+	"Κεφάλαια 1 ως 5 από τα 10.": "Chapters 1 to 5 of 10.",
 	"Γράψε πρώτα ένα σχόλιο.": "Write a comment first.",
 	"Αρχική": "Main menu",
 	"Αντιγράφηκε. Κάνε επικόλληση όπου θέλεις να το στείλεις.": "Copied. Paste it wherever you want to send it.",
