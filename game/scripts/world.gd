@@ -230,8 +230,10 @@ func _dread(L: Dictionary, i: int, c: Vector3, me: Vector3) -> float:
 	var k := move_toward(was, want, .035 if want > was else .012); L.eaten = k
 	if was < .5 and k >= .5 and (L.pos - me).length() < 26.0: went_out.emit(L.pos)
 	if k <= .02: return 1.0
+	if steady: return 1.0 - k + .015
 	return (1.0 - k) * (.25 + .75 * absf(sin(t * 17.0 + i * 2.0) * sin(t * 5.3 + i))) + .015
 signal went_out(p: Vector3)
+var steady := false               # χωρίς φώτα που αναβοσβήνουν: σβήνουν και ανάβουν μαλακά
 
 func step(d: float, player: Vector3) -> void:
 	var on_it: bool = it != null and it.mode != "off" and it.body.visible and power == "on"; var ic: Vector3 = it.position + Vector3(sin(it.rotation.y), 0, cos(it.rotation.y)) * 2.5 if on_it else Vector3(0, 0, -99); var to_it: Vector3 = it.position - player if on_it else Vector3.ONE; to_it.y = 0
@@ -245,10 +247,10 @@ func step(d: float, player: Vector3) -> void:
 		if on_it:      # όσες έχει πίσω του δυναμώνουν, για να φαίνεται το σχήμα του
 			var q: Vector3 = L.pos - player; q.y = 0; var past := q.dot(to_it.normalized()) - to_it.length()
 			if past > 2.0 and past < 16.0 and q.normalized().dot(to_it.normalized()) > .9: on = minf(on * 1.7, 1.7); var w := on / (1.0 + past * .15); bk += L.col * w * .5; bd += q.normalized() * w; bs += w
-		if L.flick and (fmod(t * 1.3 + i, 4.1) < .3 or fmod(t + i * 2.0, 7.0) < .12): on *= .12
+		if L.flick and not steady and (fmod(t * 1.3 + i, 4.1) < .3 or fmod(t + i * 2.0, 7.0) < .12): on *= .12
 		var col: Color = L.col
 		if power == "red":
-			col = Color(1, .1, .05); on = .3 + .8 * pow(maxf(0, sin(t * 4.5 + L.path * .8)), 3.0)
+			col = Color(1, .1, .05); on = .55 if steady else .3 + .8 * pow(maxf(0, sin(t * 4.5 + L.path * .8)), 3.0)
 		L.light.visible = near and on > .02; L.light.light_color = col; L.light.light_energy = on * (3.4 if power == "red" else 1.35)
 		level.light(i, col * on)
 		L.mat.albedo_color = Color(col.r, col.g * 1.15, col.b * 1.3) * maxf(on, .03); L.halo.albedo_color = col * on * .5; L.hnode.visible = near and on > .05
@@ -256,13 +258,13 @@ func step(d: float, player: Vector3) -> void:
 		if r[0] != "v": continue            # τα σημάδια των πτερύγων έχουν μπαταρία: μένουν και στο σκοτάδι
 		var k := 1.0 if power == "on" else .45
 		if r == "vW": k *= .82 + .12 * sin(t * 7.3) + .10 * sin(t * 12.7 + 1.0)
-		elif r == "vE": k *= .25 if fmod(t, 5.7) < .10 or fmod(t + 1.0, 8.3) < .22 and fmod(t, .10) < .05 else 1.0
+		elif r == "vE" and not steady: k *= .25 if fmod(t, 5.7) < .10 or fmod(t + 1.0, 8.3) < .22 and fmod(t, .10) < .05 else 1.0
 		for i in level.keys[r]: level.light(i, MARK[r] * k)
 	for r in room_lamps:
 		var L: Dictionary = room_lamps[r]; var vis: bool = here == r or doors[r].open > .02
 		var on: float = L.base * L.on
 		if power != "on" and r != "E" and r != "G": on = 0.0
-		if r in ["I", "D", "A"] and fmod(t * 1.1 + r.unicode_at(0), 5.3) < .16: on *= .2
+		if r in ["I", "D", "A"] and not steady and fmod(t * 1.1 + r.unicode_at(0), 5.3) < .16: on *= .2
 		for i in level.keys[r].size(): level.light(level.keys[r][i], (L.col if not (r == "K" and i == 1) else Color(1, .72, .42)) * on * ROOM[r])
 		L.light.visible = vis and on > .02; L.light.light_energy = on * 1.35; L.mat.albedo_color = L.col * maxf(on, .03); L.halo.albedo_color = L.col * on * .5; rooms[r].visible = vis
 	back = [bk, bd.normalized()]
@@ -275,4 +277,4 @@ func step(d: float, player: Vector3) -> void:
 		if G.y != G.target: G.y = move_toward(G.y, G.target, d * (1.1 if G.target > 0 else 5.0)); G.node.position.y = G.y; G.node.visible = G.y < H - .05
 	for p in phones:
 		p.ringing = maxf(0.0, p.ringing - d); var r: bool = p.ringing > 0 and fmod(p.ringing, 2.0) > .8
-		p.led.albedo_color = Color(1, .15, .05) if r and fmod(t, .12) < .06 else Color(.12, .02, .01); p.handset.rotation.z = randf_range(-.08, .08) if r else 0.0
+		p.led.albedo_color = Color(1, .15, .05) if r and (steady or fmod(t, .12) < .06) else Color(.12, .02, .01); p.handset.rotation.z = randf_range(-.08, .08) if r else 0.0

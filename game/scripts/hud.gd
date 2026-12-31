@@ -57,6 +57,10 @@ var page := 0
 var page_t := 0.0
 var t := 0.0
 var hot: Array = []
+var pad := false                  # χειριστήριο: κρύβει τον μοχλό της αφής και δείχνει ποιο κουμπί είναι διαλεγμένο
+var big_screen := false          # υπολογιστής, όχι κινητό στο χέρι
+var ctl: Controls
+var tab := "sound"
 var desk := false                 # πληκτρολόγιο και ποντίκι. Αλλάζει με ό,τι άγγιξες τελευταίο
 var touched_at := -10000
 var had_lock := false             # το ποντίκι ήταν κλειδωμένο: αν φύγει μόνο του (Esc του browser), παύση
@@ -78,10 +82,17 @@ var hand: Font = load("res://fonts/mansalva.ttf")
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	L10n.desk = false
-	if OS.has_feature("windows"): _desk(true)
-	if OS.has_feature("web") and int(JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches ? 1 : 0")) == 1: _desk(true)
+	ctl = Controls.new(); ctl.m = m; ctl.hud = self; add_child(ctl); L10n.pad = false; L10n.keys = ctl.names()
+	big_screen = OS.has_feature("pc"); if OS.has_feature("windows"): _desk(true)
+	if OS.has_feature("web") and int(JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches ? 1 : 0")) == 1: big_screen = true; _desk(true)
+
+func use_pad(on: bool) -> void:
+	if pad == on: return
+	pad = on; L10n.pad = on; ctl.sel = ""
+	for l in get_tree().get_nodes_in_group("tr"): l.text = L10n.t(l.get_meta("src"))
 
 func _desk(on: bool) -> void:
+	use_pad(false)
 	if desk == on: return
 	desk = on; L10n.desk = on
 	for l in get_tree().get_nodes_in_group("tr"): l.text = L10n.t(l.get_meta("src"))
@@ -94,7 +105,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey: _key(e)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _click(e)
 	elif e is InputEventMouseMotion:
-		if screen == "play" and (mouse_look or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED): _desk(true); look += e.relative; looked += e.relative.length() / 700.0
+		if screen == "play" and (mouse_look or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and (not pad or e.relative.length() > 3.0): _desk(true); look += e.relative; looked += e.relative.length() / 700.0
 	elif e is InputEventScreenTouch:
 		touched_at = Time.get_ticks_msec(); _desk(false)
 		var p: Vector2 = make_input_local(e).position
@@ -149,10 +160,11 @@ func _click(e: InputEventMouseButton) -> void:
 func _key(e: InputEventKey) -> void:
 	var k := e.physical_keycode if e.physical_keycode != 0 else e.keycode      # ίδια θέση πλήκτρων και με ελληνική διάταξη
 	if not e.pressed:
-		if k in [KEY_E, KEY_SPACE] and use_id == -3: use_id = -1; holding = false
+		if k in [ctl.key("use"), ctl.key("skip")] and use_id == -3: use_id = -1; holding = false
 		return
 	if e.echo or screen == "feedback" and k != KEY_ESCAPE: return
 	_desk(true)
+	if ctl.waiting != "": note = ctl.bind(k); esc_at = Time.get_ticks_msec(); return
 	var using: bool = screen == "play" and m.state == "play" and use_label != "" and choices.is_empty()
 	match k:
 		KEY_F11:
@@ -160,35 +172,35 @@ func _key(e: InputEventKey) -> void:
 		KEY_ESCAPE, KEY_P:
 			# το ίδιο Esc που ξεκλείδωσε το ποντίκι (και έκανε παύση) δεν πρέπει να τη βγάλει
 			if (screen != "title" or OS.has_feature("windows") and k == KEY_ESCAPE) and Time.get_ticks_msec() - esc_at > 300: m._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
-		KEY_M, KEY_TAB:
-			if screen in ["map", "tape"]: pressed.emit("close")
-			elif screen == "play" and m.state == "play" and show_map: pressed.emit("map")
-		KEY_E:
-			if using: use_id = -3; holding = true; pressed.emit("use")
-			elif screen == "file": pressed.emit("close")
-		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-			if m.state == "caught": pressed.emit("again")
-			elif screen == "end":
-				for h in hot: if h[1] == "page": pressed.emit("page"); break
-			elif screen == "play" and line != "" and choices.is_empty(): pressed.emit("skip")
-			elif using and k == KEY_SPACE: use_id = -3; holding = true; pressed.emit("use")
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4:
 			var i: int = k - (KEY_1 if k <= KEY_4 else KEY_KP_1)
 			if screen == "play" and i < choices.size(): pressed.emit("choice:%d" % i)
+	if k == ctl.key("map") or k == KEY_TAB:
+		if screen in ["map", "tape"]: pressed.emit("close")
+		elif screen == "play" and m.state == "play" and show_map: pressed.emit("map")
+	elif k == ctl.key("use") and (using or screen == "file"):
+		if using: use_id = -3; holding = true; pressed.emit("use")
+		else: pressed.emit("close")
+	elif k in [ctl.key("skip"), KEY_ENTER, KEY_KP_ENTER]:
+		if m.state == "caught": pressed.emit("again")
+		elif screen == "end":
+			for h in hot: if h[1] == "page": pressed.emit("page"); break
+		elif screen == "play" and line != "" and choices.is_empty(): pressed.emit("skip")
+		elif using and k == ctl.key("skip"): use_id = -3; holding = true; pressed.emit("use")
 	_grab()
 
 ## WASD και βελάκια: περπάτημα κάτω από το όριο του θορύβου, με Shift τρέξιμο.
 func _keys_and_lock() -> void:
 	var v := Vector2.ZERO
-	if desk and screen == "play":
+	if desk and not pad and screen == "play":
 		var on := func(a: Key, b: Key) -> float: return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
-		v = Vector2(on.call(KEY_D, KEY_RIGHT) - on.call(KEY_A, KEY_LEFT), on.call(KEY_S, KEY_DOWN) - on.call(KEY_W, KEY_UP))
-	if v != Vector2.ZERO: move = v.normalized() * (1.0 if Input.is_physical_key_pressed(KEY_SHIFT) else SNEAK * .96); kb_move = true
+		v = Vector2(on.call(ctl.key("right"), KEY_RIGHT) - on.call(ctl.key("left"), KEY_LEFT), on.call(ctl.key("back"), KEY_DOWN) - on.call(ctl.key("fwd"), KEY_UP))
+	if v != Vector2.ZERO: move = v.normalized() * (1.0 if Input.is_physical_key_pressed(ctl.key("run")) else SNEAK * .96); kb_move = true
 	elif kb_move: move = Vector2.ZERO; kb_move = false
-	var want: bool = desk and screen == "play" and choices.is_empty() and m.state in ["play", "caught"]
+	var want: bool = desk and not pad and screen == "play" and choices.is_empty() and m.state in ["play", "caught"]
 	var locked := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if locked and not want: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif had_lock and want and not locked and m.state == "play": esc_at = Time.get_ticks_msec(); pressed.emit("pause")
+	elif had_lock and want and not locked and m.state == "play" and not pad: esc_at = Time.get_ticks_msec(); pressed.emit("pause")
 	had_lock = want and locked
 
 func release() -> void: mouse_look = false; kb_move = false; move = Vector2.ZERO; move_id = -1; look_id = -1; use_id = -1; holding = false; look = Vector2.ZERO
@@ -226,6 +238,9 @@ func _draw() -> void:
 		"privacy": _privacy()
 		"confirm": _confirm()
 		"feedback": _feedback()
+		"keys": _keys()
+		"warn": _warning()
+	ctl.settle()
 	if box and screen != "feedback": box.queue_free(); box = null; DisplayServer.virtual_keyboard_hide()
 
 func coil(a: Vector2, b: Vector2, r: float, turns: float, col: Color, w: float) -> void:
@@ -273,9 +288,9 @@ func _play() -> void:
 			draw_colored_polygon(PackedVector2Array([f.call(Vector2(0, -24)), f.call(Vector2(18, 16)), f.call(Vector2(0, 7)), f.call(Vector2(-18, 16))]), Color(CREAM, .9)); txt(L10n.t("%d μ") % chev_m, c + Vector2(34, 12), 32, Color(CREAM, .85))
 	btn("pause", Rect2(26, 22, 70, 62), "II", 34)
 	# χάρτης και φορητό
-	if show_map: btn("map", Rect2(size.x - 236, 20, 210, 88), L10n.t("ΧΑΡΤΗΣ") + (" · M" if desk else ""), 42, CREAM if teach == "map" and fmod(t, .9) < .5 else Color(.06, .035, .035, .82), INK if teach == "map" and fmod(t, .9) < .5 else CREAM)
+	if show_map: btn("map", Rect2(size.x - 236, 20, 210, 88), L10n.t("ΧΑΡΤΗΣ") + (" · Y" if pad else " · " + ctl.key_name("map") if desk else ""), 42, CREAM if teach == "map" and fmod(t, .9) < .5 else Color(.06, .035, .035, .82), INK if teach == "map" and fmod(t, .9) < .5 else CREAM)
 	if show_line: _scope(Rect2(size.x - 236, 118, 210, 44))
-	if show_stick and not desk and not m.frozen and choices.is_empty():      # όχι κάτω από τις επιλογές διαλόγου
+	if show_stick and not desk and not pad and not m.frozen and choices.is_empty():      # όχι κάτω από τις επιλογές διαλόγου
 		var c := origin if move_id >= 0 else Vector2(230, size.y - 200); var on := move_id >= 0; var loud := move.length() > SNEAK
 		draw_arc(c, R, 0, TAU, 48, Color(CREAM, .5 if on else .3), 4, true); draw_arc(c, R * SNEAK, 0, TAU, 40, Color(CREAM, .4 if on else .22), 2, true)
 		draw_circle(c + move * R, 46, Color(RED if on and loud and teach_noise() else CREAM, .5 if on else .22))
@@ -292,14 +307,14 @@ func _play() -> void:
 		if one <= most: txt(hint, Vector2(size.x / 2, hy + 3), hp, INK, HORIZONTAL_ALIGNMENT_CENTER, -1, null, false)
 		else: draw_multiline_string(sofia, Vector2(size.x / 2 - most / 2, hy + 3), full, HORIZONTAL_ALIGNMENT_CENTER, most, hp, -1, INK)
 	if use_label != "" and choices.is_empty():
-		var label := ("E · " if desk else "") + L10n.t(use_label)
+		var label := ("A · " if pad else ctl.key_name("use") + " · " if desk else "") + L10n.t(use_label)
 		var w := maxf(260, sofia.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + 70); var r := Rect2(size.x - 50 - w, size.y - 220, w, 118)
 		if buzz: r.position += Vector2(randf_range(-6, 6), randf_range(-4, 4))
 		draw_rect(r, Color(CREAM, .95)); if use_prog > 0: draw_rect(Rect2(r.position, Vector2(r.size.x * use_prog, r.size.y)), Color(RED, .9))
 		txt(label, Vector2(r.position.x, r.get_center().y + 16), 46, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, null, false)
 		if use_hold > 0: txt("κράτα το πατημένο", Vector2(r.position.x, r.position.y - 16), 32, CREAM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		hot.append([r.grow(24), "use"])
-	if desk and m.state == "play" and choices.is_empty() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: txt("Κάνε κλικ για να κοιτάς με το ποντίκι", Vector2(size.x / 2, size.y * .56), 34, Color(CREAM, .8), HORIZONTAL_ALIGNMENT_CENTER)
+	if desk and not pad and m.state == "play" and choices.is_empty() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: txt("Κάνε κλικ για να κοιτάς με το ποντίκι", Vector2(size.x / 2, size.y * .56), 34, Color(CREAM, .8), HORIZONTAL_ALIGNMENT_CENTER)
 	if rec: _rec()
 	if mic_note: _mic_note()
 	_dialogue()
@@ -343,7 +358,7 @@ func _dialogue() -> void:
 	var w := 860.0; var x := size.x / 2 - w / 2; var y := size.y - 28.0
 	if not choices.is_empty():
 		var wide := choices.size() > 2; var bw := 650.0; var bx := size.x / 2 - bw - 6 if wide else size.x - 700; var rows := ceili(choices.size() / 2.0) if wide else choices.size(); y -= rows * 88
-		for i in choices.size(): btn("choice:%d" % i, Rect2(bx + (i % 2 * (bw + 12) if wide else 0.0), y + (i / 2 if wide else i) * 88, bw, 78), ("%d.  " % (i + 1) if desk else "") + L10n.t(choices[i]), int(40 * minf(scale_k, 1.15)), Color(CREAM, .95), INK, 4)
+		for i in choices.size(): btn("choice:%d" % i, Rect2(bx + (i % 2 * (bw + 12) if wide else 0.0), y + (i / 2 if wide else i) * 88, bw, 78), ("%d.  " % (i + 1) if desk and not pad else "") + L10n.t(choices[i]), int(40 * minf(scale_k, 1.15)), Color(CREAM, .95), INK, 4)
 		if on_line:      # πάνω από τις απαντήσεις: αυτό δεν το ακούει μόνο ο άνθρωπος
 			var wt := bw * 2 + 12 if wide else bw; var tag := L10n.t("ΣΤΗ ΓΡΑΜΜΗ · ό,τι πεις το ακούει κι εκείνο"); y -= 50; draw_rect(Rect2(bx, y, wt, 44), Color(RED, .92)); var pts := PackedVector2Array()
 			for i in 26: pts.append(Vector2(bx + 14 + i * 3.4, y + 22 + sin(i * 1.3 + t * 22) * sin(i * .121) * 13.0))
@@ -420,7 +435,7 @@ func _tape() -> void:
 		if e.lie: txt("ΨΕΜΑ", Vector2(88 + sofia.get_string_size(where, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 20, y + 74), 26, Color("d9a441"), HORIZONTAL_ALIGNMENT_LEFT, -1, null, false)
 		_fit(" ".join(use.map(func(u): return L10n.t(Data.USES[u]))) if not use.is_empty() else L10n.t("Δεν το έχει χρησιμοποιήσει ακόμα."), Vector2(size.x * .47, y + 40), 32, size.x * .53 - 90, Color("e39a86") if not use.is_empty() else Color(CREAM, .5), 2)
 	if many > 1: btn("tapes", Rect2(size.x - 330, size.y - 84, 270, 66), L10n.t("Σελίδα %d από %d") % [tape_page + 1, many], 32)
-	txt("Ό,τι ακούστηκε, το ξέρει. Το πιστεύει ακόμα κι αν ήταν ψέμα.", Vector2(60, size.y - 40), 32, Color(CREAM, .75))
+	txt("Έμαθε πολλές αλήθειες. Τώρα σας αντιγράφει καλύτερα." if m.truths() >= Data.GOOD_EAR else "Ό,τι ακούστηκε, το ξέρει. Το πιστεύει ακόμα κι αν ήταν ψέμα.", Vector2(60, size.y - 40), 32, RED if m.truths() >= Data.GOOD_EAR else Color(CREAM, .75))
 
 const BY := {"line": "το είπε η Βέργου", "sarri": "το είπε η γιατρός", "maria": "το είπε η Χρύσα"}
 
@@ -450,29 +465,53 @@ func _stepper(id: String, r: Rect2, label: String, value: String) -> void:
 	txt(label, Vector2(r.position.x, r.get_center().y + 12), 34, CREAM); btn(id + "-", Rect2(r.end.x - 330, r.position.y, 90, r.size.y), "−", 52, Color(.06, .035, .035, .82), CREAM, 4)
 	txt(value, Vector2(r.end.x - 165, r.get_center().y + 11), 30, CREAM, HORIZONTAL_ALIGNMENT_CENTER); btn(id + "+", Rect2(r.end.x - 90, r.position.y, 90, r.size.y), "+", 46, Color(.06, .035, .035, .82), CREAM, 4)
 
+## Οι ρυθμίσεις σε τέσσερις καρτέλες.
+const TABS := [["sound", "Ήχος"], ["pic", "Εικόνα"], ["play", "Παιχνίδι"], ["prog", "Πρόοδος"]]
+const GFX := ["Γρήγορα", "Αυτόματα", "Κορυφαία"]
 func _settings() -> void:
-	_sheet("Ρυθμίσεις"); var o: Dictionary = m.opt; var w := (size.x - 180) / 2.0; var x := 60.0; var x2 := 120 + w; var f := Color(.1, .06, .05, .9)
-	var y := func(i: int) -> float: return 128.0 + i * 72.0
-	btn("lang", Rect2(x, y.call(0), w, 62), "Γλώσσα: Ελληνικά", 34, f, CREAM, 4)
-	_stepper("vol", Rect2(x, y.call(1), w, 62), "Ένταση ήχου", str(o.vol))
-	_stepper("sens", Rect2(x, y.call(2), w, 62), "Ταχύτητα ματιάς", str(o.sens))
-	_stepper("size", Rect2(x, y.call(3), w, 62), "Μέγεθος γραμμάτων", L10n.t(["Κανονικό", "Μεγάλο", "Πολύ μεγάλο"][o.size]))
-	_stepper("bright", Rect2(x, y.call(4), w, 62), "Φωτεινότητα", str(o.bright))
-	btn("voices", Rect2(x, y.call(5), w, 62), "Φωνές: ανοιχτές" if o.voice else "Φωνές: κλειστές", 34, f, CREAM, 4)
-	var web := OS.has_feature("web"); if not web: btn("vib", Rect2(x, y.call(6), (w - 12) / 2, 62), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 30, f, CREAM, 4)
-	btn("calm", Rect2(x if web else x + (w + 12) / 2, y.call(6), w if web else (w - 12) / 2, 62), "Τρομάρες: λιγότερες" if o.calm else "Τρομάρες: όλες", 30, f, CREAM, 4)
-	btn("gfx", Rect2(x2, y.call(0), w, 62), "Γραφικά: γρήγορα" if o.fast else "Γραφικά: αυτόματα", 34, f, CREAM, 4)
-	btn("unvoice", Rect2(x2, y.call(1), w, 62), "Σβήσε τη φωνή μου", 34, f, CREAM if m.mic.clip != null else Color(CREAM, .45), 4)
-	btn("download" if m.app.update_ready else "update", Rect2(x2, y.call(2), w, 62), "Επανεκκίνηση τώρα" if m.app.update_done else "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
-	btn("export", Rect2(x2, y.call(3), (w - 12) / 2, 62), "Αντίγραφο προόδου", 30, f, CREAM, 4); btn("import", Rect2(x2 + (w + 12) / 2, y.call(3), (w - 12) / 2, 62), "Επαναφορά", 30, f, CREAM, 4)
-	# όσα δεν είναι συνδεδεμένα (App.FORM_URL, App.STATS) δεν φαίνονται
-	if App.FORM_URL != "" and App.STATS != "": btn("feedback", Rect2(x2, y.call(4), (w - 12) / 2, 62), "Στείλε σχόλια", 30, f, CREAM, 4); btn("stats", Rect2(x2 + (w + 12) / 2, y.call(4), (w - 12) / 2, 62), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 28, f, CREAM, 4)
-	elif App.FORM_URL != "": btn("feedback", Rect2(x2, y.call(4), w, 62), "Στείλε σχόλια", 34, f, CREAM, 4)
-	elif App.STATS != "": btn("stats", Rect2(x2, y.call(4), w, 62), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
-	btn("privacy", Rect2(x2, y.call(5 if App.FORM_URL + App.STATS != "" else 4), w, 62), "Απόρρητο", 34, f, CREAM, 4)
-	btn("delete", Rect2(x2, y.call(6 if App.FORM_URL + App.STATS != "" else 5), w, 62), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
-	txt(note if note != "" else m.app.update_msg, Vector2(size.x / 2, 656), 30, Color(1, .75, .45), HORIZONTAL_ALIGNMENT_CENTER)
+	_sheet("Ρυθμίσεις"); var o: Dictionary = m.opt; var f := Color(.1, .06, .05, .9); var tw := (size.x - 120 - 36) / 4.0; var web := OS.has_feature("web")
+	for i in 4: var on: bool = TABS[i][0] == tab; btn("tab:" + TABS[i][0], Rect2(60 + i * (tw + 12), 128, tw, 64), TABS[i][1], 36, CREAM if on else f, INK if on else CREAM, 4)
+	var w := (size.x - 180) / 2.0; var at := [0]
+	var spot := func() -> Rect2: var i: int = at[0]; at[0] += 1; return Rect2(60 + (i / 5) * (w + 60), 222 + (i % 5) * 80, w, 66)
+	match tab:
+		"sound":
+			_stepper("vol", spot.call(), "Συνολική ένταση", str(o.vol)); _stepper("vvol", spot.call(), "Ένταση φωνών", str(o.vvol)); _stepper("fvol", spot.call(), "Ένταση εφέ", str(o.fvol)); _stepper("avol", spot.call(), "Ατμόσφαιρα και μουσική", str(o.avol))
+			at[0] = 5; btn("voices", spot.call(), "Φωνές: ανοιχτές" if o.voice else "Φωνές: κλειστές", 34, f, CREAM, 4)
+			btn("unvoice", spot.call(), "Σβήσε τη φωνή μου", 34, f, CREAM if m.mic.clip != null else Color(CREAM, .45), 4)
+			if not web: btn("vib", spot.call(), "Δόνηση: ναι" if o.vib else "Δόνηση: όχι", 34, f, CREAM, 4)
+		"pic":
+			_stepper("bright", spot.call(), "Φωτεινότητα", str(o.bright)); _stepper("gfx", spot.call(), "Γραφικά", L10n.t(GFX[o.gfx])); _stepper("size", spot.call(), "Μέγεθος γραμμάτων", L10n.t(["Κανονικό", "Μεγάλο", "Πολύ μεγάλο"][o.size]))
+			at[0] = 5; btn("flash", spot.call(), "Φώτα που αναβοσβήνουν: ναι" if o.flash else "Φώτα που αναβοσβήνουν: όχι", 34, f, CREAM, 4)
+			if OS.has_feature("pc"): btn("full", spot.call(), "Πλήρης οθόνη: ναι" if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else "Πλήρης οθόνη: όχι", 34, f, CREAM, 4)
+		"play":
+			btn("lang", spot.call(), "Γλώσσα: Ελληνικά", 34, f, CREAM, 4); _stepper("sens", spot.call(), "Ταχύτητα ματιάς", str(o.sens))
+			at[0] = 5; btn("calm", spot.call(), "Απότομα τρομάγματα: λιγότερα" if o.calm else "Απότομα τρομάγματα: ναι", 34, f, CREAM, 4)
+			if big_screen: btn("keys", spot.call(), "Πλήκτρα", 34, f, CREAM, 4)
+		"prog":
+			btn("export", spot.call(), "Αντίγραφο προόδου", 34, f, CREAM, 4); btn("import", spot.call(), "Επαναφορά", 34, f, CREAM, 4); btn("delete", spot.call(), "Διαγραφή προόδου", 34, Color(.3, .06, .04, .9), CREAM, 4)
+			at[0] = 5; btn("download" if m.app.update_ready else "update", spot.call(), "Επανεκκίνηση τώρα" if m.app.update_done else "Κατέβασε τη νέα έκδοση" if m.app.update_ready else "Έλεγχος για ενημέρωση", 34, f, CREAM, 4)
+			btn("privacy", spot.call(), "Απόρρητο", 34, f, CREAM, 4)
+			# όσα δεν είναι συνδεδεμένα (App.FORM_URL, App.STATS) δεν φαίνονται
+			if App.FORM_URL != "": btn("feedback", spot.call(), "Στείλε σχόλια", 34, f, CREAM, 4)
+			if App.STATS != "": btn("stats", spot.call(), "Ανώνυμη μέτρηση: ναι" if o.stats else "Ανώνυμη μέτρηση: όχι", 34, f, CREAM, 4)
+	txt(note if note != "" else m.app.update_msg, Vector2(size.x / 2, 650), 30, Color(1, .75, .45), HORIZONTAL_ALIGNMENT_CENTER)
 	txt(L10n.t("Συνθετικές φωνές: Supertonic") + " · " + L10n.t("Έκδοση %s") % App.VERSION + (" · " + Time.get_datetime_string_from_unix_time(App.build(), true).left(16) + " UTC" if App.build() > 0 else ""), Vector2(size.x - 24, size.y - 24), 26, Color(CREAM, .6), HORIZONTAL_ALIGNMENT_RIGHT)
+
+func _keys() -> void:
+	_sheet("Πλήκτρα"); var w := (size.x - 180) / 2.0; var i := 0
+	for a in Controls.KEYS:
+		var r := Rect2(60 + (i / 4) * (w + 60), 170 + (i % 4) * 88, w, 72); var on: bool = ctl.waiting == a; i += 1
+		btn("bind:" + a, r, "", 34, CREAM if on else Color(.1, .06, .05, .9), CREAM, 4); var c := INK if on else CREAM
+		txt(Controls.NAMES[a], Vector2(r.position.x + 28, r.get_center().y + 12), 36, c, HORIZONTAL_ALIGNMENT_LEFT, -1, null, false); txt("Πάτα ένα πλήκτρο…" if on else ctl.key_name(a), Vector2(r.end.x - 28, r.get_center().y + 12), 36, c, HORIZONTAL_ALIGNMENT_RIGHT, -1, null, false)
+	btn("rekeys", Rect2(size.x / 2 - 220, 545, 440, 66), "Πλήκτρα όπως ήταν", 34, Color(.1, .06, .05, .9), CREAM, 4)
+	txt(note if note != "" else "Πάτα μια ενέργεια και μετά το πλήκτρο που θέλεις.", Vector2(size.x / 2, 664), 32, Color(1, .75, .45) if note != "" else Color(CREAM, .75), HORIZONTAL_ALIGNMENT_CENTER)
+
+## Πριν από την πρώτη βάρδια: φώτα και τρομάγματα.
+func _warning() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(.02, .014, .012, .97)); var w := minf(1180, size.x - 120); var x := size.x / 2 - w / 2; var o: Dictionary = m.opt; var f := Color(.1, .06, .05, .9)
+	txt("Πριν ξεκινήσεις", Vector2(x, 110), 68, CREAM); para("Το παιχνίδι έχει φώτα που αναβοσβήνουν και απότομα τρομάγματα με δυνατό ήχο. Αν έχεις φωτοευαισθησία ή δεν τα θέλεις, άλλαξέ τα εδώ. Τα βρίσκεις πάντα και στις Ρυθμίσεις.", Vector2(x, 176), w, 36, Color(CREAM, .9))
+	btn("flash", Rect2(x, 350, w / 2 - 12, 84), "Φώτα που αναβοσβήνουν: ναι" if o.flash else "Φώτα που αναβοσβήνουν: όχι", 34, f, CREAM, 4); btn("calm", Rect2(x + w / 2 + 12, 350, w / 2 - 12, 84), "Απότομα τρομάγματα: λιγότερα" if o.calm else "Απότομα τρομάγματα: ναι", 34, f, CREAM, 4)
+	btn("go", Rect2(x, 470, w, 96), "Ξεκίνα τη βάρδια", 48, CREAM, INK); txt("Φόρα ακουστικά. Παίζεται καλύτερα στο σκοτάδι.", Vector2(size.x / 2, 640), 32, Color(CREAM, .7), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _text_page(title: String, parts: Array) -> void:
 	_sheet(title); var y := 170.0; var w := size.x - 120; var px := int(32 * minf(scale_k, 1.15))
@@ -519,16 +558,23 @@ func menu(a: PackedStringArray) -> bool:
 	var o: Dictionary = m.opt
 	match a[0]:
 		"how", "settings": back_to = screen; screen = a[0]; note = ""; m.app.update_msg = ""
-		"privacy", "feedback": screen = a[0]; note = ""
+		"privacy", "feedback", "keys": screen = a[0]; note = ""; ctl.waiting = ""
+		"tab": tab = a[1]; note = ""; m.app.update_msg = ""
+		"bind": ctl.waiting = a[1] if ctl.waiting != a[1] else ""; note = ""
+		"rekeys": ctl.waiting = ""; ctl.reset(); note = ""
+		"flash": o.flash = not o.flash
+		"go": o.warned = true; m._write_opt(); m.new_shift(chapter); return true
+		"full": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		"vvol-", "vvol+", "fvol-", "fvol+", "avol-", "avol+": var q := a[0].left(4); o[q] = clampi(o[q] + (1 if a[0].ends_with("+") else -1), 0, 10)
 		"back":
 			if screen == "chapters": return false
-			screen = "settings" if screen in ["privacy", "feedback"] or screen == "confirm" and ask != "new" else back_to; note = ""
+			screen = "settings" if screen in ["privacy", "feedback", "keys"] or screen == "confirm" and ask != "new" else back_to; note = ""; ctl.waiting = ""
 		"lang": o.lang = "en" if o.lang == "el" else "el"; m.app.update_msg = ""; note = ""
 		"vol-", "vol+": o.vol = clampi(o.vol + (1 if a[0] == "vol+" else -1), 0, 10)
 		"sens-", "sens+": o.sens = clampi(o.sens + (1 if a[0] == "sens+" else -1), 1, 7)
 		"size-", "size+": o.size = clampi(o.size + (1 if a[0] == "size+" else -1), 0, 2)
 		"bright-", "bright+": o.bright = clampi(o.bright + (1 if a[0] == "bright+" else -1), 1, 5)
-		"gfx": o.fast = not o.fast
+		"gfx-", "gfx+": o.gfx = clampi(o.gfx + (1 if a[0] == "gfx+" else -1), 0, 2)
 		"voices": o.voice = not o.voice
 		"vib": o.vib = not o.vib; m.buzz(60)
 		"stats": o.stats = not o.stats
@@ -554,7 +600,7 @@ func menu(a: PackedStringArray) -> bool:
 			elif box and box.text.strip_edges() == "": note = "Γράψε πρώτα ένα σχόλιο."
 		_: return false
 	m.sfx.play("tap")
-	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats", "calm", "bright-", "bright+", "gfx"]: m.apply_opt(); m._write_opt()
+	if a[0] in ["lang", "vol-", "vol+", "sens-", "sens+", "size-", "size+", "voices", "vib", "stats", "calm", "bright-", "bright+", "gfx-", "gfx+", "flash", "vvol-", "vvol+", "fvol-", "fvol+", "avol-", "avol+"]: m.apply_opt(); m._write_opt()
 	return true
 
 ## «Όσα του έμαθες»: η αλυσίδα. Τι ειπώθηκε, πού, και τι έκανε με αυτό.

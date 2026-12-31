@@ -8,6 +8,8 @@ var m: Node
 var sets: Array = []            # MultiMesh των ακουστικών: καλώδια, σώμα
 var hung: Array = []            # [σημείο, μήκος, φάση, ταλάντωση]
 var strips: ShaderMaterial
+var west := Node3D.new()        # ξύλα και κουρτίνες φαίνονται μόνο κοντά στον διάδρομό τους
+var east := Node3D.new()
 var next := {"N": 3.0, "W": 5.0, "E": 2.0, "S": 6.0}
 var t := 0.0
 var rng := RandomNumberGenerator.new()
@@ -19,7 +21,7 @@ void vertex(){ vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float drop = cla
 void fragment(){ float dirt = fract(sin(dot(floor(at * vec2(3.2, 1.0)), vec2(12.9, 78.2))) * 4375.5); float edge = smoothstep(.40, .5, abs(UV.x - .5)); float low = smoothstep(1.0, .2, at.y); ALBEDO = mix(vec3(.20, .26, .28), vec3(.13, .11, .06), clamp(low * .8 + dirt * .25, 0.0, 1.0)); ROUGHNESS = .34; SPECULAR = .35; ALPHA = clamp(.20 + edge * .26 + low * .28 + dirt * .10, 0.0, .8); }"
 
 func build() -> void:
-	rng.seed = 16; _north(); _west(); _east(); _south()
+	rng.seed = 16; add_child(west); add_child(east); _north(); _west(); _east(); _south()
 
 func _mm(mesh: Mesh, mat: Material, n: int) -> MultiMesh:
 	var q := MultiMesh.new(); q.transform_format = MultiMesh.TRANSFORM_3D; q.mesh = mesh; q.instance_count = n; var i := MultiMeshInstance3D.new(); i.multimesh = q; i.material_override = mat; i.layers = 1; i.custom_aabb = AABB(Vector3(0, 0, 3.4 * C), Vector3(19 * C, H, 1.3 * C)); add_child(i); return q
@@ -54,20 +56,20 @@ func _west() -> void:
 	for y in [5.0, 6.3, 8.1, 10.9, 12.95]:
 		var z: float = y * C; var tilt := rng.randf_range(-.03, .03); var lo := 2.36 + rng.randf_range(-.05, .06)
 		for s in [-1.0, 1.0]:
-			var p := Kit.box(Vector3(.17, lo, .17), Vector3(C + s * 1.19, lo / 2, z), w, self); p.rotation = Vector3(tilt, 0, -s * .015); p.layers = 1
-			var br := Kit.box(Vector3(.09, .78, .09), Vector3(C + s * .93, lo - .24, z), w, self); br.rotation.z = s * .82; br.layers = 1
-		var top := Kit.box(Vector3(2.58, .21, .20), Vector3(C, lo + .09, z), w, self); top.rotation = Vector3(0, tilt, tilt); top.layers = 1
+			var p := Kit.box(Vector3(.17, lo, .17), Vector3(C + s * 1.19, lo / 2, z), w, west); p.rotation = Vector3(tilt, 0, -s * .015); p.layers = 1
+			var br := Kit.box(Vector3(.09, .78, .09), Vector3(C + s * .93, lo - .24, z), w, west); br.rotation.z = s * .82; br.layers = 1
+		var top := Kit.box(Vector3(2.58, .21, .20), Vector3(C, lo + .09, z), w, west); top.rotation = Vector3(0, tilt, tilt); top.layers = 1
 	for q in [[5.0, 6.3, -.5], [5.0, 6.3, .35], [6.3, 8.1, -.2], [10.9, 12.95, .4], [10.9, 12.95, -.45]]:
-		var b := Kit.box(Vector3(.24, .045, (q[1] - q[0]) * C + .3), Vector3(C + q[2], 2.62, (q[0] + q[1]) / 2 * C), w, self); b.rotation.z = rng.randf_range(-.06, .06); b.layers = 1
+		var b := Kit.box(Vector3(.24, .045, (q[1] - q[0]) * C + .3), Vector3(C + q[2], 2.62, (q[0] + q[1]) / 2 * C), w, west); b.rotation.z = rng.randf_range(-.06, .06); b.layers = 1
 
 ## Κουρτίνες από ψυκτικό θάλαμο. Πίσω τους βλέπεις μόνο σκιές, και ένα κόκκινο φωτάκι.
 func _east() -> void:
 	strips = ShaderMaterial.new(); var sh := Shader.new(); sh.code = PLASTIC; strips.shader = sh; var rail := Kit.mat("", .5, Color(.10, .11, .12), .6)
 	for y in [5.45, 8.3, 11.0, 13.2]:
-		Kit.box(Vector3(2.56, .07, .07), Vector3(17 * C, 2.52, y * C), rail, self).layers = 1
+		Kit.box(Vector3(2.56, .07, .07), Vector3(17 * C, 2.52, y * C), rail, east).layers = 1
 		for i in 9:
 			var q := QuadMesh.new(); var l := 2.38 - rng.randf_range(0.0, .16) - (.9 if rng.randf() < .12 else 0.0); q.size = Vector2(.33, l); q.subdivide_depth = 8; q.subdivide_width = 1
-			var n := Kit.inst(q, strips, self, Vector3(17 * C - 1.14 + i * .285, 2.5 - l / 2, y * C + (.02 if i % 2 else -.02))); n.rotation.y = rng.randf_range(-.10, .10); n.layers = 1; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var n := Kit.inst(q, strips, east, Vector3(17 * C - 1.14 + i * .285, 2.5 - l / 2, y * C + (.02 if i % 2 else -.02))); n.rotation.y = rng.randf_range(-.10, .10); n.layers = 1; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Όλες οι γραμμές του ορόφου περνούν από εδώ και μπαίνουν στο Κέντρο.
 func _south() -> void:
@@ -84,6 +86,7 @@ func _south() -> void:
 
 func step(d: float) -> void:
 	t += d; var c := Plan.cell(m.pos); var here: bool = m.plan.room(m.pos) == "."; var w := Plan.wing(c) if here else ""
+	west.visible = m.pos.x < 5 * C; east.visible = m.pos.x > 11 * C
 	if c.y <= 7: _sway(d)
 	if c.x >= 14: strips.set_shader_parameter("a", m.pos); strips.set_shader_parameter("b", m.sub.position if m.sub.mode != "off" else Vector3(0, 0, -50))
 	if m.state != "play": return

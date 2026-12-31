@@ -19,6 +19,7 @@ const EASED := ["key", "ward", "escort", "lines", "dorms", "dark", "run"]
 const BRIEF := {"lines": "Θυμήσου: η γιατρός έδωσε στη Βέργου ένα μήλο.", "choose": "Θυμήσου: η λέξη σας είναι «{w}», ο καφές της σκέτος. Τα πρώτα της λόγια: «Αλλιώς σε φανταζόμουν»."}
 var kinds: Array = []           # είδος κάθε απάντησης που φαίνεται τώρα στη γραμμή (Data.ASK)
 var asking := ""                # ποιο από τα 12 ρωτάει η γραμμή τώρα
+var line_fake := false          # στη γραμμή είναι το αντίγραφο, όχι ο άνθρωπος
 var fresh_ck := false           # ξεκινάς εδώ μετά από πιάσιμο ή «Συνέχεια»
 
 func step(d: float) -> void:
@@ -63,11 +64,15 @@ func talk(id: String, from: Variant = null, name_as := "") -> void:
 	var p: Variant = null
 	if from is Person: p = from.mask_pos(); from.talking = true
 	elif from is Vector3: p = from
-	var len: float = m.sfx.say(L[0], s, m.opt.voice, p); var e := now + len + .55 + s.length() * .006; var b := now
+	var copy: bool = id in Data.FAKE or from is Person and from.copy or line_fake
+	var len: float = m.sfx.say(L[0] + ("~%d" % ear() if copy else ""), s, m.opt.voice, p); var e := now + len + .55 + s.length() * .006; var b := now
 	while now < e and not (skipped and now - b > .3): await tick
 	if from is Person and is_instance_valid(from): from.talking = false
 	if skipped: m.sfx.hush()
 	m.hud.line = ""; m.hud.speaker = ""
+
+## Πόσο καλά αντιγράφει: 2 φανερά λάθη, 1 μόνο όσα ακούς αν προσέξεις. Όσο περισσότερες αλήθειες ειπώθηκαν σε γραμμή, τόσο καλύτερα.
+func ear() -> int: return 1 if m.truths() >= Data.GOOD_EAR else 2
 
 func choose(opts: Array, secs := 0.0) -> int:
 	picked = -1; m.hud.choices = opts; var b := now
@@ -96,7 +101,10 @@ func murmur(p: Vector3, secret := "") -> void:
 	var pool: Array = m.g.tape.keys().filter(func(k): return k != "voice"); var got: String = secret if secret in pool else pool.pick_random() if secret == "" and randf() < .7 else "phrase"
 	var s: String = m.g.tape[got].s if m.g.tape.has(got) else Data.P[m.g.p]
 	did(got, "murmur")
-	m.sfx.say("it", L10n.t(s), m.opt.voice, p, .9); m.hud.whisper = "«%s»" % L10n.t(s); m.hud.whisper_t = 3.2
+	m.sfx.say(whose(got), L10n.t(s), m.opt.voice, p, .9); m.hud.whisper = "«%s»" % L10n.t(s); m.hud.whisper_t = 3.2
+
+## Με ποιανού φωνή το λέει: όποιου το είπε στη γραμμή. «it» είναι η δική σου.
+func whose(k: String) -> String: var by: String = m.g.tape[k].by if m.g.tape.has(k) else "me"; return "it_" + by if by != "me" else "it"
 
 ## Τι έκανε με κάτι που άκουσε, με τη σειρά που έγινε. Το δείχνουν η σελίδα του χάρτη και το «Όσα του έμαθες».
 func did(k: String, use: String) -> void:
@@ -179,7 +187,7 @@ func lift_up(p: Person, before: String, after: String) -> void:
 	m.world.plate.albedo_color = Color(.2, .8, .3); m.sfx.play("relay", 1.0, .6); m.world.set_door("E", true); m.sfx.at("lift", P(9, 15) + Vector3(0, 1.5, 0), 1.2); obj(""); await wait(1.6)
 	p.dest = P(9, 15.05); await until(func(): return p.dest == null, 5); p.face_player = true; await talk(after, p)
 	await until(func(): return not at("E") and far(P(9, 15)) > 1.4, 12); if at("E"): m.pos = P(9, 14)
-	m.world.set_door("E", false); m.sfx.at("lift", P(9, 15) + Vector3(0, 1.5, 0), 1.4); await wait(2.0); m.world.plate.albedo_color = Color(.5, .12, .05); m.drop(p); friend = null
+	m.world.set_door("E", false); m.sfx.at("lift", P(9, 15) + Vector3(0, 1.5, 0), 1.4); m.sfx.music("saved"); await wait(2.0); m.world.plate.albedo_color = Color(.5, .12, .05); m.drop(p); friend = null
 
 func on_mark(r: String) -> void:
 	if chapter == "start" and m.goal == null and r != "" and r != "W": m.marked = ""; m.map_note = "Εκεί δεν ακούγεται νερό. Δοκίμασε άλλο δωμάτιο."
@@ -451,13 +459,13 @@ func _fake_call() -> void:
 	m.sub.hide_away(); obj("")
 	if not m.g.has("call"):
 		var fake: bool = not m.opt.called or randf() < .5
-		m.frozen = true; await answer(); await talk("h1"); await talk("h2")
+		m.frozen = true; await answer(); line_fake = fake; await talk("h1"); await talk("h2")
 		if knows("coffee"): await talk("h2c")
 		elif lied("coffee") and fake: await talk("h2l"); did("coffee", "slip")
 		var k := await on_line("route"); var asked := k == "ask"
 		if asked: await talk("h3f" if fake else "h3r"); m.sfx.at("listen", P(9, 7) + Vector3(0, 2, 0), 1.6); k = await on_line("route", Data.ASK.route.filter(func(q): return q[1] != "ask"))
 		if k != "": tell("route", "Έρχομαι από δυτικά." if k == "west" else "Έρχομαι από τη μέση."); await talk("h4")
-		m.sfx.play("hang"); m.frozen = false; m.opt.called = true; m._write_opt()
+		line_fake = false; m.sfx.play("hang"); m.frozen = false; m.opt.called = true; m._write_opt()
 		if fake: did("phrase", "call"); if knows("coffee"): did("coffee", "call")
 		mark("call", {"fake": fake, "asked": asked, "claim": k})
 	else: hint("Στο φορητό είπε: «Πήγαινε από δυτικά.»", 7.0)
@@ -518,7 +526,7 @@ func ch_lines() -> void:
 	_normal(); m.world.snap_door("L", true); var home: String = m.g.real; var lure := "A" if home == "D" else "D"
 	if fresh_ck: stand(9, 13.9, 0)
 	if not m.g.has("lines"):
-		await wait(2.0); await talk("q1"); await wait(4.0); await answer(); await talk("r12")
+		await wait(2.0); m.sfx.music("calm"); await talk("q1"); await wait(9.0); m.sfx.music("", .8); await answer(); await talk("r12")
 		var no := {"a": L10n.t("ΓΡΑΜΜΗ %d") % (1 + m.g.first), "b": L10n.t("ΓΡΑΜΜΗ %d") % (2 - m.g.first)}; var order := ["a", "b"] if m.g.first == 0 else ["b", "a"]; var room := {"a": home, "b": lure}
 		for w in order: await talk(w + ("1" if room[w] == "D" else "1A"), null, no[w])
 		for w in order: await talk(w + "2", null, no[w])
@@ -726,12 +734,12 @@ func ch_dark() -> void:
 	obj("Πήγαινε στη Χρύσα, στη Γεννήτρια.", Plan.pos(Plan.DOORS.G[0]))
 	for q in [["manos", 9.3, 11.0], ["sarri", 11.0, 8.72], ["vergou", 14.0, 9.28]]: var f: Person = m.add_person(q[0], true, P(q[1], q[2]), randf() * TAU, true); f.face_player = false; f.set_meta("whisper", true)
 	roam_from(3, 9); m.sub.deaf = 6.0; _your_voice(); await done(door("G", "ΧΤΥΠΑ")); m.g.heard = 1; await _exam(); open("G"); var w: Person = m.add_person("maria", false, P(15.4, 6.9), PI / 2); dismiss()
-	await until(func(): return at("G")); obj(""); await talk("w1", w)
+	await until(func(): return at("G")); obj(""); m.sfx.music("calm"); await talk("w1", w)
 	if not knows("fear"): await talk("w1b", w)
 	await talk("w4", w); await talk("w2", w); await talk("w2b", w); var wo := [["Από ανατολικά.", "east"], ["Από τη μέση.", "mid"]]; kinds = wo.map(func(q): return q[1]); asking = "way"; var wc := maxi(0, await choose(wo.map(func(q): return q[0]))); kinds = []; asking = ""; await me(wo[wc][0]); m.g.way = wo[wc][1]
 	if m.g.tape.has("exit"): m.g.tape.exit.lie = m.g.way != m.g.get("claim", "")
 	var b: Vector3 = m.world.breaker.global_position; b.y = 0; obj("Σήκωσε τον διακόπτη.", b); await done(m.use(b, "ΣΗΚΩΣΕ ΤΟΝ", 2.2, 1.7, 1.2))
-	m.world.breaker.rotation.x = -2.3; m.sfx.play("breaker", 1.0); m.buzz(400); m.world.power = "red"; await wait(.8); m.drop(w)
+	m.world.breaker.rotation.x = -2.3; m.sfx.music("", .1); m.sfx.play("breaker", 1.0); m.buzz(400); m.world.power = "red"; await wait(.8); m.drop(w)
 
 ## Στη γραμμή, μέσα στο σκοτάδι: τι φοβάται, και από πού θα τρέξετε.
 func _secrets() -> void:
@@ -764,7 +772,7 @@ func ch_run() -> void:
 	_normal(); for r in ["L", "D", "G"]: m.world.snap_door(r, true)
 	m.world.power = "red"; m.world.breaker.rotation.x = -2.3; var way: String = m.g.get("way", "east"); var claim: String = m.g.get("claim", ""); var ready: bool = claim == way or m.help() > 0 or not m.g.has("way")
 	for q in ["east", "mid"]: m.world.set_gate(q, q == way and ready or q != way and q == claim and false, true)
-	m.world.set_gate("west", false, true)
+	m.world.set_gate("west", false, true); m.sfx.music("run", 1.0)
 	for p in m.people.duplicate(): if p.get_meta("cord"): m.drop(p)
 	if fresh_ck: stand(16, 7.3, -PI / 2)
 	var w: Person = m.add_person("maria", false, P(15.4, 7.0), PI / 2); var stop := P(14.6, 14) if way == "east" else P(9, 12.4); obj("Τρέχα στο ασανσέρ.", P(9, 14) if ready else stop); m.phones_on = false; talk("w3b" if fresh_ck else "w3", w); follow(w); w.position = P(15.4, 7.0)
@@ -788,7 +796,7 @@ func ch_choose() -> void:
 	_normal(); for r in ["L", "D", "G"]: m.world.snap_door(r, true)
 	m.world.set_gate("mid", false, true); m.phones_on = false; m.noise_matters = false
 	for p in m.people.duplicate(): m.drop(p)
-	friend = null; m.sub.hide_away(); power_off(); if fresh_ck: stand(12.6, 14, PI / 2)
+	friend = null; m.sub.hide_away(); m.sfx.music("", .1); power_off(); if fresh_ck: stand(12.6, 14, PI / 2)
 	m.has_torch = false; m.sfx.play("off", .8, 1.3); obj("Σταμάτησε να σε κυνηγάει. Η Χρύσα δεν είναι πίσω σου."); await wait(2.6); await answer(); await talk("c1"); var wk := await on_line("word", [[Data.WORDS[m.g.w] + ".", "true"], [Data.WORDS[(m.g.w + 1) % 3] + ".", "lie"], ["Όχι στο τηλέφωνο.", ""]])
 	if wk != "": tell("word", Data.WORDS[m.g.w if wk == "true" else (m.g.w + 1) % 3] + ".", wk == "lie")
 	await talk("c2a" if wk == "true" else "c2b"); m.sfx.play("hang", .8); m.world.power = "red"; m.world.lift_glow(true); hint("Ο φακός σου έσβησε. Σου μένουν οι ερωτήσεις.", 4.0)

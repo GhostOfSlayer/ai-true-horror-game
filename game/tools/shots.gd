@@ -1,5 +1,6 @@
 extends SceneTree
-## Στιγμιότυπα χώρων: godot --path . --rendering-driver opengl3 -s tools/shots.gd -- outdir [όνομα...]
+## Στιγμιότυπα χώρων: godot --path . --rendering-driver opengl3 -s tools/shots.gd -- outdir [όνομα...] [en] [size=1920x1080] [pc|pad]
+## pc: πληκτρολόγιο, κορυφαία γραφικά. pad: χειριστήριο.
 var g: Node
 var dir := ""
 var only: Array = []
@@ -17,7 +18,13 @@ func go(n: String, x: float, y: float, yaw: float, pitch := 0.0, f := Callable()
 	for i in 14: g.step(.05); g.sub.step(.05, g.pos, 0.0, 9.0)
 	g.blink = -1; g.torch.visible = g.has_torch; await shot(n)
 func run() -> void:
-	var a := OS.get_cmdline_user_args(); dir = a[0]; only = Array(a.slice(1)); root.size = Vector2i(1600, 720); g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; g.opt.lang = "en" if "en" in only else "el"; g.apply_opt()
+	var a := OS.get_cmdline_user_args(); dir = a[0]; only = Array(a.slice(1)); var z := PackedStringArray(["1600", "720"]); for q in only: if q.begins_with("size="): z = q.substr(5).split("x")
+	for i in 3: await process_frame      # το παράθυρο παίρνει πρώτα το μέγεθος του project
+	root.size = Vector2i(int(z[0]), int(z[1])); for i in 4: await process_frame
+	g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; g.opt.lang = "en" if "en" in only else "el"
+	if "pc" in only or "pad" in only: g.hud.big_screen = true; g.hud._desk(true); g.opt.gfx = 2
+	if "pad" in only: g.hud.use_pad(true)
+	g.apply_opt()
 	if only.is_empty() or "title" in only: 
 		for i in 5: g.step(.05)
 		await shot("title")
@@ -66,6 +73,8 @@ func run() -> void:
 	await go("u_file2", 9, 12, 0.4, 0.0, func(): g.hud.file_text = Data.FILES.try[0]; g.hud.file_note = Data.FILES.try[1]; g.hud.screen = "file")
 	await go("u_pause", 9, 12, 0.4, 0.0, func(): g.hud.screen = "pause")
 	await go("u_set", 9, 12, 0.4, 0.0, func(): g.hud.screen = "settings")
+	for k in ["pic", "play", "prog"]: await go("u_set_" + k, 9, 12, 0.4, 0.0, func(): g.hud.screen = "settings"; g.hud.tab = k)
+	await go("u_keys", 9, 12, 0.4, 0.0, func(): g.hud.screen = "keys"); await go("u_warn", 9, 12, 0.4, 0.0, func(): g.hud.screen = "warn")
 	await go("u_rec", 12.25, 12.2, 0.0, -.25, func(): g.hud.rec = true; g.hud.rec_level = .7; g.hud.use_label = "ΚΡΑΤΑ ΚΑΙ ΠΕΣ ΤΟ"; g.hud.use_hold = 5.0; g.hud.hint = "Δεν ακούστηκε. Κράτα το κουμπί όση ώρα μιλάς.")
 	await go("u_mic", 12.25, 12.2, 0.0, -.25, func(): g.hud.mic_note = true; g.hud.choices = ["Μίλα στο μικρόφωνο", "Συνέχισε χωρίς φωνή"])
 	await go("u_priv", 9, 12, 0.4, 0.0, func(): g.hud.screen = "privacy")

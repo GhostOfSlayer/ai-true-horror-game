@@ -23,8 +23,8 @@ var people: Array = []
 var uses: Array = []
 var state := "title"            # title, play, caught, end
 var g := {}
-const MENUS := ["pause", "settings", "how", "privacy", "confirm", "feedback"]
-var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true, "calm": false, "called": false, "bright": 3, "fast": false}
+const MENUS := ["pause", "settings", "how", "privacy", "confirm", "feedback", "keys", "warn"]
+var opt := {"voice": true, "sens": 4, "far": 0, "ends": [], "last": -1, "lang": "", "vol": 8, "vib": true, "size": 0, "stats": true, "calm": false, "called": false, "bright": 3, "gfx": 1, "vvol": 8, "fvol": 8, "avol": 8, "flash": true, "warned": false, "keys": {}}
 var pos := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
@@ -55,7 +55,7 @@ var eyes := false               # η Χρύσα σου δείχνει το τέ�
 var auto := true                # false: τα bots οδηγούν το step μόνα τους
 
 func _ready() -> void:
-	Kit.small = OS.has_feature("mobile") or OS.has_feature("web") and int(JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches ? 1 : 0")) == 0; Kit.open_all()
+	Kit.small = Kit.small or OS.has_feature("mobile") or OS.has_feature("web") and int(JavaScriptBridge.eval("matchMedia('(pointer: fine)').matches ? 1 : 0")) == 0; Kit.open_all()
 	plan = Plan.new(); env = Environment.new()
 	env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(.5, .38, .36); env.ambient_light_energy = .10; env.fog_enabled = true; env.fog_light_color = Color(.02, .013, .012); env.fog_density = .05; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.25; env.tonemap_white = 4.0
@@ -89,14 +89,19 @@ func _ready() -> void:
 func merge_opt(o: Dictionary) -> void:
 	for k in opt:
 		if o.has(k) and (typeof(o[k]) == typeof(opt[k]) or typeof(o[k]) == TYPE_FLOAT and typeof(opt[k]) == TYPE_INT): opt[k] = int(o[k]) if typeof(opt[k]) == TYPE_INT else o[k]
+	if o.get("fast") == true and not o.has("gfx"): opt.gfx = 0      # ως την 3.4 υπήρχε μόνο «γρήγορα»
+	for k in ["vvol", "fvol", "avol"]: opt[k] = clampi(opt[k], 0, 10)
+	opt.gfx = clampi(opt.gfx, 0, 2); opt.keys = Controls.clean(opt.keys); L10n.keys = hud.ctl.names()
 	opt.sens = clampi(opt.sens, 1, 7); opt.vol = clampi(opt.vol, 0, 10); opt.size = clampi(opt.size, 0, 2); opt.bright = clampi(opt.bright, 1, 5); opt.ends = opt.ends.map(func(x): return int(x))
 
 func apply_opt() -> void:
 	L10n.lang = "en" if opt.lang == "en" else "el"
-	var hand := not hud.desk      # οθόνη στο χέρι, συχνά με φως στο δωμάτιο: πιο ανοιχτές σκιές, λιγότερο μαύρο στις άκρες
+	var hand := not hud.big_screen      # οθόνη στο χέρι, συχνά με φως στο δωμάτιο: πιο ανοιχτές σκιές, λιγότερο μαύρο στις άκρες
 	env.tonemap_exposure = (1.5 if hand else 1.25) * BRIGHT[opt.bright - 1].x; env.ambient_light_energy = (.22 if hand else .10) * BRIGHT[opt.bright - 1].y; fx.set_shader_parameter("edge", .55 if hand else .80)
 	_graphics()
 	AudioServer.set_bus_volume_db(0, linear_to_db(opt.vol / 8.0)); AudioServer.set_bus_mute(0, opt.vol == 0)
+	for q in [["Voice", opt.vvol], ["Fx", opt.fvol], ["Amb", opt.avol]]: var b := AudioServer.get_bus_index(q[0]); AudioServer.set_bus_volume_db(b, linear_to_db(q[1] / 8.0)); AudioServer.set_bus_mute(b, q[1] == 0)
+	world.steady = not opt.flash
 	for l in get_tree().get_nodes_in_group("tr"): l.text = L10n.t(l.get_meta("src"))
 	for l in get_tree().get_nodes_in_group("badge"): var s: Array = l.get_meta("src"); l.text = L10n.t(s[0]) + "\n" + L10n.t(s[1])
 
@@ -149,7 +154,7 @@ func drop_save() -> void:
 func title() -> void:
 	reset(); state = "title"; hud.screen = "title"; g = fresh()
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
-	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18)
+	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18); sfx.music("title")
 
 func fresh() -> Dictionary: return {"p": 0, "deaths": 0, "stuck": 0, "read": [], "tape": {}, "base": {}, "said": [], "quoted": [], "w": randi() % 3, "real": ["D", "A"].pick_random(), "first": randi() % 2}
 
@@ -157,7 +162,7 @@ func reset() -> void:
 	scares.reset()
 	if story: story.queue_free(); story = null
 	for p in people: p.queue_free()
-	people.clear(); uses.clear(); sub.hide_away(); sub.auto_roam = true; sub.kill = true; sub.body.visible = true; sub.deaf = 0; sub.heat = 0; sub.help = help(); sfx.stop_loops(); mic.stop(); hud.clear(); hud.dark = 0; world.power = "on"; world.set_window("dark"); world.lift_glow(false)
+	people.clear(); uses.clear(); sub.hide_away(); sub.auto_roam = true; sub.kill = true; sub.body.visible = true; sub.deaf = 0; sub.heat = 0; sub.help = help(); sfx.stop_loops(); sfx.music(""); mic.stop(); hud.clear(); hud.dark = 0; world.power = "on"; world.set_window("dark"); world.lift_glow(false)
 	for L in world.lamps: L.dead = 0.0; L.eaten = 0.0
 	for r in world.room_lamps: world.room_lamps[r].on = 1.0
 	for d in Plan.DOORS: world.snap_door(d, false)
@@ -203,7 +208,7 @@ func caught(how := "") -> void:
 	if state != "play" or frozen: return
 	caught_by = how if how != "" else sub.mode
 	roll = 0.0
-	scares.stop(); _face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", .3); sfx.play("sting", .3, 1.35)
+	scares.stop(); sfx.music("", .1); _face_room(); hud.teach = ""; app.note("caught"); state = "caught"; ct = 0.0; hud.release(); hud.hint = ""; hud.use_label = ""; hud.choices = []; hud.line = ""; hud.rec = false; mic.stop(); hud.screen = "play"; sfx.hush(); sfx.play("tear", .3); sfx.play("sting", .3, 1.35)
 	if opt.calm: buzz(500)
 	else: sfx.loop("dread", 0.0); sfx.play("scream", .55); sfx.play("crash", .2, .7); buzz(900)
 
@@ -211,6 +216,9 @@ func caught(how := "") -> void:
 const ANGLES := [[0.0, 0.0], [0.0, .38], [.42, -.12], [-.36, .14]]
 
 ## Τι σου λέει όταν σε πιάνει: κάτι που είπες στο τηλέφωνο και δεν το έχει ξαναπεί. Αλλιώς το πιο παλιό.
+## Πόσες αλήθειες άκουσε, εκτός από τη φράση και τη φωνή σου που τις ακούει πάντα.
+func truths() -> int: return g.tape.keys().filter(func(k): return not k in ["phrase", "voice"] and not g.tape[k].lie).size()
+
 func death_line() -> String:
 	var pool: Array = [Data.P[g.p]] + g.said
 	var best: String = pool[0]
@@ -239,10 +247,13 @@ func ending(pages: Array, n := 0) -> void:
 	if n > 0: app.count("ending-%d" % n)
 	if n > 0 and not n in opt.ends: opt.ends.append(n)
 	if n > 0: opt.last = int(g.p); _write_opt()
-	state = "end"; hud.screen = "end"; hud.pages = pages; hud.page = 0; hud.page_t = 0; hud.release(); sub.hide_away(); mic.forget()
+	state = "end"; hud.screen = "end"; hud.pages = pages; hud.page = 0; hud.page_t = 0; hud.release(); sub.hide_away(); mic.forget(); sfx.music("end%d" % n if n > 0 else "saved")
 	drop_save()
 
-func buzz(ms: int) -> void: if opt.vib: Input.vibrate_handheld(ms)
+func buzz(ms: int) -> void:
+	if not opt.vib: return
+	if hud.pad and hud.ctl.pad >= 0: Input.start_joy_vibration(hud.ctl.pad, .25, minf(1.0, .3 + ms / 500.0), ms / 1000.0)
+	else: Input.vibrate_handheld(ms)
 
 func _pressed(id: String) -> void:
 	var a := id.split(":")
@@ -299,7 +310,9 @@ func _write_opt() -> void:
 ## Νέα βάρδια από την αρχή (-1) ή από κεφάλαιο. Αν υπάρχει αποθηκευμένη, πρώτα ρωτάει.
 func ask_new(i: int) -> void: sfx.play("tap"); hud.ask = "new"; hud.chapter = i; hud.back_to = hud.screen; hud.screen = "confirm"
 
+## Την πρώτη φορά, πριν από όλα, η προειδοποίηση για φώτα και τρομάγματα.
 func new_shift(i: int) -> void:
+	if not opt.warned: hud.chapter = i; hud.back_to = "title"; hud.screen = "warn"; return
 	sfx.play("relay"); mic.forget(); g = fresh()
 	if i < 0: app.count("new-game"); begin("start")
 	else: g.direct = true; basics(i); begin(Story.ORDER[i])
@@ -332,20 +345,23 @@ var gfx := -1            # ποια ρύθμιση γραφικών ισχύει
 var slow := 0.0
 
 ## «Αυτόματα»: στον υπολογιστή λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές· στο κινητό το 3D ως 900 γραμμές.
+## «Κορυφαία»: στον υπολογιστή σκιές στις γωνίες και στις επαφές (SSAO), 3D σε 1,5 φορά την ανάλυση, πιο ψιλές σκιές· στο κινητό πλήρης ανάλυση.
 ## «Γρήγορα»: 3D ως 720 γραμμές, χωρίς εξομάλυνση. Τα γράμματα μένουν πάντα καθαρά.
 func _graphics() -> void:
-	if gfx == int(opt.fast): return      # αλλιώς κάθε αλλαγή ρύθμισης θα ανέβαζε ξανά την ανάλυση που χαμήλωσε μόνη της
-	gfx = int(opt.fast); slow = 0.0; var v := get_viewport(); var win := get_window().size
-	rich = not opt.fast and (hud.desk or OS.has_feature("pc")); env.glow_enabled = rich
-	v.msaa_3d = Viewport.MSAA_DISABLED if opt.fast else Viewport.MSAA_4X if rich else Viewport.MSAA_2X
-	v.positional_shadow_atlas_size = 4096 if rich else 1024
+	if gfx == opt.gfx: return      # αλλιώς κάθε αλλαγή ρύθμισης θα ανέβαζε ξανά την ανάλυση που χαμήλωσε μόνη της
+	gfx = opt.gfx; var fast: bool = gfx == 0; slow = 0.0; var v := get_viewport(); var win := get_window().size
+	rich = not fast and hud.big_screen; env.glow_enabled = rich
+	v.msaa_3d = Viewport.MSAA_DISABLED if fast else Viewport.MSAA_4X if rich else Viewport.MSAA_2X
+	var top: bool = gfx == 2; env.ssao_enabled = top and rich; env.ssao_radius = .55; env.ssao_intensity = 3.2; env.ssao_power = 1.4
+	v.positional_shadow_atlas_size = 8192 if top and rich else 4096 if rich else 1024
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if rich else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	if rich: env.glow_intensity = .55; env.glow_strength = 1.05; env.glow_bloom = .04; env.glow_hdr_threshold = .85; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	v.scaling_3d_scale = 1.0 if rich else clampf((720.0 if opt.fast else 900.0) / maxf(mini(win.x, win.y), 1.0), .5, 1.0)
+	v.scaling_3d_scale = (1.5 if top and win.x * win.y <= 2100000 else 1.0) if rich or top else clampf((720.0 if fast else 900.0) / maxf(mini(win.x, win.y), 1.0), .5, 1.0)
 
 ## Αν η συσκευή ζορίζεται παρ' όλα αυτά, πρώτα σβήνουν τα έξτρα εφέ και μετά χαμηλώνει η ανάλυση του 3D.
 func _keep_smooth(d: float) -> void:
 	slow = clampf(slow + (d if d > .0285 else -d * .5), 0.0, 3.0) if d < .25 else slow
+	if slow > 2.0 and rich and env.ssao_enabled: env.ssao_enabled = false; get_viewport().scaling_3d_scale = 1.0; slow = 0.0
 	if slow > 2.0 and rich: rich = false; env.glow_enabled = false; get_viewport().msaa_3d = Viewport.MSAA_2X; get_viewport().positional_shadow_atlas_size = 2048; slow = 0.0
 	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .1; slow = 0.0
 
@@ -452,7 +468,7 @@ func _caught(d: float) -> void:
 		var head: Vector3 = sub.sk.global_transform * sub.sk.get_bone_global_pose(sub.sk.find_bone("head")).origin
 		sub.position += Vector3(pos.x, EYE + .12 * cos(tilt), pos.z) + (fw * cos(tilt) + Vector3.UP * sin(tilt)) * far - head
 	pitch = lerpf(pitch, tilt, minf(1, d * 14)); var sk := (.075 if wild else .02) if ct < (.95 if wild else .8) else 0.0; cam.h_offset = randf_range(-sk, sk); cam.v_offset = randf_range(-sk, sk)
-	torch.visible = ct < (.95 if wild else .8) and fmod(ct, .12) < (.1 if wild else .08); face.light_energy = (1.5 if wild else 1.0) if ct < .95 else 0.0
+	torch.visible = ct < (.95 if wild else .8) and (not opt.flash or fmod(ct, .12) < (.1 if wild else .08)); face.light_energy = (1.5 if wild else 1.0) if ct < .95 else 0.0
 	hud.dark = 0.0 if ct < .95 else 1.0
 	if ct > .95 and ct - d <= .95: sub.hide_away(); world.power = "off"
 	if ct > 1.6 and ct - d <= 1.6: hud.big_col = Hud.RED; var said := L10n.t(death_line()); hud.big = "«%s»" % said; sfx.say("it", said, opt.voice)
@@ -464,7 +480,7 @@ func _caught(d: float) -> void:
 func _ambient(d: float) -> void:
 	var ds := (sub.position - pos).length() if sub.mode != "off" and sub.body.visible else 99.0; var see := ds < 24 and plan.sees(sub.position, pos)
 	var near := clampf(1.0 - (ds - 1.5) / (13.0 if see else 9.0), 0, 1) if state != "title" else 0.0
-	fear = lerpf(fear, near, minf(1, d * 3)); hud.static_k = clampf(1.0 - (ds - 1.0) / 15.0, 0, 1); fx.set_shader_parameter("fear", fear if state != "caught" else 0.0); fx.set_shader_parameter("glitch", fear * .7 if near > .45 else 0.0)
+	fear = lerpf(fear, near, minf(1, d * 3)); hud.static_k = clampf(1.0 - (ds - 1.0) / 15.0, 0, 1); fx.set_shader_parameter("fear", fear if state != "caught" else 0.0); fx.set_shader_parameter("glitch", fear * .7 if near > .45 and opt.flash else 0.0)
 	if state != "title": sfx.loop("dread", fear * .75)
 	sfx.loop("room", .5 * (1.0 if see or state != "play" else smoothstep(7.0, 17.0, ds)))      # πριν το δεις, σωπαίνει ο όροφος
 	sfx.loop("line", maxf(0.0, hud.static_k - .15) * .28 if hud.show_line else 0.0)
@@ -480,7 +496,7 @@ func _ambient(d: float) -> void:
 	for p in people:       # να μην καίγονται τα πρόσωπα όταν μιλάτε από κοντά
 		var to: Vector3 = p.position - pos; if to.length() < 2.6 and fw.dot(to.normalized()) > .75: free = minf(free, lerpf(1.25, 2.9, smoothstep(.7, 2.6, to.length())))
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
-	blink -= d; if fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
+	blink -= d; if opt.flash and fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
 	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
 	fill.light_energy = lerpf(.55, .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
 	var here := plan.room(pos)

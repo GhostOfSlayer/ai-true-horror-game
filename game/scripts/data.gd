@@ -45,6 +45,13 @@ static func tip(how: String, n: int) -> String: var a: Array = TIPS.get(how, TIP
 ## maria/sarri/line: από τηλέφωνο. mariaf/sarrif/manos/vergou: από κοντά. it: το τέρας με τη δική του φωνή.
 const WHO := {"maria": "ΧΡΥΣΑ", "mariaf": "ΧΡΥΣΑ", "manos": "ΜΑΝΟΣ", "sarri": "ΔΡ. ΣΑΡΡΗ", "sarrif": "ΔΡ. ΣΑΡΡΗ", "vergou": "ΒΕΡΓΟΥ", "line": "ΓΡΑΜΜΗ", "it": ""}
 
+## Ατάκες που τις λέει πάντα το αντίγραφο, και όσες τις λέει πότε ο άνθρωπος και πότε το αντίγραφο.
+## Του αντιγράφου ακούγονται με μικρά λάθη: δεν παίρνει ανάσα, τονίζει λάθος, κόβει λέξεις. Ρόλος «maria~1» ή «maria~2» (βλ. Story.ear).
+const FAKE := ["k1", "h2l", "h3f", "b1", "b1A", "b2", "b3", "b4", "b5x", "b5y", "b5k", "b6", "b7", "b8", "f5", "f6a", "f6al", "f6ax", "f6b", "f6cx", "f6cy", "f6ck", "f6dx", "f6dy", "f6ex", "f6ey"]
+const EITHER := ["h1", "h2", "h2c", "h4", "w6e"]
+## Από τόσες αλήθειες και πάνω, σας αντιγράφει καλύτερα.
+const GOOD_EAR := 4
+
 const L := {
 	# --- 1. Η πρώτη κλήση
 	"r0": ["maria", "Κέντρο; Χρύσα, από την ασφάλεια."],
