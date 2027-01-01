@@ -23,13 +23,13 @@ function score(ac,out,T0){ const sr=ac.sampleRate; let sd=11; const R=()=>{sd=(s
   const hum=G(0,both(.25,mas)); for(const[f,a]of[[100,.5],[200,.34],[300,.16],[400,.10],[700,.03]]){const o=ac.createOscillator();o.frequency.value=f*1.0006;o.connect(G(a,hum));o.start(T0);o.stop(T0+12)} const H=[[0,0]];RING.forEach(([s],k)=>H.push([s+.1,0],[s+.9,.030],[LIT[k],.030],[LIT[k]+.55,0])); env(hum,H);
   // αέρας του ορόφου και κάτι πολύ χαμηλό που μεγαλώνει
   const air=play(brown,0,F('lowpass',240,.4,G(.030,mas)));air.loop=true; const hiss=play(noise,0,F('bandpass',620,.6,G(.006,mas)));hiss.loop=true;
-  const sub=G(0,mas);for(const[f,a]of[[41,.26],[43.3,.22],[61.7,.16],[123,.03]]){const o=ac.createOscillator();o.frequency.value=f;o.frequency.linearRampToValueAtTime(f*.86,T0+12);o.connect(G(a,sub));o.start(T0);o.stop(T0+12)} env(sub,[[0,.03],[3.9,.04],[4.8,.20],[5.35,.06],[6.9,.06],[7.9,.34],[8.18,.38],[8.24,.0],[9.2,.05],[9.9,.30],[10.16,.34],[10.3,.14],[12,.24]]);
+  const sub=G(0,mas);for(const[f,a]of[[41,.26],[43.3,.22],[61.7,.16],[123,.03]]){const o=ac.createOscillator();o.frequency.value=f;o.frequency.linearRampToValueAtTime(f*.86,T0+12);o.connect(G(a,sub));o.start(T0);o.stop(T0+12)} env(sub,[[0,.03],[3.9,.04],[4.8,.20],[5.35,.06],[6.9,.06],[7.7,.34],[8.27,.38],[8.33,.0],[9.2,.05],[9.9,.30],[10.16,.34],[10.3,.14],[12,.24]]);
   // σταγόνες
   const drop=buf(.5,t=>Math.sin(6.283*(1180*t+620*t*t*6))*Math.exp(-t*26)*.7+Math.sin(6.283*(560*t+900*t*t*4))*Math.exp(-t*34)*.5);for(const h of[1.15,4.98,8.52])play(drop,h,G(.13,both(1.3,P(-.1,mas))),.97+.06*R());
   // η καρέκλα που πέφτει
   const knock=buf(.5,t=>(Math.sin(6.283*138*t)*.7+Math.sin(6.283*331*t)*.35+Math.sin(6.283*612*t)*.2)*Math.exp(-t*24)+(R()*2-1)*Math.exp(-t*130)*.4);FALL.forEach(f=>{const g=F('lowpass',1900,.5,both(.9,P(-.25,mas)));play(knock,f+.34,G(.42,g));play(knock,f+.47,G(.17,g),1.13);play(knock,f+.54,G(.08,g),1.2)});
   // οι αρθρώσεις του, όταν γέρνει να ακούσει: ξερά κρακ
-  const crk=buf(.05,t=>(R()*2-1)*Math.exp(-t*240)+Math.sin(6.283*910*t)*Math.exp(-t*130)*.5);const cg=both(.9,P(-.1,mas));let tt=7.66;while(tt<8.12){play(crk,tt,G(.05+.11*R(),cg),.6+.5*R());tt+=.022+.05*R()}
+  const crk=buf(.05,t=>(R()*2-1)*Math.exp(-t*240)+Math.sin(6.283*910*t)*Math.exp(-t*130)*.5);const cg=both(.9,P(-.1,mas));let tt=7.50;while(tt<8.14){play(crk,tt,G(.05+.11*R(),cg),.6+.5*R());tt+=.022+.05*R()}
   // δάχτυλα πάνω στον βακελίτη, σήκωμα, σπιράλ
   const tap=buf(.09,t=>Math.sin(6.283*1540*t)*Math.exp(-t*95)*.6+Math.sin(6.283*620*t)*Math.exp(-t*70)*.5+(R()*2-1)*Math.exp(-t*500)*.4);const pg=both(.35,P(.36,mas));[9.99,10.045,10.10,10.155,10.17].forEach((t,i)=>play(tap,t,G(.17+.05*i,pg),.9+.08*i));play(tap,10.50,G(.34,pg),.62);play(cut,10.535,G(.42,pg),1.5);play(tap,10.56,G(.2,pg),1.15);
   for(let i=0;i<9;i++)play(tap,10.75+i*.065+R()*.02,G(.020+.012*R(),pg),1.9+.6*R());

@@ -16,7 +16,7 @@ void main(){
   float drip=fbm(vec2(uv.x+w.y*.10,uv.y),vec2(70,2),4,90.,.6); drip=smoothstep(.02,.55,drip)*smoothstep(-.25,.35,fbm(uv,vec2(7,3),3,120.,.5));
   float fine=.5+.9*fbm(uv,vec2(150),4,200.,.7);
   float r1=abs(fbm(uv+w*.7,vec2(6),6,300.,.55)), r2=abs(fbm(uv+w*.5+.3,vec2(9),6,330.,.55));
-  float crack=max(1.-smoothstep(.0,.0045,r1),(1.-smoothstep(0.,.0035,r2))*.8)*smoothstep(-.1,.2,fbm(uv,vec2(4),3,360.,.5));
+  float crack=max(1.-smoothstep(.0015,.0085,r1),(1.-smoothstep(.001,.0065,r2))*.8)*smoothstep(-.1,.2,fbm(uv,vec2(4),3,360.,.5));
   oA=vec4(dmg,drip,fine,crack);
   float blot=.5+.95*fbm(uv+w*.6,vec2(4),7,400.,.5);
   float scr=0.; for(int k=0;k<3;k++){ float a=float(k)*2.1+.4; vec2 d=vec2(floor(cos(a)*3.+.5),floor(sin(a)*3.+.5)); vec2 q=vec2(dot(uv,d),dot(uv,vec2(-d.y,d.x))); scr=max(scr,smoothstep(.34,.6,fbm(q+w*.03,vec2(3,220),2,500.+float(k)*9.,.5))); }
