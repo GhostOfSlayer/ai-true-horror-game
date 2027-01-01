@@ -38,6 +38,8 @@ func run() -> void:
 	await go("mon_n", 9.4, 4, W, .02, func(): g.sub.place(Plan.pos(Vector2i(5, 4)), "stand", -W))
 	await go("mon_m", 8.2, 9, E, .02, func(): g.sub.place(Plan.pos(Vector2i(11, 9)), "stand", W))
 	await go("mon_e", 17, 9.2, S, .02, func(): g.sub.place(Plan.pos(Vector2i(17, 12)) + Vector3(0, 0, -.9), "stand", 0.0))
+	await go("mon_near", 7.0, 9, E, .05, func(): g.sub.place(Plan.pos(Vector2i(8, 9)) + Vector3(.9, 0, 0), "stand", W))
+	await go("window", 11.6, 14.1, .5)
 	await go("people", 9, 10.9, 0.0, -.04, func():
 		for i in 4: g.add_person(["manos", "sarri", "vergou", "maria"][i], false, Plan.pos(Vector2i(9, 10)) + Vector3(-.95 + i * .63, 0, .1), 0.0))
 	await go("ring_n", 12.4, 4.1, E + .1, 0.0, func(): g.world.phones[1].ringing = 9.0)

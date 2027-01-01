@@ -111,14 +111,21 @@ func _ready() -> void:
 		# χαρτογραφημένες και μη επιφάνειες έχουν άλλο υλικό
 		var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]; var a := PackedInt32Array(); var c := PackedInt32Array(); var na := PackedInt32Array(); var nc := PackedInt32Array()
 		var hall: bool = su[1][0] is float and int(su[1][1]) == 4; var vx: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		for i in range(0, ix.size(), 3): 
-			if hall and su[0] in ["glow", "metal"] and _old_lamp(vx[ix[i]]): continue      # οι λάμπες εδώ είναι του Hall
-			if not hall and not su[0] in ["plaster", "paint", "floor", "ceil"] and _at_door(vx[ix[i]]) and _at_door(vx[ix[i + 1]]) and _at_door(vx[ix[i + 2]]): continue
-			if hall and not su[0] in ["plaster", "paint", "floor", "ceil"] and _old_rail(vx[ix[i]]) and _old_rail(vx[ix[i + 1]]) and _old_rail(vx[ix[i + 2]]): continue
-			var tri := [ix[i], ix[i + 1], ix[i + 2]]; var mapped := uv2[ix[i]].x >= 0.0; var z0 := minf(vx[tri[0]].z, minf(vx[tri[1]].z, vx[tri[2]].z)); var z1 := maxf(vx[tri[0]].z, maxf(vx[tri[1]].z, vx[tri[2]].z))
-			if hall and z0 < EDGE - .01: (na if mapped else nc).append_array(tri)      # οι άκρες του κομματιού που ανήκουν στους άλλους διαδρόμους
-			if not hall or z1 > EDGE + .01: (a if mapped else c).append_array(tri)
 		var room: bool = su[1][0] is String; var k: String = str(su[1][0]) + "|0" if room else "%d|%d" % [su[1][0], su[1][1]]
+		var shell: bool = su[0] in ["plaster", "paint", "floor", "ceil"]; var by_door: bool = not hall and not shell and not room and Mood.DOORS.any(func(q): return int(su[1][0]) == int(q[3] / Plan.C + .5) / 3 and int(su[1][1]) == int(q[5] / Plan.C + .5) / 3)
+		if not hall and not by_door:      # τα πιο πολλά κομμάτια: μόνο χωρισμός σε χαρτογραφημένα και μη
+			for i in range(0, ix.size(), 3):
+				if uv2[ix[i]].x >= 0.0: a.append(ix[i]); a.append(ix[i + 1]); a.append(ix[i + 2])
+				else: c.append(ix[i]); c.append(ix[i + 1]); c.append(ix[i + 2])
+		else:
+			for i in range(0, ix.size(), 3):
+				var p0 := vx[ix[i]]; var p1 := vx[ix[i + 1]]; var p2 := vx[ix[i + 2]]
+				if hall and su[0] in ["glow", "metal"] and _old_lamp(p0): continue      # οι λάμπες εδώ είναι του Hall
+				if by_door and _at_door(p0) and _at_door(p1) and _at_door(p2): continue
+				if hall and not shell and _old_rail(p0) and _old_rail(p1) and _old_rail(p2): continue
+				var tri := [ix[i], ix[i + 1], ix[i + 2]]; var mapped := uv2[ix[i]].x >= 0.0
+				if hall and minf(p0.z, minf(p1.z, p2.z)) < EDGE - .01: (na if mapped else nc).append_array(tri)      # οι άκρες του κομματιού που ανήκουν στους άλλους διαδρόμους
+				if not hall or maxf(p0.z, maxf(p1.z, p2.z)) > EDGE + .01: (a if mapped else c).append_array(tri)
 		if not nodes.has(k): var n := Node3D.new(); add_child(n); nodes[k] = n; chunks[k] = {"node": n, "room": su[1][0] if room else ""}
 		for q in [[a, su[0], hall], [c, su[0] + "-", hall], [na, su[0], false], [nc, su[0] + "-", false]]:
 			if q[0].is_empty(): continue
@@ -148,7 +155,8 @@ func _mat(n: String, hall := false, cut := false) -> ShaderMaterial:
 		for x in d[0].split(" "): defs += "#define %s\n" % x
 		defs += "#define SHINE %s\n" % (".22" if d[1] == "paint" else ".45")
 		if hall and not Kit.small: defs += "#define HQ\n"
-		var film: String = {"floor": "floor", "ceil": "ceil", "plaster": "wall", "paint": "wall"}.get(n, "")
+		if not hall and Kit.small: defs += "#define LITE\n"      # στο κινητό τα πατώματα αντιφεγγίζουν μόνο τα ανοίγματα και τις λάμπες
+		var film: String = {"floor": "floor", "ceil": "ceil", "plaster": "wall", "paint": "wall", "plaster-": "wall", "paint-": "wall"}.get(n, "")
 		if film != "" and not hall: defs += "#define FILMTEX\n"
 		var body: String = CODE.replace("//HALLLIB", Hall.lib() + Hall.DECL).replace("//HALL", Hall.SURF).replace("//OLD", "if (w.z < 35.05) discard;\n\tif (false)") if hall else CODE.replace("//HALLLIB", Mood.lib() + Mood.DECL).replace("//HALL", Mood.SURF).replace("//OLD", "if (w.z > 35.05) discard;\n\tif (false)" if cut else "if (false)")
 		sh.code = body.replace("//COLDV", "" if hall else "varying vec3 coldv;").replace("COLDU", "" if hall else "{ float q = UV2.y; coldv = vec3(mod(q, 256.0), mod(floor(q / 256.0), 256.0), floor(q / 65536.0)) / 255.0; }").replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
@@ -182,7 +190,7 @@ void fragment(){
 	vec2 u = UV - .5; if (own.x > .5) u.x = -u.x; if (own.y > .5) u.y = -u.y; float an = (own.z - .5) * 2.4; u = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * u * mix(.55, 1.7, own.w) + own.yx; vec3 s = texture(alb, u).rgb; vec2 w = texture(nm, UV * 2.0).rg - .5;
 	float st = clamp((s.r - s.b * 1.12) * 5.0 - .35, 0.0, 1.0); vec3 c = vec3(.70, .665, .585) * (1.0 + (w.x + w.y) * .5) * mix(1.0, .82, smoothstep(.2, 1.0, own.y) * UV.y);
 	c = mix(c, mix(s, own.z > .6 ? vec3(.16, .045, .03) : own.z > .3 ? vec3(.34, .25, .12) : s, .75), st * step(.22, own.w) * mix(.55, 1.0, own.x));
-	ALBEDO = c * mix(.45, 1.0, COLOR.r) * .8; NORMAL_MAP = vec3(texture(nm, UV * 2.0).rg, 1.0); ROUGHNESS = .96; SPECULAR = .2; BACKLIGHT = c * .30; { vec3 sn = normalize(mat3(INV_VIEW_MATRIX) * NORMAL); vec3 rd = wp - CAMERA_POSITION_WORLD; float t = length(rd); rd /= t; float fl = .62 + .55 * sin(UV.x * 23.0 + own.x * 9.0 + sin(UV.x * 9.0 + own.y * 5.0) * 2.0) * (.35 + .65 * UV.y); vec3 l = (mlight(wp, sn, COLOR.r) + mlight(wp, -sn, COLOR.r) * 1.6) * fl * 1.5 + mcol(wp) * mz_w.z * .8; EMISSION = htone(hl(ALBEDO) * l * exp(-t * .022) + mair(CAMERA_POSITION_WORLD, rd, t), 0.0); ALBEDO *= .55; FOG = vec4(0.0); } }"
+	ALBEDO = c * mix(.45, 1.0, COLOR.r) * .8; NORMAL_MAP = vec3(texture(nm, UV * 2.0).rg, 1.0); ROUGHNESS = .96; SPECULAR = .2; BACKLIGHT = c * .30; { vec3 sn = normalize(mat3(INV_VIEW_MATRIX) * NORMAL); vec3 rd = wp - CAMERA_POSITION_WORLD; float t = length(rd); rd /= t; float fl = .62 + .55 * sin(UV.x * 23.0 + own.x * 9.0 + sin(UV.x * 9.0 + own.y * 5.0) * 2.0) * (.35 + .65 * UV.y); vec3 l = (SLOTS < 4 ? mlight(wp, vec3(0.0), COLOR.r) * 4.2 : mlight(wp, sn, COLOR.r) + mlight(wp, -sn, COLOR.r) * 1.6) * fl * 1.5 + mcol(wp) * mz_w.z * .8; EMISSION = htone(hl(ALBEDO) * l * exp(-t * .022) + mair(CAMERA_POSITION_WORLD, rd, t), 0.0); ALBEDO *= .55; FOG = vec4(0.0); } }"
 static var _things := {}
 static var _dyn := {}
 

@@ -10,6 +10,7 @@ func run() -> void:
 	print("φόρτωση ms: σκηνή %d, στήσιμο %d, πρώτα καρέ %d, σύνολο %d" % [t1 - t0, t2 - t1, t3 - t2, t3 - t0]); g.auto = false; g.opt.gfx = 1; g.hud.big_screen = false; g.gfx = -1; g.apply_opt()
 	print("μνήμη MB: στατική %s (αιχμή %s), κάρτας %s, υφές %s, πλέγματα %s, αρχή %s" % [mb(Performance.get_monitor(Performance.MEMORY_STATIC)), mb(Performance.get_monitor(Performance.MEMORY_STATIC_MAX)), mb(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)), mb(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)), mb(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)), mb(m0)])
 	for v in [["νότια", 9, 13.6, 0.0], ["βόρεια", 5.6, 4, -PI / 2], ["ανατολικά", 17, 13.9, 0.0], ["Πλυντήρια", 3.2, 3.3, .3], ["τέρας κοντά", 9, 9.35, .02], ["διάδρομος 40", 9.2, 14, PI / 2], ["κουδούνι", 6.7, 14, PI / 2 - .24]]:
+		if Array(OS.get_cmdline_user_args()).any(func(q): return q.begins_with("only=") and not v[0] in q): continue      # only=νότια,βόρεια
 		g.reset(); g.state = "view"; g.hud.screen = "play"; g.has_torch = true
 		for d in Plan.DOORS: if d != "E": g.world.snap_door(d, true)
 		g.pos = Vector3(v[1] * Plan.C, 0, v[2] * Plan.C); g.yaw = v[3]

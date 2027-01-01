@@ -165,7 +165,7 @@ func _office() -> void:
 	torch_item = Node3D.new(); torch_item.position = d + Vector3(.8, .84, .15); n.add_child(torch_item)
 	Level.thing("torch", torch_item)
 	# παράθυρο και κουμπί ασανσέρ
-	win_mats = {"dark": Kit.mat("", .2, Color("151512")), "lit": Kit.glow(Color(.9, .9, .9)), "who": Kit.glow(Color(.9, .9, .9))}
+	win_mats = {"dark": Mood.mat(Mood.GLASS), "lit": Kit.glow(Color(.9, .9, .9)), "who": Kit.glow(Color(.9, .9, .9))}
 	win_mats.lit.albedo_texture = Kit.tex("window_lit"); win_mats.who.albedo_texture = Kit.tex("window_who")
 	window = Kit.box(Vector3(1.6, 1.0, .03), Vector3(11 * C, 1.5, 13.5 * C), win_mats.dark, self); window.layers = 1 | 128
 	for x in [0.0]: Kit.box(Vector3(.04, 1.0, .06), Vector3(11 * C + x, 1.5, 13.5 * C), black, self).layers = 1 | 128
@@ -284,5 +284,5 @@ func step(d: float, player: Vector3) -> void:
 		if G.y != G.target: G.y = move_toward(G.y, G.target, d * (1.1 if G.target > 0 else 5.0)); G.node.position.y = G.y; G.node.visible = G.y < H - .05
 	for p in phones:
 		p.ringing = maxf(0.0, p.ringing - d); var r: bool = p.ringing > 0 and fmod(p.ringing, 2.0) > .8
-		if p.ext != 40: p.led.albedo_color = Color(1, .15, .05) if r and (steady or fmod(t, .12) < .06) else Color(.12, .02, .01)      # του 40 το ανάβει το Hall
+		if p.ext != 40: p.led.albedo_color = Color(1, .15, .05) if r and (steady or fmod(t, .12) < .06) else Color(.50, .22, .07)      # του 40 το ανάβει το Hall
 		p.handset.rotation.z = randf_range(-.08, .08) if r else 0.0

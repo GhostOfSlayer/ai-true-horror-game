@@ -13,7 +13,7 @@ const REAL := {10: 0, 11: 2, 12: 4, 13: 5, 14: 7, 15: 9, 16: 10}      # λάμπ
 const REACH := 17.0
 
 const LIB := "
-global uniform vec4 hl_a; global uniform vec4 hl_b; global uniform vec4 hl_c; global uniform vec4 hl_f; global uniform vec4 hl_k; global uniform vec4 hl_m; global uniform vec4 hl_t;
+global uniform vec4 hl_a; global uniform vec4 hl_b; global uniform vec4 hl_c; global uniform vec4 hl_f; global uniform vec4 hl_k; global uniform vec4 hl_m; global uniform vec4 hl_t; global uniform vec4 mz_e; global uniform vec4 mz_h;
 #define COLD (vec3(.33, .66, .80) * hl_t.rgb)
 uniform sampler2D hl_lut : filter_linear, repeat_disable; uniform sampler2D hl_wall : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 const float HW = 1.3; const float HH = 2.9; const float HE = 15.58; const vec3 WARM = vec3(1.0, .71, .43); const vec3 AMB = vec3(1.0, .42, .10);
@@ -45,12 +45,13 @@ vec3 hlight(vec3 p, vec3 n, vec3 gn, vec3 v, float r, float ao, bool plane, bool
 	if (p.z < 9.0 && p.z > -7.0) { vec3 b = vec3(1.185, 1.645, 1.16) - p; float b2 = dot(b, b); float bd = sqrt(b2); vec3 bl = b / bd; c += AMB * hl_c.w * (clamp((dot(n, bl) + .1) / 1.1, 0.0, 1.0) * .115 / (b2 + .006) * exp(-bd * .9) + .022 * exp(-bd * 1.5) * ao); if (shiny) s += AMB * hl_c.w * hspec(n, v, bl, r, .01) * .36 / (b2 + .006) * exp(-bd * .9); }
 	return c; }
 float hairl(vec3 o, vec3 d, float tm, vec3 c){ vec3 q = o - c; float b = dot(q, d); float h = sqrt(max(dot(q, q) - b * b, 1e-4)); return (atan((tm + b) / h) - atan(b / h)) / h; }
+float mlow(float k, float t){ float x = clamp(k * t, -20.0, 20.0); return abs(x) < .02 ? t * (1.0 - .5 * x) : (1.0 - exp(-x)) / k; }
 // ο αέρας: ό,τι φως μαζεύεται ως την απόσταση t. Όταν κοιτάς από άλλο διάδρομο, μετράει μόνο το κομμάτι μέσα σε αυτόν.
 vec3 hair(vec3 ro, vec3 rd, float t){ float t0 = 0.0; if (ro.x > HW && rd.x < -.001) { t0 = min((HW - ro.x) / rd.x, t); } ro += rd * t0; t -= t0; vec3 f = vec3(0.0); float zm = ro.z + rd.z * min(t, 7.0) * .5;
 	for (int i = 0; i < HAIR_N; i++) { float I = hlamp(i); if (I < .002 || abs(LZ[i] - zm) > 13.0) continue; f += WARM * I * min(hairl(ro, rd, t, vec3(0.0, 2.60, LZ[i])), 9.0) * .0062; }
 	if (abs(ro.z - 1.2) < 9.0) f += AMB * hl_c.w * min(hairl(ro, rd, t, vec3(1.15, 1.645, 1.16)), 60.0) * .0042;
 	float mu = clamp(dot(rd, normalize(vec3(0.0, 1.45, HE - .3) - ro)), 0.0, 1.0); float m2 = mu * mu; float m4 = m2 * m2; float m7 = m4 * m2 * mu; float ph = .10 + 1.7 * pow(mu, 34.0) + .42 * m7; float d0 = (HE - ro.z) * .134; float d1 = (HE - ro.z - rd.z * t) * .134;
-	float k = abs(rd.z) > .03 ? (atan(d0) - atan(d1)) / (.134 * rd.z) : t / (1.0 + d0 * d0); return f + COLD * hl_k.x * ph * k * hl_m.y; }
+	float k = abs(rd.z) > .03 ? (atan(d0) - atan(d1)) / (.134 * rd.z) : t / (1.0 + d0 * d0); return f + COLD * hl_k.x * ph * k * hl_m.y + COLD * mz_e.y * (1.0 - hl_m.w) * exp(-max(ro.y, 0.0) * 2.6) * mlow(rd.y * 2.6, min(t, 60.0)) + mz_h.rgb * (1.0 - exp(-t * .06)); }
 vec3 htone(vec3 x, float warm){ x *= hl_k.z; x = mat3(vec3(.842, .0784, .0792), vec3(.0423, .8785, .0792), vec3(.0424, .0784, .8791)) * x; x = clamp((log2(max(x, vec3(1e-10))) + 12.47393) / 16.5, 0.0, 1.0); vec3 a = x * x; vec3 b = a * a; x = 15.5 * b * a - 40.14 * b * x + 31.96 * b - 6.868 * a * x + .4298 * a + .1191 * x - .00232;
 	x = pow(max(x, vec3(0.0)), vec3(1.36 + .20 * warm)); x = mix(vec3(dot(x, vec3(.2126, .7152, .0722))), x, 1.22); x = mat3(vec3(1.1968, -.0980, -.0990), vec3(-.0528, 1.1519, -.0989), vec3(-.0529, -.0980, 1.1511)) * x; x = clamp(x, 0.0, 1.0); x += vec3(-.004, .004, .007) * (1.0 - smoothstep(0.0, .25, dot(x, vec3(.3, .6, .1))));
 	// το παιχνίδι θα ξαναπεράσει τη δική του καμπύλη (filmic, λευκό 4): δίνουμε την αντίστροφη, ώστε στην οθόνη να βγει το χρώμα της ταινίας
@@ -130,12 +131,12 @@ LIBvarying vec3 wp; void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; 
 void fragment(){ float h = hin(wp); vec3 a = col * texture(tex, UV * uvs).rgb; ALBEDO = a * (1.0 - .5 * h); ROUGHNESS = rough; if (h > 0.0) { EMISSION = hobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, rough, 1.0, .5) * h; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - h)); } else { EMISSION = mobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, 1.0); ALBEDO *= .6; FOG = vec4(0.0); } }"
 ## Ουρά για τους shader των σωμάτων (Person, Subscriber): μέσα στον διάδρομο παίρνουν το φως και τον αέρα του
 const ACTOR := "
-	{ vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float hh = hss(34.0, 35.2, hw.z) * hss(38.2, 37.7, hw.z); if (hh > 0.0) { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); vec3 hn = normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)); EMISSION = hobj(hw, hn, CAMERA_POSITION_WORLD, ALBEDO * DARKEN, max(ROUGHNESS, .28), .8, SPECULAR) * hh; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - hh)); } else { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); EMISSION += mobj(hw, normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)), CAMERA_POSITION_WORLD, ALBEDO * DARKEN, AO); FOG = vec4(0.0); } }
+	{ vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float hh = hss(34.0, 35.2, hw.z) * hss(38.2, 37.7, hw.z); if (hh > 0.0) { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); vec3 hn = normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)); EMISSION = hobj(hw, hn, CAMERA_POSITION_WORLD, ALBEDO * DARKEN, max(ROUGHNESS, .28), .8, SPECULAR) * hh; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - hh)); } else { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); EMISSION += mobjk(hw, normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)), CAMERA_POSITION_WORLD, ALBEDO * DARKEN, AO, AIRK); FOG = vec4(0.0); } }
 }"
 static func actor(code: String, k := 1.0) -> String:
 	var e := code.rfind("}"); var i := code.find(";") + 1
 	if code.substr(i, 13) == " render_mode ": i = code.find(";", i) + 1
-	return code.left(i) + Mood.lib() + code.substr(i, e - i) + ACTOR.replace("DARKEN", "%.2f" % k)
+	return code.left(i) + Mood.lib() + code.substr(i, e - i) + ACTOR.replace("DARKEN", "%.2f" % k).replace("AIRK", "1.0" if k > .9 else ".30")
 ## Το χαρτί με τα εσωτερικά δίπλα στο τηλέφωνο
 const PAPER := "shader_type spatial; render_mode cull_disabled; uniform sampler2D hl_text : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 LIBvarying vec3 wp; varying vec3 o; void vertex(){ float g = hlife(.9); vec2 k = VERTEX.xy; VERTEX.z += (1.0 - g) * (.034 * smoothstep(.02, -.13, k.y) * smoothstep(-.02, .09, k.x) + .006 * sin(k.y * 40.0) * smoothstep(.10, -.10, k.y)) + .004 * smoothstep(.10, -.13, k.y); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }

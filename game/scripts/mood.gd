@@ -37,7 +37,7 @@ const SLOTS := 4
 
 const LIB := "
 global uniform vec4 mz_a0; global uniform vec4 mz_a1; global uniform vec4 mz_a2; global uniform vec4 mz_a3; global uniform vec4 mz_b0; global uniform vec4 mz_b1; global uniform vec4 mz_b2; global uniform vec4 mz_b3;
-global uniform vec4 mz_c0; global uniform vec4 mz_c1; global uniform vec4 mz_c2; global uniform vec4 mz_c3; global uniform vec4 mz_l; global uniform vec4 mz_w; global uniform vec4 mz_t; global uniform vec4 mz_e; global uniform vec4 mz_h;
+global uniform vec4 mz_c0; global uniform vec4 mz_c1; global uniform vec4 mz_c2; global uniform vec4 mz_c3; global uniform vec4 mz_l; global uniform vec4 mz_w; global uniform vec4 mz_t;
 uniform sampler2D mz_map : filter_linear, repeat_disable; const int SLOTS = COUNT;
 vec4 mza(int i){ return i == 0 ? mz_a0 : i == 1 ? mz_a1 : i == 2 ? mz_a2 : mz_a3; } vec4 mzb(int i){ return i == 0 ? mz_b0 : i == 1 ? mz_b1 : i == 2 ? mz_b2 : mz_b3; } vec4 mzc(int i){ return i == 0 ? mz_c0 : i == 1 ? mz_c1 : i == 2 ? mz_c2 : mz_c3; }
 float min_(vec4 b, vec3 w){ return step(b.x, w.x) * step(w.x, b.y) * step(b.z, w.z) * step(w.z, b.w); }
@@ -51,20 +51,26 @@ vec3 mair(vec3 ro, vec3 rd, float t){ vec3 f = vec3(0.0); vec3 iv = 1.0 / mix(rd
 		vec3 q = s.xyz - ro; float mu = clamp(dot(rd, q) / length(q), 0.0, 1.0);
 		if (c.w < 1.5) { float m2 = mu * mu; float ph = .12 + 1.3 * pow(mu, 34.0) + .42 * m2 * m2 * m2; f += c.rgb * s.w * ph * msoft(ro, rd, t0, t1, s.xyz, 6.4) * 6.4 * .134 * 6.4 * mz_w.y; }
 		else f += c.rgb * s.w * (.16 + .5 * mu * mu * mu) * min(msoft(ro, rd, t0, t1, s.xyz, .55), 4.0) * mz_w.y * 2.2; }
-	return f * mz_t.w + mcol(ro + rd * min(t, 12.0) * .8) * (1.0 - exp(-t * .075)) * mz_w.w + mz_h.rgb * (1.0 - exp(-t * .06))
-		+ mcol(ro + rd * min(t, 9.0) * .8) * mz_e.y * exp(-max(ro.y, 0.0) * 2.6) * (1.0 - exp(-clamp(t * rd.y * 2.6, -20.0, 20.0))) / (abs(rd.y * 2.6) < 1e-3 ? 1e-3 : rd.y * 2.6); }
+	return f * mz_t.w + mz_h.rgb * (1.0 - exp(-t * .06)) + mcol(ro + rd * min(t, 12.0) * .8) * ((1.0 - exp(-t * .075)) * mz_w.w + (mz_e.y > .01 ? mz_e.y * exp(-max(ro.y, 0.0) * 2.6) * mlow(rd.y * 2.6, min(t, 60.0)) : 0.0)); }
 // νερό που τρέχει στα τζάμια: το φως που πέφτει από αυτά κυματίζει
-float mrain(vec3 w){ vec2 p = vec2(w.x + w.z, w.y * .35 + TIME * .22); float a = texture(hl_wall, p * vec2(.42, .30)).a; float b = texture(hl_wall, p * vec2(.31, .22) + vec2(.37, TIME * .05)).a; return mix(1.0, .25 + 2.6 * hss(.16, .0, abs(a - b)), mz_e.x); }
+float mrain(vec3 w){ if (mz_e.x < .01) return 1.0; vec2 p = vec2(w.x + w.z, w.y * .35 + TIME * .22); float a = texture(hl_wall, p * vec2(.42, .30)).a; float b = texture(hl_wall, p * vec2(.31, .22) + vec2(.37, TIME * .05)).a; return mix(1.0, .25 + 2.6 * hss(.16, .0, abs(a - b)), mz_e.x); }
 
 // κρύο φως σε ό,τι δεν έχει ψημένο: πόρτες, άνθρωποι, εκείνο
 vec3 mlight(vec3 w, vec3 n, float ao){ vec3 c = vec3(0.0); for (int i = 0; i < SLOTS; i++) { vec4 s = mzb(i); if (s.w < .004 || min_(mza(i) + vec4(-.1, .1, -.1, .1), w) < .5) continue; vec3 o = s.xyz - w; float d2 = dot(o, o); float nl = clamp((dot(n, o * inversesqrt(d2)) + .2) / 1.2, 0.0, 1.0); vec4 k = mzc(i); c += k.rgb * s.w * (k.w < 1.5 ? 9.5 / (d2 + 6.0) : 1.5 / (d2 + 1.0)) * (nl + .12 * ao); } return (c * mz_t.w + mcol(w) * mz_w.z) * (.35 + .65 * ao); }
-vec3 mobj(vec3 w, vec3 n, vec3 cam, vec3 a, float ao){ vec3 rd = w - cam; float t = length(rd); rd /= t; return htone(hl(a) * mlight(w, n, ao) * exp(-t * .022) + mair(cam, rd, t), 0.0); }
+vec3 mobjk(vec3 w, vec3 n, vec3 cam, vec3 a, float ao, float k){ vec3 rd = w - cam; float t = length(rd); rd /= t; return htone(hl(a) * mlight(w, n, ao) * exp(-t * .022) + mair(cam, rd, t) * k, 0.0); }
+vec3 mobj(vec3 w, vec3 n, vec3 cam, vec3 a, float ao){ return mobjk(w, n, cam, a, ao, 1.0); }
 "
-const DECL := "uniform sampler2D light_cold : filter_linear, repeat_disable; uniform vec3 coldk = vec3(.1); uniform sampler2D hl_d : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D hl_n : filter_linear_mipmap_anisotropic, repeat_enable;
+const DECL := "
+#ifdef LITE
+#define ANI filter_linear_mipmap
+#else
+#define ANI filter_linear_mipmap_anisotropic
+#endif
+uniform sampler2D light_cold : filter_linear, repeat_disable; uniform vec3 coldk = vec3(.1); uniform sampler2D hl_d : source_color, ANI, repeat_enable; uniform sampler2D hl_n : ANI, repeat_enable;
 "
 ## Οι επιφάνειες του Level έξω από τον νότιο διάδρομο: τελευταίο κομμάτι του fragment.
 const SURF := "
-	vec3 ro = CAMERA_POSITION_WORLD; vec3 rd = w - ro; float vt = length(rd); rd /= vt; vec3 hp = hfilm(w); float life = mlife(w); vec3 a0 = hl(c); vec3 a1 = a0 * 1.5; float r0 = r; float r1 = r * .6; float nz = .5; float hb = clamp(1.3 - vt * .09, .25, 1.0); vec3 tg = clamp(mix(vec3(dot(tint, vec3(.33))), tint, 1.7), 0.0, 1.0);
+	vec3 ro = CAMERA_POSITION_WORLD; vec3 rd = w - ro; float vt = length(rd); rd /= vt; vec3 hp = hfilm(w); float life = mlife(w); vec3 a0 = hl(c); vec3 a1 = a0 * 1.7 + vec3(.030, .013, .005); float r0 = r; float r1 = r * .6; float nz = .5; float hb = clamp(1.3 - vt * .09, .25, 1.0); vec3 tg = clamp(mix(vec3(dot(tint, vec3(.33))), tint, 1.7), 0.0, 1.0);
 #ifdef FILMTEX
 	vec3 hg = hdir(gn);
   #if defined(GROUND)
@@ -95,16 +101,16 @@ const SURF := "
 	for (int i = 0; i < SLOTS; i++) { vec4 s = mzb(i); if (s.w < .004 || min_(mza(i) + vec4(-.1, .1, -.1, .1), w) < .5) continue; vec3 o = s.xyz - w; float d2 = dot(o, o); sd += o * (s.w / (d2 * sqrt(d2) + .2)); vec4 k2 = mzc(i);
 #if defined(GROUND)
 		bool ax = mod(k2.w, 2.0) < .5; float ra = ax ? rf.x : rf.z; float tz = (ax ? o.x : o.z) / (abs(ra) < .001 ? .001 : ra); if (tz > 0.0) { vec3 h2 = rf * tz - o; float b = bl * tz * .9 + .03; vec2 e2 = k2.w < 1.5 ? vec2(abs(abs(ax ? h2.z : h2.x) - .46) - .37, abs(h2.y) - .90) : vec2(abs(ax ? h2.z : h2.x) - .5, abs(h2.y) - .28); rc += k2.rgb * s.w * mz_t.w * (k2.w < 1.5 ? 2.3 : 5.0) * hss(b, -b, e2.x) * hss(b, -b, e2.y); }
-#elif defined(SPEC)
+#elif defined(SPEC) && !defined(LITE)
 		sp += k2.rgb * s.w * mz_t.w * hspec(wn, -rd, o * inversesqrt(d2), rr, .05) * (k2.w < 1.5 ? 30.0 / (d2 + 6.0) : 3.0 / (d2 + 1.0)) * min(1.0, cl.r * 14.0);
 #endif
 	}
 	float sl = max(length(sd), .0001); sd /= sl; float rel = clamp(1.0 + (dot(wn, sd) - dot(gn, sd)) * 1.5, .15, 2.2);
 	vec3 cold = (zc * (cl.r * 2.3 * rel + cl.b * 6.0 * clamp(rel, .5, 1.6)) + COLD * hl_k.x * 2.3 * cl.g) * mz_t.w * oc + zc * mz_w.z * oc;
 	// οι λάμπες του ορόφου: ζεστές, με το ανάγλυφο στη φορά τους
-	vec3 up = normalize(lpos[id.x].xyz - w) * lm.r + normalize(lpos[id.y].xyz - w) * lm.g + normalize(lpos[id.z].xyz - w) * lm.b; float ul = max(length(up), .001); up /= ul; vec3 WK = mix(vec3(.72, .95, .88), vec3(1.25, .72, .34) * 2.4, life) * mz_w.x;
+	vec3 up = normalize(lpos[id.x].xyz - w) * lm.r + normalize(lpos[id.y].xyz - w) * lm.g + normalize(lpos[id.z].xyz - w) * lm.b; float ul = max(length(up), .001); up /= ul; vec3 WK = mix(vec3(.72, .95, .88), vec3(1.3, .66, .26) * 2.4, life) * mz_w.x;
 	vec3 warm = (L0 * lm.r + L1 * lm.g + L2 * lm.b) * WK * clamp(1.0 + (dot(up, wn) - dot(up, gn)) * 1.4, .25, 2.0) + vec3(1.0, .60, .27) * life * .17 * oc;
-#ifdef SPEC
+#if defined(SPEC) && (defined(GROUND) || !defined(LITE))
 	{ vec3 r3 = reflect(rd, wn); float al = max(rr * rr, .012); float f = .035 + .75 * pow(1.0 - clamp(dot(-rd, wn), 0.0, 1.0), 5.0) * (1.0 - rr); sp += f * .055 * WK / mz_w.x * (L0 * smoothstep(.0, .05, lm.r) * tube(lpos[id.x], r3, wn, al) + L1 * smoothstep(.0, .05, lm.g) * tube(lpos[id.y], r3, wn, al) + L2 * smoothstep(.0, .05, lm.b) * tube(lpos[id.z], r3, wn, al)); }
 #endif
 	vec3 hc = a * (warm + cold) + sp;
@@ -126,10 +132,15 @@ const PANE := "shader_type spatial; render_mode unshaded, cull_disabled;
 LIBvarying vec3 wp; void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment(){ vec3 rd = wp - CAMERA_POSITION_WORLD; float t = length(rd); rd /= t; float nz = texture(hl_wall, UV * .3 + wp.zx * .07).a; float nb = texture(hl_wall, UV * vec2(.23, .11) + wp.zx * .03).r; vec3 k = mcol(wp) * mz_t.w; nz *= mix(1.0, .55 + .8 * texture(hl_wall, vec2(UV.x * 1.9 + wp.z, UV.y * .22 + TIME * .16)).a, mz_e.x);
 	vec3 c = k * (UV2.x > .5 ? 4.2 * (.5 + .6 * nz) : 2.5 * (.55 + .55 * nz + .3 * nb) * hss(-1.25, -1.0, UV.y) * (.65 + .35 * hss(-.85, .65, UV.y))); ALBEDO = htone(c * exp(-t * .022) + mair(CAMERA_POSITION_WORLD, rd, t), 0.0); FOG = vec4(0.0); }"
+## Το τζάμι του κέντρου όταν μέσα είναι σκοτάδι: αντιφέγγει λίγο το φως του διαδρόμου
+const GLASS := "shader_type spatial; render_mode unshaded;
+LIBvarying vec3 wp; void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment(){ vec3 rd = wp - CAMERA_POSITION_WORLD; float t = length(rd); rd /= t; vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL); float f = .05 + .95 * pow(1.0 - abs(dot(rd, n)), 4.0); float nz = texture(hl_wall, wp.xy * vec2(.35, .5)).a; float st = hss(.08, .0, abs(fract((wp.x + wp.y * .55) * .62) - .5) - .16); vec3 rf = reflect(rd, n);
+	vec3 c = COLD * hl_k.x * (.010 + f * (.13 + .9 * pow(max(-rf.x, 0.0), 6.0)) + st * .012) * (.45 + .9 * nz) + WARM * hl_m.w * (.03 + .25 * f) * (.5 + .6 * nz); ALBEDO = htone(c, hl_m.w); FOG = vec4(0.0); }"
 ## Δέσμες φωτός κάτω από τους φεγγίτες: λίγα φύλλα ανάμεσα στα κάγκελα, με σκόνη που κινείται αργά
 const BEAM := "shader_type spatial; render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 LIBvarying vec3 wp; void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment(){ vec3 rd = wp - CAMERA_POSITION_WORLD; float t = length(rd); rd /= t; float fc = abs(dot(rd, normalize(mat3(INV_VIEW_MATRIX) * NORMAL))); float nz = texture(hl_wall, vec2(UV.x * .30 + UV2.x * .37 - TIME * .006, UV.y * .22 + UV2.x + TIME * .004)).a; float a = hss(0.0, .10, UV.x) * pow(1.0 - UV.x, 1.6) * hss(0.0, .22, UV.y) * hss(1.0, .78, UV.y) * hss(.02, .35, fc) * hss(.25, 1.1, t) * (.45 + .8 * nz); vec3 k = mcol(wp) * mz_t.w; ALBEDO = hs(k * a * .032 * mz_w.y * 22.0 * hl_k.w); }"
+void fragment(){ vec3 rd = wp - CAMERA_POSITION_WORLD; float t = length(rd); rd /= t; float fc = abs(dot(rd, normalize(mat3(INV_VIEW_MATRIX) * NORMAL))); float nz = texture(hl_wall, vec2(UV.x * .30 + UV2.x * .37 - TIME * .006, UV.y * .22 + UV2.x + TIME * .004)).a; float a = hss(0.0, .10, UV.x) * pow(1.0 - UV.x, 1.6) * hss(0.0, .22, UV.y) * hss(1.0, .78, UV.y) * hss(.02, .35, fc) * hss(.3, 3.2, t) * (.45 + .8 * nz); vec3 k = mcol(wp) * mz_t.w; ALBEDO = hs(k * a * .032 * mz_w.y * 22.0 * hl_k.w); }"
 
 static var ready_ := false
 static var map: ImageTexture
@@ -161,7 +172,7 @@ static func globals() -> void:
 	ready_ = true
 	for q in ["a", "b", "c"]: for i in 4: RenderingServer.global_shader_parameter_add("mz_%s%d" % [q, i], RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
 	for q in ["mz_l", "mz_w", "mz_t", "mz_e", "mz_h"]: RenderingServer.global_shader_parameter_add(q, RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ONE)
-	_im = Image.create(152, 136, false, Image.FORMAT_RGBAH); map = ImageTexture.create_from_image(_im); paint()
+	_im = Image.create(76, 68, false, Image.FORMAT_RGBAH); map = ImageTexture.create_from_image(_im); paint()
 
 ## Ποια ζώνη είναι ένα κελί. Οι διάδρομοι σμίγουν μαλακά στις διασταυρώσεις.
 static func zone(c: Vector2i) -> String:
@@ -172,11 +183,13 @@ static func zone(c: Vector2i) -> String:
 	return "N" if c.y == 4 else "M" if c.y == 9 and c.x > 1 and c.x < 17 else "S" if c.y == 14 and c.x > 1 and c.x < 17 else "W" if c.x == 1 else "E" if c.x == 17 else "C"
 
 ## Ο χάρτης με το χρώμα του κρύου φωτός. own: αλλαγές ανά ζώνη από το κεφάλαιο.
+static var _own: Variant = null
 static func paint(own := {}) -> void:
-	var cell := {}
+	if _own == own: return
+	_own = own; var cell := {}
 	for y in 17: for x in 19: var z := zone(Vector2i(x, y)); if z != "": var v: Vector3 = TONE[z] * GAIN.get(z, 1.0) * own.get(z, Vector3.ONE); cell[Vector2i(x, y)] = v
-	for j in 136: for i in 152:
-		var p := Vector2((i + .5) / 8.0 - .5, (j + .5) / 8.0 - .5); var c := Vector2i(roundi(p.x), roundi(p.y)); var v := Vector3.ZERO
+	for j in 68: for i in 76:
+		var p := Vector2((i + .5) / 4.0 - .5, (j + .5) / 4.0 - .5); var c := Vector2i(roundi(p.x), roundi(p.y)); var v := Vector3.ZERO
 		if cell.has(c):
 			v = cell[c]
 			if Plan.at(c) == ".":      # μαλακό πέρασμα προς τα γειτονικά κελιά του διαδρόμου
@@ -223,6 +236,8 @@ func build(world: World) -> void:
 				for i in [0, 1, 2, 0, 2, 3]: beams.set_uv(uv[i]); beams.set_uv2(Vector2(id, 0)); beams.set_normal(n); beams.add_vertex(p[i])
 			for i in 4: var a := (i - 1.5) * hw * .5; sheet.call(o + side * a, o + dr * L + side * a * 2.1, up * hh * .95, up * hh * 2.1, side, i * .23 + q[3] * .1)
 			for s in [-.45, .0, .45]: sheet.call(o + up * hh * s, o + dr * L + up * hh * s * 2.1, side * hw, side * hw * 2.1, up, s + .6 + q[5] * .1)
+	# κάσα γύρω από το τζάμι του κέντρου
+	for k in [[0.0, 2.03, 1.76, .08], [0.0, 1.09, 1.80, .36], [-.84, 1.5, .08, 1.06], [.84, 1.5, .08, 1.06], [0.0, 1.5, .05, 1.0]]: b.box(Vector3(k[2], k[3], .17 if k[3] == .36 else .09), Transform3D(Basis(), Vector3(11 * C + k[0], k[1], 13.5 * C + .02)), Color(.022, .018, .015), wood1, .5)
 	b.node(self, mat(PROP)); var pn := Kit.inst(panes.commit(), mat(PANE), self); pn.layers = Level.LAYER; var bm := Kit.inst(beams.commit(), mat(BEAM), self); bm.layers = Level.LAYER
 	for n in get_children(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in SLOTS: slots.append([-1, 0.0])
@@ -255,8 +270,8 @@ const SKY := {
 	"ward": {"tint": Vector3(1.10, 1.02, .88), "mist": .10, "haze": .09, "zone": {"L": Vector3(1.35, 1.3, 1.2)}},
 	"escort": {"tint": Vector3(.86, .98, 1.14), "cloud": 1.0, "cold": 2.0},
 	"lines": {"zone": {"W": Vector3(2.3, .95, .38), "A": Vector3(1.9, .95, .42), "W1": Vector3(1.9, .95, .42), "E": Vector3(2.0, .62, 1.25), "G": Vector3(2.0, .7, 1.2), "D": Vector3(1.9, .72, 1.1)}},
-	"dorms": {"tint": Vector3(.80, .92, 1.34), "cold": 2.5, "haze": .045, "mist": .06},
-	"dark": {"tint": Vector3(.72, .94, 1.20), "cold": 2.1, "haze": .05, "fog": .30},
+	"dorms": {"tint": Vector3(.88, .98, 1.18), "cold": 2.4, "haze": .045, "mist": .06},
+	"dark": {"tint": Vector3(.72, .94, 1.20), "cold": 2.1, "haze": .05, "fog": .24},
 	"run": {"tint": Vector3(.80, .80, 1.05), "cold": .55, "haze": .012, "amb": .03, "glow": Vector3(.060, .0036, .0018), "warm": .40},
 	"choose": {"tint": Vector3(1.55, .80, .82), "cold": 1.5, "haze": .07, "glow": Vector3(.010, .0018, .0016), "warm": .35},
 	"dawn": {"tint": Vector3(2.7, .95, .42), "cold": 2.4, "haze": .11, "mist": .10, "warm": .30}
