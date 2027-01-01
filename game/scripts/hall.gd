@@ -204,6 +204,14 @@ class Bit:
 		var me := Kit.tube(p, r, sides); var ar := me.surface_get_arrays(0); var b := v.size()
 		for i in ar[Mesh.ARRAY_VERTEX].size(): v.append(ar[Mesh.ARRAY_VERTEX][i]); n.append(ar[Mesh.ARRAY_NORMAL][i]); c.append(c0); a.append_array([c1.r, c1.g, c1.b, rough]); u2.append(em)
 		for i in ar[Mesh.ARRAY_INDEX]: ix.append(b + i)
+	## Επιφάνεια από σειρές σημείων με ομαλή σκίαση (φύλλα).
+	func sheet(rows: Array, c0: Color, c1: Color, rough: float) -> void:
+		var b := v.size(); var w: int = rows[0].size()
+		for j in rows.size():
+			for e in w:
+				var al: Vector3 = rows[mini(j + 1, rows.size() - 1)][e] - rows[maxi(j - 1, 0)][e]; var si: Vector3 = rows[j][mini(e + 1, w - 1)] - rows[j][maxi(e - 1, 0)]; var q := al.cross(si)
+				v.append(rows[j][e]); n.append(q.normalized() if q.length() > 1e-9 else Vector3.UP); c.append(c0); var k := 1.25 if e * 2 + 1 == w else .9; a.append_array([c1.r * k, c1.g * k, c1.b * k, rough]); u2.append(Vector2.ZERO)
+				if j + 1 < rows.size() and e + 1 < w: var i := b + j * w + e; ix.append_array([i, i + 1, i + w, i + 1, i + w + 1, i + w])
 	func node(parent: Node3D, m: Material) -> MeshInstance3D:
 		var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_NORMAL] = n; ar[Mesh.ARRAY_COLOR] = c; ar[Mesh.ARRAY_CUSTOM0] = a; ar[Mesh.ARRAY_TEX_UV2] = u2; ar[Mesh.ARRAY_INDEX] = ix
 		var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); var i := Kit.inst(me, m, parent); i.layers = Level.LAYER; return i
@@ -254,9 +262,8 @@ func build(world: World) -> void:
 		for i in 13:
 			var fr := .22 + i / 13.0 * .78; var base: Vector3 = stem[int(fr * 6)]; var an := i * 2.4; var dir := Vector3(cos(an), 0, sin(an)); var side := Vector3(-dir.z, 0, dir.x); var L := rng.randf_range(.30, .40) * (1.15 - fr * .35) * (1.0 if g else .55); var up := rng.randf_range(.5, .8) if g else -.5; var wd := .17 * L * 2.0 * (1.0 if g else .4)
 			if not g and rng.randf() < .45: continue
-			var rows := []; for j in 7: var u := j / 6.0; var p := base + dir * L * u * (1.0 if g else .6) + Vector3.UP * (up * u - u * u * (.85 if g else 1.0)) * L; var ww := wd * pow(sin(PI * clampf(u * .88 + .06, 0, 1)), .7); rows.append([p - side * ww + Vector3.UP * ww * .35, p, p + side * ww + Vector3.UP * ww * .35])
-			for j in 6:
-				for e in 2: k.face([rows[j][e], rows[j + 1][e], rows[j + 1][e + 1], rows[j][e + 1]], Color(.055, .032, .014), Color(.026, .078, .020) * rng.randf_range(.8, 1.2), .28)
+			var rows := []; for j in 12: var u := j / 11.0; var p := base + dir * L * u * (1.0 if g else .6) + Vector3.UP * (up * u - u * u * (.85 if g else 1.0)) * L; var ww := wd * pow(sin(PI * clampf(u * .88 + .06, 0, 1)), .7); rows.append([p - side * ww + Vector3.UP * ww * .32, p - side * ww * .5 + Vector3.UP * ww * .2, p, p + side * ww * .5 + Vector3.UP * ww * .2, p + side * ww + Vector3.UP * ww * .32])
+			k.sheet(rows, Color(.055, .032, .014), Color(.026, .078, .020) * rng.randf_range(.8, 1.2), .30)
 		k.node(green if g else dry, two)
 	# κατακόρυφος σωλήνας με βάνα
 	var red0 := Color(.055, .028, .018); var red1 := Color(.24, .024, .018); b.rod([F(-1.19, 0, 3.42), F(-1.19, 2.66, 3.42)], [.045, .045], 12, red0, red1, .34)

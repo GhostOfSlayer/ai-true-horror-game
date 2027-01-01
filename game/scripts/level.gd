@@ -61,14 +61,17 @@ void fragment(){
 #endif
 	n.xy *= bump; n.z = sqrt(max(1.0 - dot(n.xy, n.xy), .05)); vec3 vn = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z); vec3 wn = mat3(INV_VIEW_MATRIX) * vn;
 	vec3 L0 = lamp[id.x].rgb; vec3 L1 = lamp[id.y].rgb; vec3 L2 = lamp[id.z].rgb;
-	vec3 e = c * (L0 * lm.r + L1 * lm.g + L2 * lm.b);
+	vec3 gn = mat3(INV_VIEW_MATRIX) * NORMAL; vec3 e = vec3(0.0);
+	//OLD
+	{ e = c * (L0 * lm.r + L1 * lm.g + L2 * lm.b);
 	// το ανάγλυφο φαίνεται και στο ψημένο φως
-	vec3 up = normalize(lpos[id.x].xyz - w) * lm.r + normalize(lpos[id.y].xyz - w) * lm.g + normalize(lpos[id.z].xyz - w) * lm.b; vec3 gn = mat3(INV_VIEW_MATRIX) * NORMAL; float ul = max(length(up), .001); up /= ul;
+	vec3 up = normalize(lpos[id.x].xyz - w) * lm.r + normalize(lpos[id.y].xyz - w) * lm.g + normalize(lpos[id.z].xyz - w) * lm.b; float ul = max(length(up), .001); up /= ul;
 	e *= clamp(1.0 + (dot(up, wn) - dot(up, gn)) * 1.6, .25, 2.0);
 #ifdef SPEC
 	vec3 v = normalize(CAMERA_POSITION_WORLD - w); vec3 rf = reflect(-v, wn); float a = max(r * r, .012); float f = .035 + .75 * pow(1.0 - clamp(dot(v, wn), 0.0, 1.0), 5.0) * (1.0 - r);
 	e += f * .075 * (L0 * smoothstep(.0, .05, lm.r) * tube(lpos[id.x], rf, wn, a) + L1 * smoothstep(.0, .05, lm.g) * tube(lpos[id.y], rf, wn, a) + L2 * smoothstep(.0, .05, lm.b) * tube(lpos[id.z], rf, wn, a));
 #endif
+	}
 //HALL
 	ALBEDO = c * mix(.35, 1.0, ao); NORMAL = vn; ROUGHNESS = clamp(r, .05, 1.0); SPECULAR = SHINE; EMISSION = e; AO = ao; AO_LIGHT_AFFECT = 0.0;
 }"
@@ -131,7 +134,7 @@ func _mat(n: String, hall := false) -> ShaderMaterial:
 		for x in d[0].split(" "): defs += "#define %s\n" % x
 		defs += "#define SHINE %s\n" % (".22" if d[1] == "paint" else ".45")
 		if hall and not Kit.small: defs += "#define HQ\n"
-		sh.code = (CODE.replace("//HALLLIB", Hall.lib() + Hall.DECL).replace("//HALL", Hall.SURF) if hall else CODE).replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
+		sh.code = (CODE.replace("//HALLLIB", Hall.lib() + Hall.DECL).replace("//HALL", Hall.SURF).replace("//OLD", "if (w.z < 35.05)") if hall else CODE).replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
 	m.shader = sh; m.set_shader_parameter("lpos", poss); mats.append(m)
 	if hall and not d.is_empty(): Hall.dress(m, {"floor": "floor", "ceil": "ceil"}.get(n, "wall"))
 	if not d.is_empty():
