@@ -18,7 +18,7 @@ float cone(vec3 p,vec3 a,vec3 b,float r1,float r2){vec3 q=p-a,d=b-a;float h=sat(
 float ell(vec3 p,vec3 r){float k0=length(p/r),k1=length(p/(r*r));return k0<1e-4?-min(r.x,min(r.y,r.z)):k0*(k0-1.)/k1;}
 float cylz(vec3 p,float r,float h){vec2 d=abs(vec2(length(p.xy),p.z))-vec2(r,h);return min(max(d.x,d.y),0.)+length(max(d,0.));}
 float torx(vec3 p,float R,float r){return length(vec2(length(p.yz)-R,p.x))-r;}
-float healZ(float z){return ss(1.6,-1.6,z-uFront);}
+float healZ(float z){return ss(2.2,-2.2,z-uFront);}
 vec2 U(vec2 a,float d,float id){return d<a.x?vec2(d,id):a;}
 vec3 toPhone(vec3 p){return vec3(PZ-p.z,p.y-PY,W-p.x);}
 
@@ -100,7 +100,7 @@ vec2 thing(vec3 p){
   // λαιμός: καλώδια και τένοντες που ανεβαίνουν και κρεμάνε το κεφάλι
   float tl=uTilt; vec3 hc=vec3(.10*sin(tl)-.01,2.27-.07*tl,-.06); vec3 n0=vec3(.0,1.76,.04),n1=vec3(-.02,2.06,.20),n2=hc+vec3(0,.02,.075); float tt=sat((y-1.74)/.54); vec3 nc=mix(mix(n0,n1,tt),mix(n1,n2,tt),tt); float nk=length((p-nc)*vec3(1.,.55,1.))-mix(.052,.030,tt); nk=max(nk*.8,max(1.70-y,y-2.36)); float na=atan(p.x-nc.x,p.z-nc.z); nk+=.0075*sin(na*6.+y*9.); d=smin(d,nk,.035);
   d+=.0028*sin(p.x*61.+y*23.)*sin(y*41.+p.z*47.)+.0012*sin(p.x*170.+y*40.);
-  { vec3 b0=mix(shL,eL,.55),b1=mix(eL,wL,.35),b2=vec3(.335,1.13,.07); for(int i=0;i<5;i++){ float f=float(i); vec3 c0=i==0?b0:i==1?eL:i==2?b1:i==3?b2:vec3(-.10,1.36,-.02); float L=.20+.16*h11(f+4.); float w=(c0.y-y)/L; vec2 o=p.xz-c0.xz-vec2(.03*sin(w*3.+f*2.+uT*.8)*w,.02*w); float wd=mix(.030,.004,sat(w))*(1.+.35*sin(y*60.+f)); float st=max(max(abs(o.x)-wd,abs(o.y)-.004),max(-w-.05,w-1.)*L); d=smin(d,st*.7,.016); } }
+  { vec3 b0=mix(shL,eL,.55),b1=mix(eL,wL,.35),b2=vec3(.335,1.13,.07); for(int i=0;i<5;i++){ float f=float(i); vec3 c0=i==0?b0:i==1?eL:i==2?b1:i==3?b2:vec3(-.10,1.36,-.02); float L=(i<3?.34:.22)+.16*h11(f+4.); float w=(c0.y-y)/L; vec2 o=p.xz-c0.xz-vec2(.03*sin(w*3.+f*2.+uT*.8)*w,.02*w); float wd=mix(i<3?.014:.026,.003,sat(w))*(1.+.35*sin(y*60.+f)); float st=max(max(abs(o.x)-wd,abs(o.y)-.004),max(-w-.05,w-1.)*L); d=smin(d,st*.7,.016); } }
   vec2 R=vec2(d*.70,35.);
   vec3 q=p-hc; q.xy=rot(tl+.10)*q.xy; q.yz=rot(-.20)*q.yz; q.xz=rot(1.12-.25*tl)*q.xz; q/=1.38; q.z=-q.z; float yy=abs(q.y);
   float hn=cone(vec3(q.x,yy,q.z),vec3(0,0,-.060),vec3(0,.235,.008),.031,.045); vec3 c=vec3(q.x,yy-.232,q.z+.004); c.yz=rot(.24)*c.yz; float pr=mix(.046,.112,ss(0.,.085,c.z)); float cu=max((length(c.xy)-pr)*.8,abs(c.z-.052)-.062); cu=smin(cu,length(vec2(length(c.xy)-.106,c.z-.112))-.0095,.006);

@@ -34,17 +34,17 @@ function words(){ const c=document.createElement('canvas');c.width=1024;c.height
 // ---------------------------------------------------------------- χρόνος
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)}, mx=(a,b,t)=>a+(b-a)*t, V=(a,b,t)=>a.map((x,i)=>mx(x,b[i],t)), n1=(x)=>{const h=i=>{const s=Math.sin(i*127.1)*43758.5453;return s-Math.floor(s)};const i=Math.floor(x),f=x-i;return mx(h(i),h(i+1),f*f*(3-2*f))*2-1};
 const RING=[[1.9,3.95],[5.35,7.05],[8.65,10.16]];
-const LIT=[3.95,7.05,9.28];   // ως πότε κρατάει το φως. Την τρίτη φορά σβήνει πριν σωπάσει το κουδούνι
+const LIT=[3.95,7.05,9.28], FALL=LIT.map((e,i)=>e+(i==2?.34:.62));   // ως πότε κρατάει το φως. Την τρίτη φορά σβήνει πριν σωπάσει το κουδούνι
 const BEAT=t=>{let a=0;for(const[s,e]of RING){const q=t-s;if(q<0||t>e)continue;const k=q%1.0;if(k<.38||(k>.52&&k<.90))a=1}return a};
 function state(t){ const S={t};
   // το μέτωπο του φωτός: τρέχει προς τα μακριά, γυρίζει πίσω από τα μακριά
-  let fr=-4; RING.forEach(([s],i)=>{ const e=LIT[i]; if(t>=s){ const out=i==2?.62:.85; const a=cl((t-s-.04)/.95), b=cl((t-e)/out); fr=t<e?mx(-3,27,Math.pow(a,1.25)):mx(27,-4,1-Math.pow(1-b,1.5)); } }); S.front=fr;
-  S.lamp=[];for(let i=0;i<8;i++){let I=0;RING.forEach(([s],k)=>{const e=LIT[k],on=s+.10+i*.105+(i%3)*.018,off=e+(7-i)*(k==2?.062:.085);if(t>=on){if(t<off){const q=t-on;let v=q<.05?.55:q<.10?.12:mx(.55,1,ss(.10,.42,q));v*=1+.035*Math.sin(t*51+i)+.03*n1(t*13+i*7);I=Math.max(I,v)}else{const q=t-off;I=Math.max(I,.55*Math.exp(-q*13)+.012*Math.exp(-q*3.2))}}});S.lamp.push(I)}
+  let fr=-4; RING.forEach(([s],i)=>{ const e=LIT[i]; if(t>=s){ const out=i==2?.70:1.15; const a=cl((t-s-.04)/.95), b=cl((t-e)/out); fr=t<e?mx(-3,27,Math.pow(a,1.25)):mx(27,-5,1-Math.pow(1-b,1.25)); } }); S.front=fr;
+  S.lamp=[];for(let i=0;i<8;i++){let I=0;RING.forEach(([s],k)=>{const e=LIT[k],on=s+.10+i*.105+(i%3)*.018,off=e+(7-i)*(k==2?.062:.110);if(t>=on){if(t<off){const q=t-on;let v=q<.05?.55:q<.10?.12:mx(.55,1,ss(.10,.42,q));v*=1+.035*Math.sin(t*51+i)+.03*n1(t*13+i*7);I=Math.max(I,v)}else{const q=t-off;I=Math.max(I,.5*Math.exp(-q*12)+.004*Math.exp(-q*3)*(q<2?1:0))}}});S.lamp.push(I)}
   let b=.0;RING.forEach(([s,e],k)=>{if(t>=s&&t<e){b=Math.max(b,mx(.55,1.0,BEAT(t))*(.93+.07*Math.sin(t*126)))}else if(t>=e)b=Math.max(b,Math.exp(-(t-e)*7)*.8)}); if(t>=10.16)b=Math.max(b,mx(1.,.70,ss(10.16,11.0,t))*(1+.05*n1(t*6)+.02*n1(t*23))); S.bulb=b+.012;
-  let en=1+.05*n1(t*2.3); if(t>8.16&&t<8.40)en*=(t<8.20||(t>8.27&&t<8.30))?.5:.015; if(t>9.3)en*=mx(1,.40,ss(9.3,10.2,t)); const quiet=ss(.0,1.,1-cl((fr+3)/10)); S.end=en*mx(.62,1,quiet); S.side=mx(.25,1,quiet)*(t>9.3?mx(1,.35,ss(9.3,10.2,t)):1)*(.94+.06*n1(t*5+40)); S.spill=mx(.05,1,quiet)*mx(1,.42,ss(2,4,t))*(t>9?mx(1,.75,ss(9.0,9.3,t)):1);
+  let en=1+.05*n1(t*2.3); if(t>8.16&&t<8.40)en*=(t<8.20||(t>8.27&&t<8.30))?.5:.015; if(t>9.3)en*=mx(1,.30,ss(9.3,11.4,t)); const quiet=ss(.0,1.,1-cl((fr+3)/10)); S.end=en*mx(.62,1,quiet); S.side=mx(.25,1,quiet)*(t>9.3?mx(1,.35,ss(9.3,10.2,t)):1)*(.94+.06*n1(t*5+40)); S.spill=mx(.05,1,quiet)*mx(1,.42,ss(2,4,t))*(t>9?mx(1,.75,ss(9.0,9.3,t)):1);
   // φιγούρα
-  const H=z=>ss(1.6,-1.6,z-fr); let f=[0,17,0,0]; if(t>=1.9&&t<5.35+2){ if(t<5.35){const z=17.1,h=H(z);f=t<3.95?[.05,z,0,h>.35?1:0]:[.05,z,1-ss(.15,.75,h),1]}else{const z=7.55;f=H(z)>.35||t>7.05?[-.02,z,t>7.05?1-ss(.15,.75,H(z)):0,1]:[.05,17.1,1,1]} } else if(t>=7.35&&t<8.20)f=[-.02,7.55,1-ss(.15,.75,H(7.55)),1]; S.fig=f; S.tilt=t>7.4?.42*ss(7.66,8.10,t):0.10; S.breath=t*1.9;
-  S.fall=1-ss(.1,.95,H(6.15)); 
+  const H=z=>ss(2.2,-2.2,z-fr); let f=[0,17,0,0]; if(t>=1.9&&t<5.35+2){ if(t<5.35){const z=17.1,h=H(z);f=t<3.95?[.05,z,0,h>.35?1:0]:[.05,z,1-ss(.15,.75,h),1]}else{const z=7.55;f=H(z)>.35||t>7.05?[-.02,z,t>7.05?1-ss(.15,.75,H(z)):0,1]:[.05,17.1,1,1]} } else if(t>=7.35&&t<8.20)f=[-.02,7.55,1-ss(.15,.75,H(7.55)),1]; S.fig=f; S.tilt=t>7.4?.42*ss(7.66,8.10,t):0.10; S.breath=t*1.9;
+  let fa=1;RING.forEach(([s],k)=>{const u=(t-s-.34)/.62;if(u>0)fa=u<1?1-(1-Math.pow(1-u,3))*(1+.10*Math.sin(u*3.14)):0;const d=(t-FALL[k])/.34;if(d>0)fa=d<1?Math.pow(d,2.1):1-.07*Math.abs(Math.sin(Math.min(d-1,.62)*5.07))*Math.exp(-(d-1)*3)});S.fall=fa;
   // χέρι
   const un=ss(9.52,10.14,t), rise=Math.pow(ss(10.52,11.44,t),1.6); S.hon=t>9.5&&t<11.55?1:0; S.hm=1;
   const jerk=.006*ss(10.34,10.46,t)*(1-ss(10.46,10.58,t)), lift=[-.10*rise,.95*rise-jerk,.10*ss(10.48,10.9,t)+.28*rise]; S.hs=lift; S.hr=.35*rise+.03*ss(10.4,10.6,t); const ho=[-.06*(1-un)+lift[0],.85*(1-un)*(1-un*.3)+lift[1],.20*(1-un)+lift[2]];

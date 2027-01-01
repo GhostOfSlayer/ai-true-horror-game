@@ -1,0 +1,2 @@
+// Ο ήχος του φιλμ σε WAV: node wav.js έξοδος.wav
+const {chromium}=require('playwright'),path=require('path');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file://'+path.resolve(__dirname,'syndromitis-film.html')+'?off');require('fs').writeFileSync(process.argv[2],Buffer.from(await p.evaluate(()=>wav()),'base64'));await b.close()})();
