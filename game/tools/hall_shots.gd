@@ -33,4 +33,7 @@ func run() -> void:
 	await go("ring", 9.2, 14, PI / 2, 0.0, func(): dark.call(); g.world.phones[4].ringing = 9.0; for i in 30: g.step(.05))
 	await go("walk", 10.5, 14, PI / 2); await go("film", 6.35, 14.08, PI / 2 - .2, -.02); await go("filmdark", 6.35, 14.08, PI / 2 - .2, -.02, dark); await go("filme", 5.7, 13.92, -PI / 2 - .2, -.02)
 	await go("end", 3.4, 14, PI / 2); await go("torch", 8, 14, PI / 2, -.1, func(): g.has_torch = true; dark.call()); await go("corner", 1, 13.0, PI); await go("lift", 9, 12.6, PI, -.03); await go("south", 9.4, 14, 1.0); await go("east", 7, 14, -PI / 2)
+	var it := func(x: float): g.sub.place(Vector3(x, 0, 14 * Plan.C), "script", PI / 2)
+	await go("f_sub", 17.48 / Plan.C, 14 - .21 / Plan.C, PI / 2 - .237, -.018, func(): dark.call(); it.call(11.6))
+	await go("sub", 9, 14, PI / 2, 0, func(): it.call(17.5); g.has_torch = true)
 	quit()

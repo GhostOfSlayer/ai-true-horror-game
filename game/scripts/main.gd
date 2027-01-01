@@ -165,6 +165,7 @@ func reset() -> void:
 	for p in people: p.queue_free()
 	people.clear(); uses.clear(); sub.hide_away(); sub.auto_roam = true; sub.kill = true; sub.body.visible = true; sub.deaf = 0; sub.heat = 0; sub.help = help(); sfx.stop_loops(); sfx.music(""); mic.stop(); hud.clear(); hud.dark = 0; world.power = "on"; world.set_window("dark"); world.lift_glow(false)
 	for L in world.lamps: L.dead = 0.0; L.eaten = 0.0
+	world.hall.reset()
 	for r in world.room_lamps: world.room_lamps[r].on = 1.0
 	for d in Plan.DOORS: world.snap_door(d, false)
 	for k in Plan.GATES: world.set_gate(k, true, true)
@@ -514,7 +515,7 @@ func _ambient(d: float) -> void:
 		var to: Vector3 = p.position - pos; if to.length() < 2.6 and fw.dot(to.normalized()) > .75: free = minf(free, lerpf(1.25, 2.9, smoothstep(.7, 2.6, to.length())))
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if opt.flash and fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
-	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
+	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - .35 * world.hall.here) * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
 	fill.light_energy = lerpf(.55, .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
 	var here := plan.room(pos)
 	for a in [["water", "W", Vector2(4, 12), 1.5], ["washer", "L", Vector2(2, 1), 1.0], ["generator", "G", Vector2(14, 8), 1.2]]:

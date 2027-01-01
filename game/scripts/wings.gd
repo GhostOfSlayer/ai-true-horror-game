@@ -75,14 +75,14 @@ func _east() -> void:
 func _south() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var hub := Vector3(11.55 * C, H - .12, 14 * C - 1.18)
 	for i in 15:
-		var x := 2.4 + i * .97 + rng.randf_range(-.2, .2); var s := 1.0 if i % 2 else -1.0; var a := Vector3(x * C, H - .06, 14 * C + s * 1.2); var b := Vector3((x + rng.randf_range(.5, 1.0)) * C * 1.0, H - .06, 14 * C - s * 1.2); var sag := rng.randf_range(.22, .48); var pts := []; var rr := []; var r := rng.randf_range(.010, .024)
+		var x := 2.4 + i * .97 + rng.randf_range(-.2, .2); var s := 1.0 if i % 2 else -1.0; var a := Vector3(x * C, H - .06, 14 * C + s * 1.2); var b := Vector3((x + rng.randf_range(.5, 1.0)) * C * 1.0, H - .06, 14 * C - s * 1.2); var sag := rng.randf_range(.22, .48); var pts := []; var rr := []; var r := rng.randf_range(.007, .014)
 		for k in 13: var u := k / 12.0; pts.append(a.lerp(b, u) - Vector3(0, sag * 4.0 * u * (1.0 - u), 0)); rr.append(r)
 		st.append_from(Kit.tube(pts, rr, 6, false), 0, Transform3D())
 	for i in 7:       # η δέσμη προς την πόρτα του Κέντρου, από τις δύο μεριές
 		var from := Vector3((8.0 if i % 2 else 15.6) * C, H - .1 - i * .012, 14 * C - 1.1 + i * .05); var pts := []; var rr := []
 		for k in 22: var u := k / 21.0; pts.append(from.lerp(hub + Vector3((i - 3) * .05, 0, 0), u) - Vector3(0, absf(sin(u * PI * (3 + i % 3))) * (.05 + i * .02), -sin(u * 9.0 + i) * .03)); rr.append(.014 + (i % 3) * .005)
 		pts.append(hub + Vector3((i - 3) * .06, -.55, .02)); rr.append(.014 + (i % 3) * .005); st.append_from(Kit.tube(pts, rr, 6, false), 0, Transform3D())
-	Kit.inst(st.commit(), Kit.mat("", .42, Color(.022, .019, .018)), self).layers = 1
+	Kit.inst(st.commit(), Hall.plain(Color(.14, .12, .11), .42), self).layers = 1
 
 func step(d: float) -> void:
 	t += d; var c := Plan.cell(m.pos); var here: bool = m.plan.room(m.pos) == "."; var w := Plan.wing(c) if here else ""

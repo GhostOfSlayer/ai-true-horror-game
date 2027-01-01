@@ -8,6 +8,7 @@ var lamps: Array = []          # {light, mat, halo, pos, base, flick, dead, path
 var room_lamps := {}           # δωμάτιο -> {light, mat, base, on}
 var doors := {}                # δωμάτιο -> {pivot, open, target, label} (ασανσέρ: l, r)
 var gates := {}                # ρολό -> {node, y, target}
+var signs: Array = []
 var phones: Array = []         # {pos, cell, handset, light, ringing}
 var rooms := {}                # δωμάτιο -> Node3D με τα έπιπλα
 var window: MeshInstance3D
@@ -126,6 +127,7 @@ func _lamps() -> void:
 		if not L.along: L.box.rotation.y = PI / 2
 		L.box.visible = false
 		lamps.append(L)
+		if c.y == 14: L.light.light_cull_mask = 1      # τα σώματα εκεί φωτίζονται από το Hall
 
 func _lamp(p: Vector3, col: Color, rng: float, layer: int, parent: Node3D) -> Dictionary:
 	var l := OmniLight3D.new(); l.light_color = col; l.omni_range = rng; l.omni_attenuation = 1.25; l.position = p + Vector3(0, H - .4, 0); l.light_cull_mask = layer | (1 << 12)
@@ -142,7 +144,7 @@ func _room_lamp(r: String, c: Vector3, col: Color, e: float, rng := 7.5) -> void
 func _signs() -> void:
 	for s in [[Vector2i(9, 12), 0.0, "↑ ΙΑΤΡΕΙΟ   ↑ ΠΛΥΝΤΗΡΙΑ   ↑ ΚΟΙΤΩΝΕΣ"], [Vector2i(9, 10), 0.0, "← ΑΡΧΕΙΟ     ΓΕΝΝΗΤΡΙΑ →"], [Vector2i(9, 5), 0.0, "← ΠΛΥΝΤΗΡΙΑ     ΚΟΙΤΩΝΕΣ →"],
 			[Vector2i(9, 5), PI, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(9, 10), PI, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(4, 14), -PI / 2, "ΑΝΤΛΙΕΣ ↑"], [Vector2i(4, 14), PI / 2, "ΑΣΑΝΣΕΡ ↑"], [Vector2i(14, 9), -PI / 2, "ΓΕΝΝΗΤΡΙΑ ↑"], [Vector2i(14, 14), PI / 2, "ΑΣΑΝΣΕΡ ↑"]]:
-		var n := Node3D.new(); add_child(n); n.position = Plan.pos(s[0]) + Vector3(0, 2.42, 0); n.rotation.y = s[1]
+		var n := Node3D.new(); add_child(n); n.position = Plan.pos(s[0]) + Vector3(0, 2.60 if s[0].y == 14 else 2.42, 0); n.rotation.y = s[1]; signs.append(n)
 		Level.thing("sign", n)
 		var l := Kit.text(s[2], Vector3(0, 0, .038), 0, 62, Color(1.0, .90, .68), n, false); l.font_size = 66
 		_layer(n, 1)
@@ -281,4 +283,5 @@ func step(d: float, player: Vector3) -> void:
 		if G.y != G.target: G.y = move_toward(G.y, G.target, d * (1.1 if G.target > 0 else 5.0)); G.node.position.y = G.y; G.node.visible = G.y < H - .05
 	for p in phones:
 		p.ringing = maxf(0.0, p.ringing - d); var r: bool = p.ringing > 0 and fmod(p.ringing, 2.0) > .8
-		p.led.albedo_color = Color(1, .15, .05) if r and (steady or fmod(t, .12) < .06) else Color(.12, .02, .01); p.handset.rotation.z = randf_range(-.08, .08) if r else 0.0
+		if p.ext != 40: p.led.albedo_color = Color(1, .15, .05) if r and (steady or fmod(t, .12) < .06) else Color(.12, .02, .01)      # του 40 το ανάβει το Hall
+		p.handset.rotation.z = randf_range(-.08, .08) if r else 0.0

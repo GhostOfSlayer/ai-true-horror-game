@@ -54,6 +54,10 @@ vec3 htone(vec3 x, float warm){ x *= hl_k.z; x = mat3(vec3(.842, .0784, .0792), 
 	x = pow(max(x, vec3(0.0)), vec3(1.36 + .20 * warm)); x = mix(vec3(dot(x, vec3(.2126, .7152, .0722))), x, 1.22); x = mat3(vec3(1.1968, -.0980, -.0990), vec3(-.0528, 1.1519, -.0989), vec3(-.0529, -.0980, 1.1511)) * x; x = clamp(x, 0.0, 1.0); x += vec3(-.004, .004, .007) * (1.0 - smoothstep(0.0, .25, dot(x, vec3(.3, .6, .1))));
 	// το παιχνίδι θα ξαναπεράσει τη δική του καμπύλη (filmic, λευκό 4): δίνουμε την αντίστροφη, ώστε στην οθόνη να βγει το χρώμα της ταινίας
 	vec3 y = pow(max(x, vec3(0.0)), vec3(2.2)) * HWT + .0333333; vec3 qa = .88 * (1.0 - y); vec3 qb = .6 * (.1 - y); vec3 qc = .2 * (.01 - y * .3); return hs(max((-qb + sqrt(max(qb * qb - 4.0 * qa * qc, vec3(0.0)))) / (2.0 * qa), vec3(0.0)) * hl_k.w); }
+// πόσο μέσα στον διάδρομο είναι ένα σημείο του κόσμου
+float hin(vec3 w){ return hss(34.90, 35.06, w.z) * hss(37.86, 37.74, w.z); }
+// ένα αντικείμενο ή σώμα με το φως και τον αέρα του διαδρόμου, έτοιμο για EMISSION. a σε sRGB, wn στον κόσμο
+vec3 hobj(vec3 w, vec3 wn, vec3 cam, vec3 a, float r, float ao, float sp){ vec3 p = hfilm(w); vec3 ro = hfilm(cam); vec3 rd = p - ro; float t = length(rd); rd /= t; vec3 n = hdir(wn); vec3 s; vec3 c = hl(a) * hlight(p, n, n, -rd, max(r, .12), ao, false, sp > .01, s) + s * sp; return htone(c * exp(-t * .022) + hair(ro, rd, t), hl_m.w); }
 "
 ## Οι επιφάνειες του Level: αυτό μπαίνει στο τέλος του fragment, εκεί που τα χνάρια του παλιού φωτός έχουν ήδη υπολογιστεί.
 const DECL := "uniform sampler2D hl_d : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D hl_n : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D hl_text : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -66,7 +70,7 @@ const SURF := "
 		vec2 u = vec2(hp.z / 7.8, .5 - hp.x / 2.6); vec4 q = texture(hl_d, u); vec3 k = texture(hl_n, u).rgb; a0 = hl(q.rgb) * .625; nz = (q.a - .15) / .85; r0 = k.b; hn = normalize(vec3((k.g - .5) * 2.0 * hb, 1.0, (k.r - .5) * 2.0 * hb)); pl = 1.0; sp = 1.0;
 		vec2 fw = max(fwidth(hp.xz) / .325, vec2(.001)); vec2 g2 = hp.xz / .325; vec2 ci = 2.0 * (abs(fract((g2 - .5 * fw) * .5) - .5) - abs(fract((g2 + .5 * fw) * .5) - .5)) / fw; float ck = .5 - .5 * ci.x * ci.y; vec2 ed = min(fract(g2), 1.0 - fract(g2)); float gr = (1.0 - hss(.006, .016 + max(fw.x, fw.y), min(ed.x, ed.y))) * clamp(1.0 - max(fw.x, fw.y) * 6.0, 0.0, 1.0);
 		a1 = mix(vec3(.50, .40, .265), vec3(.125, .012, .011), ck) * (1.0 - .5 * gr); r1 = .15 + .05 * nz;
-#elif defined(WALL) && defined(MAPPED)
+#elif defined(WALL)
 		bool side = abs(hg.x) > .6; float hy = hp.y < 1.18 ? hp.y * .8347 : .985 + (hp.y - 1.18) * 1.1134; vec2 u = vec2((side ? hp.z + (hp.x < 0.0 ? 1.73 : 0.0) : hp.x + hp.z) / 8.0, 1.0 - hy / 3.0); vec4 q = texture(hl_d, u); vec3 k = texture(hl_n, u).rgb; a0 = hl(q.rgb) * .625; nz = (q.a - .15) / .85; r0 = k.b; vec2 kn = (k.rg - .5) * 2.0 * hb; hn = normalize(hg + (side ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * kn.x + vec3(0.0, 1.0, 0.0) * kn.y); pl = 1.0;
 		float lw = step(hp.y, 1.18); a1 = mix(vec3(.594, .482, .318), vec3(.188, .0156, .015), lw) * (.95 + .08 * nz); r1 = mix(.42, .20, lw); sp = lw * (1.0 - smoothstep(.45, .7, r0));
 		if (side && hp.x > 0.0) { vec2 tq = vec2((3.14 - hp.z) / 1.56, (hp.y - 1.30) / .78); if (all(greaterThan(tq, vec2(0.0))) && all(lessThan(tq, vec2(1.0)))) { float tx = texture(hl_text, vec2(tq.x * .5 + (hl_m.z > .5 ? .5 : 0.0), (1.0 - tq.y) * .5)).r; a0 = mix(a0, vec3(.34, .014, .010) * (.6 + .5 * nz), hss(.04, .7, tx) * .95); }
@@ -74,14 +78,17 @@ const SURF := "
 #elif defined(MAPPED)
 		vec2 u = vec2(hp.z / 7.8, .5 - hp.x / 2.6); vec4 q = texture(hl_d, u); vec3 k = texture(hl_n, u).rgb; a0 = hl(q.rgb) * .625; nz = (q.a - .15) / .85; r0 = .85; hn = normalize(vec3((k.g - .5) * 2.0 * hb, -1.0, (k.r - .5) * 2.0 * hb)); pl = 1.0; a1 = vec3(.50, .43, .32) * (1.0 - .1 * nz); r1 = .8;
 #else
-		nz = texture(hl_wall, vec2(hp.z + hp.y * .7, hp.y + hp.x) * .31).a; a0 *= .8; a1 *= vec3(1.0, .9, .82); 
-  #ifdef SPEC
-		sp = 1.0; r1 = clamp(r * .55, .2, .5);
+		nz = texture(hl_wall, vec2(hp.z + hp.y * .7, hp.y + hp.x) * .31).a; a0 *= .8; a1 *= vec3(1.0, .9, .82);
+  #if defined(TINTED)
+		// σωλήνες: πράσινοι και κόκκινοι όσο ζουν, σκουριά μετά
+		float gp = step(hp.y, 2.60) * step(.9, abs(hp.x)); vec3 pc = mix(vec3(.035, .085, .055), vec3(.20, .022, .016), hp.x < 0.0 ? 1.0 - gp : gp); a1 = mix(a1, pc, step(2.2, hp.y) * step(.8, abs(hp.x))); { float rl = step(.70, hp.y) * step(hp.y, 1.36); a1 = mix(a1, vec3(.21, .10, .045) * (.75 + .4 * nz), rl); a0 = mix(a0, vec3(.06, .042, .028) * (.5 + nz), rl); } a0 = mix(a0, mix(vec3(.045, .030, .020), pc * .55, smoothstep(.45, .7, nz)), step(2.2, hp.y) * .8); sp = .45; r1 = .38; r0 = max(r0, .45);
+  #elif defined(SPEC)
+		a1 = vec3(.20, .095, .042) * (.7 + .5 * nz); a0 = mix(a0, vec3(.05, .034, .022), .5) * (.5 + nz); sp = .6; r1 = .34;
   #endif
 #endif
 		float hh = clamp(life * 1.7 - nz * .7, 0.0, 1.0); vec3 ha = mix(a0, a1, hh); float rr = mix(r0, r1, hh); float oc = ao * ao * .55 + ao * .45; vec3 s; vec3 hc = ha * hlight(hp, hn, hg, -hrd, rr, oc, pl > .5, sp > .01, s) + s * sp * mix(.6, 1.0, oc);
 		// ό,τι φωτίζουν τα σήματα και οι λάμπες των άλλων διαδρόμων
-		vec3 oe = vec3(0.0); if (id.x < 10 || id.x > 16) oe += L0 * lm.r; if (id.y < 10 || id.y > 16) oe += L1 * lm.g; if (id.z < 10 || id.z > 16) oe += L2 * lm.b; hc += ha * oe * .10;
+		vec3 oe = vec3(0.0); if (id.x < 10 || id.x > 16) oe += L0 * lm.r; if (id.y < 10 || id.y > 16) oe += L1 * lm.g; if (id.z < 10 || id.z > 16) oe += L2 * lm.b; hc += ha * oe * .014;
 #if defined(GROUND) && defined(MAPPED)
 		{ vec3 rf = reflect(hrd, hn); rf.y = max(rf.y, .02); rf = normalize(rf); float f = .04 + .96 * pow(1.0 - clamp(dot(hn, -hrd), 0.0, 1.0), 5.0); float gl = (1.0 - hss(.1, .7, rr)) * min(f, .85); vec3 rc = vec3(0.0);
 			float tx = ((rf.x > 0.0 ? HW : -HW) - hp.x) / (abs(rf.x) < .001 ? .001 : rf.x); float ty = HH / rf.y; float tz = rf.z > .001 ? (HE - hp.z) / rf.z : 99.0; float tm = min(tx, min(ty, tz));
@@ -103,9 +110,34 @@ const PROP := "shader_type spatial; render_mode CULL;
 LIBvarying vec3 wp; varying vec3 a1; varying float gl; varying flat vec2 em;
 void vertex(){ a1 = CUSTOM0.rgb; gl = CUSTOM0.a; em = UV2; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment(){ vec3 p = hfilm(wp); vec3 ro = hfilm(CAMERA_POSITION_WORLD); vec3 rd = p - ro; float t = length(rd); rd /= t; vec3 n = hdir(normalize(mat3(INV_VIEW_MATRIX) * NORMAL)); float nz = texture(hl_wall, vec2(p.z + p.y * .7, p.y + p.x) * .31).a; float h = clamp(hlife(p.z) * 1.7 - nz * .7, 0.0, 1.0); vec3 c;
-	if (em.x > .5) { float I = hlamp(int(em.y + .5)); c = mix(vec3(1.0, .42, .12), vec3(1.0, .74, .42), clamp(I, 0.0, 1.0)) * I * 11.0 + vec3(.012, .013, .012); ALBEDO = vec3(0.0); }
+	if (em.x > 1.5) { c = COLD * 2.2 * hl_k.y * (.6 + .6 * nz); ALBEDO = vec3(0.0); }
+	else if (em.x > .5) { float I = hlamp(int(em.y + .5)); c = mix(vec3(1.0, .42, .12), vec3(1.0, .74, .42), clamp(I, 0.0, 1.0)) * I * 11.0 + vec3(.012, .013, .012); ALBEDO = vec3(0.0); }
 	else { vec3 a = mix(COLOR.rgb * (.45 + .8 * nz), a1, h); float r = mix(min(gl + .35, .85), gl, h); vec3 s; c = a * hlight(p, n, n, -rd, r, .8, false, true, s); c += s; ALBEDO = hs(a * .55); ROUGHNESS = r; }
 	EMISSION = htone(c * exp(-t * .022) + hair(ro, rd, t), hl_m.w); SPECULAR = .3; FOG = vec4(0.0); }"
+## Τα αντικείμενα από το things.bin (τηλέφωνο, πόρτες, πινακίδες) όταν στέκονται εδώ. Έξω από τον διάδρομο μένουν όπως ήταν.
+const THING := "shader_type spatial;
+uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D nm : filter_linear_mipmap_anisotropic, repeat_enable; uniform float gloss = 1.0; uniform float bump = 1.0; uniform bool masked = false; uniform vec3 dim = vec3(1.0);
+LIBvarying vec3 tint; varying vec3 wp;
+void vertex(){ UNPACK wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment(){ vec4 t = texture(alb, UV); t.a = clamp((t.a - .1) / .9, 0.0, 1.0); vec3 m = texture(nm, UV).rgb; vec3 a = t.rgb * (masked ? mix(vec3(1.0), tint * 2.0, t.a) : tint) * mix(.25, 1.0, COLOR.r); vec3 n = vec3((m.rg - .5) * bump * 2.0, 0.0); n.z = sqrt(max(1.0 - dot(n.xy, n.xy), .05)); NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z); ROUGHNESS = clamp(m.b * gloss, .06, 1.0); SPECULAR = .5; AO = COLOR.r; AO_LIGHT_AFFECT = .4; float h = hin(wp);
+	if (h > 0.0) { a *= mix(vec3(1.0), dim, h); EMISSION = hobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, clamp(m.b * gloss, .22, 1.0), COLOR.r, 1.0) * h; a *= 1.0 - .5 * h; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - h)); }
+	ALBEDO = a; }"
+## Σκέτο χρώμα: καλώδια και ό,τι δεν έχει υφή
+const PLAIN := "shader_type spatial; uniform vec3 col : source_color = vec3(.05); uniform float rough = .5; uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform vec2 uvs = vec2(1.0);
+LIBvarying vec3 wp; void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment(){ float h = hin(wp); vec3 a = col * texture(tex, UV * uvs).rgb; ALBEDO = a * (1.0 - .5 * h); ROUGHNESS = rough; if (h > 0.0) { EMISSION = hobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, rough, 1.0, .5) * h; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - h)); } }"
+## Ουρά για τους shader των σωμάτων (Person, Subscriber): μέσα στον διάδρομο παίρνουν το φως και τον αέρα του
+const ACTOR := "
+	{ vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float hh = hss(34.0, 35.2, hw.z) * hss(38.2, 37.7, hw.z); if (hh > 0.0) { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); vec3 hn = normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)); EMISSION = hobj(hw, hn, CAMERA_POSITION_WORLD, ALBEDO, max(ROUGHNESS, .28), .8, SPECULAR) * hh; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - hh)); } }
+}"
+static func actor(code: String) -> String:
+	var e := code.rfind("}"); var i := code.find(";") + 1
+	if code.substr(i, 13) == " render_mode ": i = code.find(";", i) + 1
+	return code.left(i) + lib() + code.substr(i, e - i) + ACTOR
+## Το χαρτί με τα εσωτερικά δίπλα στο τηλέφωνο
+const PAPER := "shader_type spatial; render_mode cull_disabled; uniform sampler2D hl_text : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+LIBvarying vec3 wp; varying vec3 o; void vertex(){ float g = hlife(.9); vec2 k = VERTEX.xy; VERTEX.z += (1.0 - g) * (.034 * smoothstep(.02, -.13, k.y) * smoothstep(-.02, .09, k.x) + .006 * sin(k.y * 40.0) * smoothstep(.10, -.10, k.y)) + .004 * smoothstep(.10, -.13, k.y); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment(){ vec2 u = UV; float nz = texture(hl_wall, u * .13 + .37).a; float g = hlife(.9); vec4 t = texture(hl_text, vec2(u.x * .5 + (hl_m.z > .5 ? .5 : 0.0), .5 + u.y * .5)); vec3 a = mix(vec3(.66, .61, .47) * (.60 + .45 * nz), vec3(.90, .87, .76), g); a = mix(a, vec3(.10, .09, .08), t.r * .85); a = mix(a, vec3(.62, .07, .04), t.g * (1.0 - g) * .9); if (u.y > .93 - .05 * nz * (1.0 - g)) discard; ALBEDO = a * .5; EMISSION = hobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, .8, 1.0, 0.0); FOG = vec4(0.0); }"
 ## Η τζαμόπορτα στο τέλος: κρύο φως χωρίς να φαίνεται τι είναι πίσω
 const DOOR := "shader_type spatial; render_mode unshaded;
 LIBvarying vec3 wp; void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -122,6 +154,8 @@ var bulb := .05
 var blackout := 0.0              # το φως στο βάθος κόβεται για μια στιγμή
 var cold: OmniLight3D
 var amber: OmniLight3D
+var halo: MeshInstance3D
+var dust: CPUParticles3D
 var chair: Node3D
 var green: Node3D
 var dry: Node3D
@@ -184,6 +218,11 @@ func build(world: World) -> void:
 	for s in [-1.0, 1.0]: b.box(Vector3(.09, 2.36, .10), Transform3D(Basis(), F(s * 1.02, 1.18, 15.56)), wood, wood1, .5)
 	b.box(Vector3(.09, .10, 2.14), Transform3D(Basis(), F(0, 2.34, 15.56)), wood, wood1, .5)
 	# ο φεγγίτης με τα κάγκελα, από όπου πέφτει το φως πάνω στο τηλέφωνο
+	b.box(Vector3(1.02, .09, .05), Transform3D(Basis(), F(-1.28, 2.62, -.55)), wood, wood1, .5); b.box(Vector3(1.02, .09, .05), Transform3D(Basis(), F(-1.28, 1.96, -.55)), wood, wood1, .5)
+	for s in [-1.0, 1.0]: b.box(Vector3(.09, .75, .05), Transform3D(Basis(), F(-1.28, 2.29, -.55 + s * .50)), wood, wood1, .5)
+	b.box(Vector3(.92, .58, .01), Transform3D(Basis(), F(-1.292, 2.29, -.55)), Color.BLACK, Color.BLACK, .3, Vector2(2, 0))
+	for k in [-.15, 0.0, .15]: b.box(Vector3(.022, .60, .022), Transform3D(Basis(), F(-1.27, 2.29, -.55 + k * 2)), Color(.02, .02, .02), Color(.05, .05, .05), .4)
+	b.box(Vector3(.94, .022, .022), Transform3D(Basis(), F(-1.27, 2.29, -.55)), Color(.02, .02, .02), Color(.05, .05, .05), .4)
 	# λάμπες: θήκη και δύο σωλήνες η καθεμία, εγκάρσιες. Δύο κρέμονται από τη μία άκρη.
 	for i in LX.size():
 		var n := Node3D.new(); add_child(n); n.position = Vector3(LX[i], 2.83, MID); var k := Bit.new(); var hang: float = {1: .36, 4: -.24, 8: .30}.get(i, 0.0); var px := .6 if hang > 0 else -.6
@@ -218,10 +257,52 @@ func build(world: World) -> void:
 			for j in 6:
 				for e in 2: k.face([rows[j][e], rows[j + 1][e], rows[j + 1][e + 1], rows[j][e + 1]], Color(.055, .032, .014), Color(.040, .125, .030) * rng.randf_range(.8, 1.2), .28)
 		k.node(green if g else dry, two)
+	# κατακόρυφος σωλήνας με βάνα
+	var red0 := Color(.055, .028, .018); var red1 := Color(.24, .024, .018); b.rod([F(-1.19, 0, 3.42), F(-1.19, 2.66, 3.42)], [.045, .045], 12, red0, red1, .34)
+	for y in [.42, 1.32, 2.22]: b.rod([F(-1.19, y - .02, 3.42), F(-1.19, y + .02, 3.42)], [.064, .064], 12, red0, red1, .34)
+	var wh := []; for i in 17: wh.append(F(-1.06, 1.32 + .095 * sin(i * TAU / 16), 3.42 + .095 * cos(i * TAU / 16)))
+	var wr := []; for i in 17: wr.append(.0095)
+	b.rod(wh, wr, 7, red0, red1, .34); b.rod([F(-1.17, 1.32, 3.42), F(-1.045, 1.32, 3.42)], [.013, .013], 8, red0, red1, .34)
+	for i in 5: b.rod([F(-1.06, 1.32, 3.42), F(-1.06, 1.32 + .093 * sin(i * TAU / 5), 3.42 + .093 * cos(i * TAU / 5))], [.006, .006], 5, red0, red1, .34)
 	b.node(self, m)
+	# σκόνη στον αέρα, γύρω από τον παίκτη
+	dust = CPUParticles3D.new(); var dm := QuadMesh.new(); dm.size = Vector2.ONE * .016; var du := Kit.glow(Color(.30, .36, .36)); du.albedo_texture = Kit.tex("halo"); du.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; du.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; du.disable_fog = true; du.vertex_color_use_as_albedo = true; dust.mesh = dm; dust.material_override = du
+	dust.amount = 34 if Kit.small else 70; dust.lifetime = 9.0; dust.preprocess = 9.0; dust.local_coords = false; dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; dust.emission_box_extents = Vector3(3.2, 1.15, 1.15); dust.gravity = Vector3.ZERO; dust.direction = Vector3(1, .3, .2); dust.spread = 180; dust.initial_velocity_min = .01; dust.initial_velocity_max = .05; dust.scale_amount_min = .4; dust.scale_amount_max = 1.5
+	var gr := Gradient.new(); gr.set_color(0, Color(1, 1, 1, 0)); gr.set_color(1, Color(1, 1, 1, 0)); gr.add_point(.25, Color.WHITE); gr.add_point(.75, Color.WHITE); dust.color_ramp = gr; dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; dust.emitting = false; add_child(dust)
 	# κρύο φως για ό,τι κινείται εδώ μέσα (άνθρωποι, εκείνο), και το λαμπάκι
-	cold = OmniLight3D.new(); cold.light_color = Color(.45, .85, 1.0); cold.omni_range = 19; cold.omni_attenuation = .7; cold.position = F(0, 1.6, 15.0); cold.light_cull_mask = 1 | (1 << 12); add_child(cold)
-	amber = OmniLight3D.new(); amber.light_color = Color(1, .50, .16); amber.omni_range = 1.9; amber.omni_attenuation = 1.4; amber.position = F(1.10, 1.66, 1.12); amber.light_cull_mask = 1 | (1 << 12); add_child(amber)
+	cold = OmniLight3D.new(); cold.light_color = Color(.45, .85, 1.0); cold.omni_range = 19; cold.omni_attenuation = .7; cold.position = F(0, 1.6, 15.0); cold.light_cull_mask = 1; add_child(cold)
+	amber = OmniLight3D.new(); amber.light_color = Color(1, .50, .16); amber.omni_range = 1.9; amber.omni_attenuation = 1.4; amber.position = F(1.10, 1.66, 1.12); amber.light_cull_mask = 1; add_child(amber)
+
+	# χαρτί, λαμπάκι, και ό,τι υπήρχε ήδη εδώ παίρνει το ίδιο φως
+	var pq := QuadMesh.new(); pq.size = Vector2(.185, .262); pq.subdivide_depth = 10; pq.subdivide_width = 6; var pm := ShaderMaterial.new(); var ps := Shader.new(); ps.code = PAPER.replace("LIB", lib()); pm.shader = ps; dress(pm); pm.set_shader_parameter("hl_text", Kit.pic("res://level/hall_text_d.webp")); Kit.inst(pq, pm, self, F(1.290, 1.446, .9325)).layers = Level.LAYER
+	var ph: Dictionary = w.phones[PHONE]; adopt(ph.node, {"metal": Vector3(.30, .27, .24), "card": Vector3(.80, .78, .72), "paper": Vector3(.72, .70, .62)})
+	var hm := Kit.glow(Color(1, .5, .15)); hm.albedo_texture = Kit.tex("halo"); hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; hm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; hm.disable_fog = true; var hq := QuadMesh.new(); hq.size = Vector2(.34, .34); halo = Kit.inst(hq, hm, ph.node, Vector3(.12, 1.645, .10)); halo.layers = Level.LAYER; halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for r in ["K", "E"]: adopt(w.doors[r].root, {"glass": Vector3(.7, .9, 1.0)})
+	for n in w.signs: if absf(n.position.z - MID) < .5: adopt(n, {"metal": Vector3(.5, .5, .5)})
+
+static var _things := {}
+## Βάζει στα κομμάτια ενός αντικειμένου το φως του διαδρόμου. dim: πόσο σκουραίνει κάθε υλικό.
+static func adopt(n: Node, dim := {}) -> void:
+	for c in n.get_children(): adopt(c, dim)
+	if not n is MeshInstance3D: return
+	var old: Variant = n.material_override if n.material_override else n.mesh.surface_get_material(0) if n.mesh and n.mesh.get_surface_count() else null
+	if old is StandardMaterial3D and old.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+		if not _things.has(old): var m := plain(old.albedo_color, old.roughness); _things[old] = m; m.set_shader_parameter("tex", old.albedo_texture if old.albedo_texture else null); m.set_shader_parameter("uvs", Vector2(old.uv1_scale.x, old.uv1_scale.y))
+		n.material_override = _things[old]; return
+	for k in Level._dyn:
+		if Level._dyn[k] != old or not k in Level.DYNS: continue
+		var id: String = k + str(dim.get(k, ""))
+		if not _things.has(id):
+			var m := ShaderMaterial.new(); var s := Shader.new(); s.code = THING.replace("LIB", lib()).replace("UNPACK", Level.UNPACK); m.shader = s; dress(m); _things[id] = m; m.set_shader_parameter("dim", dim.get(k, Vector3.ONE))
+			for q in ["alb", "nm", "gloss", "bump", "masked"]: m.set_shader_parameter(q, old.get_shader_parameter(q))
+		if n.material_override: n.material_override = _things[id]
+		else: n.set_surface_override_material(0, _things[id])
+
+static func plain(col: Color, rough: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); var s := Shader.new(); s.code = PLAIN.replace("LIB", lib()); m.shader = s; dress(m); m.set_shader_parameter("col", col); m.set_shader_parameter("rough", rough); return m
+
+## Καινούρια αρχή: ο διάδρομος όπως έμεινε.
+func reset() -> void: life = -4.0; out_from = -4.0; ringing = false; since = 9.0; fall = 1.0; eaten = Vector2(-99, 0); blackout = 0.0; bulb = .34
 
 ## Πόσο ανάβει κάθε λάμπα από το κουδούνι, 0 ως 1. Ανάβει με δυο τρεμοπαίγματα, σβήνει με ουρά.
 func _from_ring(i: int) -> float:
@@ -241,19 +322,21 @@ func step(d: float, player: Vector3, on: Array, it: Variant) -> void:
 	if it != null: far = Vector2(Z0 - it.x, clampf(4.5 - absf(it.z - MID) * .6, 0, 4.5))
 	eaten = far if far.y > 0 and eaten.y <= 0 else Vector2(lerpf(eaten.x, far.x, minf(1, d * 6)), move_toward(eaten.y, far.y, d * 5))
 	for i in 11: lit[i] = 0.0
-	for k in on: lit[REAL[k[0]]] = k[1]
+	for k in on: lit[REAL[k[0]]] = k[1] * .45
 	for i in 11:
 		var a := _from_ring(i) * smoothstep(eaten.y, eaten.y + 2.5, absf(Z0 - LX[i] - eaten.x))
+		if a > 0: a *= 1.65
 		if a > 0 and not w.steady: a *= 1.0 + .035 * sin(t * 51 + i) - (.75 if r and a < .8 and fmod(t * 19 + i * .7, 1.0) < .4 else 0.0)
 		lit[i] = maxf(lit[i], a)
 	var beat: bool = r and fmod(ph.ringing, 2.0) > .8
 	bulb = lerpf(bulb, (.55 + .45 * float(beat)) if r else .34, minf(1, d * (18 if r else 2.5))) * (1.0 + .05 * sin(t * 126) * float(beat) * float(not w.steady)); blackout = maxf(0, blackout - d)
-	var al := smoothstep(-2.0, 12.0, life); var quiet := 1.0 - clampf((life + 3) / 12.0, 0, 1); var dead: bool = w.power != "on"; var end := (.62 + .38 * quiet) * (1.0 + .05 * sin(t * 2.3) * sin(t * .83)) * (.03 if blackout > 0 else 1.0)
+	var al := smoothstep(-2.0, 12.0, life); var quiet := 1.0 - clampf((life + 3) / 12.0, 0, 1); var dead: bool = w.power != "on"; var end := (.42 + .58 * quiet) * (1.0 + .05 * sin(t * 2.3) * sin(t * .83)) * (.03 if blackout > 0 else 1.0)
 	var S := RenderingServer
 	S.global_shader_parameter_set("hl_a", Vector4(lit[0], lit[1], lit[2], lit[3])); S.global_shader_parameter_set("hl_b", Vector4(lit[4], lit[5], lit[6], lit[7])); S.global_shader_parameter_set("hl_c", Vector4(lit[8], lit[9], lit[10], bulb))
 	S.global_shader_parameter_set("hl_f", Vector4(1.28, life, eaten.x, eaten.y - 1.0))
-	S.global_shader_parameter_set("hl_k", Vector4(end, (.15 + .85 * quiet), expo * lerpf(1.9, 1.62, al), 1.0 / base)); S.global_shader_parameter_set("hl_m", Vector4(amb, mist, 1.0 if L10n.lang == "en" else 0.0, al))
-	cold.light_energy = end * 1.6; cold.visible = here > 0 or visible; amber.light_energy = bulb * 1.1; amber.visible = visible
+	S.global_shader_parameter_set("hl_k", Vector4(end, (.15 + .85 * quiet), expo * lerpf(1.72, 1.62, al), 1.0 / base)); S.global_shader_parameter_set("hl_m", Vector4(amb, mist, 1.0 if L10n.lang == "en" else 0.0, al))
+	dust.emitting = here > .5; dust.visible = here > .5; dust.position = Vector3(player.x, 1.35, MID); (dust.material_override as StandardMaterial3D).albedo_color = Color(.30, .38, .38).lerp(Color(.55, .36, .18), al) * (.55 + .45 * end)
+	halo.material_override.albedo_color = Color(1, .36, .09) * bulb * .8; halo.visible = visible; ph.led.albedo_color = Color(1, .46, .13) * (.35 + bulb * 1.3); cold.light_energy = end * 1.6; cold.visible = here > 0 or visible; amber.light_energy = bulb * 1.1; amber.visible = visible
 	# ό,τι κινείται μαζί με το φως
 	var near := func(x: float) -> float: return smoothstep(1.9, -1.9, absf(x - 15.6) - life)
 	var cl: float = near.call(chair.position.x); fall = move_toward(fall, 0.0 if cl > .6 else 1.0, d / (.55 if cl > .6 else .42)); var fk := 1.0 - pow(1.0 - fall, 2.0) if cl > .6 else pow(fall, 2.1)
@@ -263,5 +346,5 @@ func step(d: float, player: Vector3, on: Array, it: Variant) -> void:
 	for q in tilted: var k: float = 1.0 - smoothstep(0, 1, near.call(q[3])); q[0].transform = Transform3D(Basis(), Vector3(q[3], 2.83, MID + q[2])) * Transform3D(Basis(Vector3.RIGHT, q[1] * k), Vector3.ZERO) * Transform3D(Basis(), Vector3(0, 0, -q[2]))
 var expo := 1.0
 var base := 1.25                 # η έκθεση του Environment, για να βγαίνει ίδιο χρώμα σε κάθε οθόνη
-var amb := .010
-var mist := .085
+var amb := .015
+var mist := .044
