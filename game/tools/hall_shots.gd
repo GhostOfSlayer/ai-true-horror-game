@@ -24,7 +24,12 @@ func run() -> void:
 	if "pc" in only: g.hud.big_screen = true; g.hud._desk(true); g.opt.gfx = 2
 	g.apply_opt()
 	for i in 5: g.step(.05)
-	if only.any(func(q): return not "=" in q and not q in ["pc", "small"]) == false or "title" in only: await shot("title")
+	if only.any(func(q): return not "=" in q and not q in ["pc", "small"]) == false or "title" in only:
+		for q in [["title", 5.2], ["title_ring", 9.05], ["title_alive", 11.5], ["title_it", 14.3], ["title_menu", 5.2]]:
+			if "film" in g and g.film: g.film.t = 0.0; for i in 50: g.step(.05); g.film.t = q[1]; g.step(.01)
+			if q[0] == "title_menu": g.hud.screen = "settings"; g.hud.queue_redraw()
+			await shot(q[0])
+		g.hud.screen = "title"
 	var dark := func(): for L in g.world.lamps: if L.pos.z > 13 * Plan.C: L.dead = .8
 	await go("f_dark", 17.48 / Plan.C, 14 - .21 / Plan.C, PI / 2 - .237, -.018, dark)
 	await go("f_lamps", 17.48 / Plan.C, 14 - .21 / Plan.C, PI / 2 - .237, -.018)
@@ -36,4 +41,11 @@ func run() -> void:
 	var it := func(x: float): g.sub.place(Vector3(x, 0, 14 * Plan.C), "script", PI / 2)
 	await go("f_sub", 17.48 / Plan.C, 14 - .21 / Plan.C, PI / 2 - .237, -.018, func(): dark.call(); it.call(11.6))
 	await go("sub", 9, 14, PI / 2, 0, func(): it.call(17.5); g.has_torch = true)
+	# η σκηνή με το κουδούνι όπως παίζεται: ο παίκτης περπατά προς τα δυτικά
+	if "story" in only:
+		g.reset(); g.g = g.fresh(); g.hud.screen = "play"; g.state = "play"; g.hud.show_stick = false; g.pos = Vector3(9.0 * Plan.C, 0, 14 * Plan.C); g.yaw = PI / 2 - .06; g.pitch = -.02; g.has_torch = true; g.cam.fov = 70; g.story = load("res://scripts/story.gd").new(); g.story.m = g; g.add_child(g.story); g.story.set_process(false); g.story._corridor()
+		for i in 170:
+			if g.pos.x > 6.9 * Plan.C: g.pos.x -= 1.5 * .066
+			g.step(.066)
+			if i % 9 == 0: g.blink = -1; await shot("story%03d" % i)
 	quit()

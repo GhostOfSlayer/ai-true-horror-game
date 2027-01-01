@@ -18,6 +18,8 @@ var torch: SpotLight3D
 var face: OmniLight3D
 var fill: OmniLight3D
 var fx: ShaderMaterial
+var film: TitleFilm
+var fx_rect: ColorRect
 var env: Environment
 var people: Array = []
 var uses: Array = []
@@ -74,7 +76,7 @@ func _ready() -> void:
 	var cl := CanvasLayer.new(); add_child(cl); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
 	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nuniform float edge = .8;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .30 + ln * .22) * (1.0 - v), v * edge + .04 + fear * .04 + ln * .28); }"
-	fx = ShaderMaterial.new(); fx.shader = sh; r.material = fx; cl.add_child(r); hud = Hud.new(); hud.m = self; cl.add_child(hud); hud.pressed.connect(_pressed)
+	fx = ShaderMaterial.new(); fx.shader = sh; r.material = fx; film = TitleFilm.new(); film.m = self; cl.add_child(film); film.rang.connect(func(): sfx.play("ring_far", .30)); cl.add_child(r); fx_rect = r; hud = Hud.new(); hud.m = self; cl.add_child(hud); hud.pressed.connect(_pressed)
 	sub.stepped.connect(func(): sfx.at("step", sub.position, 1.5 if sub.speed > 2 else 1.0, 1.0, not plan.sees(sub.position, pos)))
 	sub.heard.connect(func(): sfx.at("listen", sub.position + Vector3(0, 2.4, 0), 2.0, .8); if noise_matters and hud.objective != "": hud.hint = "Σε άκουσε. Σταμάτα."; story.clear_hint(2.6))
 	sub.caught.connect(caught); world.went_out.connect(func(p: Vector3): if state == "play": sfx.at("off", p + Vector3(0, 2.5, 0), 1.7, randf_range(.75, 1.0), not plan.sees(p, pos)))
@@ -370,7 +372,7 @@ func _keep_smooth(d: float) -> void:
 	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .1; slow = 0.0
 
 func step(d: float) -> void:
-	t += d; sfx.step(d); mic.step(d); sfx.freeze(state == "play" and hud.screen in MENUS)
+	film.show_it(state == "title"); film.step(d); fx_rect.visible = state != "title"; get_viewport().disable_3d = state == "title"; t += d; sfx.step(d); mic.step(d); sfx.freeze(state == "play" and hud.screen in MENUS)
 	if state == "play" and hud.screen in MENUS: return
 	if state == "play" and hud.screen != "file": 
 		_control(d); ring_cd = maxf(0, ring_cd - d); story.step(d)
@@ -515,7 +517,7 @@ func _ambient(d: float) -> void:
 		var to: Vector3 = p.position - pos; if to.length() < 2.6 and fw.dot(to.normalized()) > .75: free = minf(free, lerpf(1.25, 2.9, smoothstep(.7, 2.6, to.length())))
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if opt.flash and fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
-	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - .35 * world.hall.here) * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
+	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - world.hall.here * lerpf(.58, .9, world.hall.alive)) * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
 	fill.light_energy = lerpf(.55, .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
 	var here := plan.room(pos)
 	for a in [["water", "W", Vector2(4, 12), 1.5], ["washer", "L", Vector2(2, 1), 1.0], ["generator", "G", Vector2(14, 8), 1.2]]:

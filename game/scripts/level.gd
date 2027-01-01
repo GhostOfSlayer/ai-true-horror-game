@@ -108,6 +108,7 @@ func _ready() -> void:
 		var hall: bool = su[1][0] is float and int(su[1][1]) == 4; var vx: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		for i in range(0, ix.size(), 3): 
 			if hall and su[0] in ["glow", "metal"] and _old_lamp(vx[ix[i]]): continue      # οι λάμπες εδώ είναι του Hall
+			if hall and not su[0] in ["plaster", "paint", "floor", "ceil"] and _old_rail(vx[ix[i]]) and _old_rail(vx[ix[i + 1]]) and _old_rail(vx[ix[i + 2]]): continue
 			(a if uv2[ix[i]].x >= 0.0 else c).append_array([ix[i], ix[i + 1], ix[i + 2]])
 		var room: bool = su[1][0] is String; var k: String = str(su[1][0]) + "|0" if room else "%d|%d" % [su[1][0], su[1][1]]
 		if not nodes.has(k): var n := Node3D.new(); add_child(n); nodes[k] = n; chunks[k] = {"node": n, "room": su[1][0] if room else ""}
@@ -117,6 +118,8 @@ func _ready() -> void:
 			var mi := Kit.inst(me, made[mk], nodes[k]); mi.layers = LAYER * (2 if room else 1); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q[1] in ["metal-", "plaster-", "paint-", "plaster", "paint", "wood-", "cloth-", "card-", "tile", "cwall"] or q[1].begins_with("p_") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 static func _old_lamp(p: Vector3) -> bool: return p.y > 2.70 and absf(p.z - 36.4) < .30 and Hall.LX.any(func(x): return absf(p.x - x) < .80)
+## Η μπάρα του τοίχου περνούσε πάνω από την τζαμόπορτα.
+static func _old_rail(p: Vector3) -> bool: return p.x < 1.62 and absf(p.z - 36.4) < 1.25 and p.y > .70 and p.y < 1.25
 
 func _mat(n: String, hall := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); var sh := Shader.new(); var d: Array = ["PLAIN SPEC", n.trim_suffix("-").substr(2), 1.0, 1.0] if n.begins_with("p_") else MATS.get(n, [])

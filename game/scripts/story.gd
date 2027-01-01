@@ -291,7 +291,7 @@ func _prove(p: Person, bad: String, good: String) -> void:
 ## Μικρά πράγματα στον πρώτο διάδρομο.
 func _corridor() -> void:
 	await until(func(): return m.plan.room(m.pos) == "." and m.pos.x < 9.2 * C); lamps(P(12, 14), 2.0, 1.0); m.sfx.at("off", P(12, 14) + Vector3(0, 2.5, 0), 1.8)
-	var ph: Dictionary = m.world.phones[4]; await until(func(): return far(ph.pos) < 2.7); ph.handset.position.y = 1.02; ph.handset.position.z = .2; m.sfx.at("pick", ph.pos, 1.2); await wait(.5); m.sfx.say("it", L10n.t(Data.P[m.g.p]), m.opt.voice, ph.pos, .8); did("phrase", "wall")
+	var ph: Dictionary = m.world.phones[4]; await _alive(ph); await until(func(): return far(ph.pos) < 2.7); ph.handset.position.y = 1.02; ph.handset.position.z = .2; m.sfx.at("pick", ph.pos, 1.2); await wait(.5); m.sfx.say("it", L10n.t(Data.P[m.g.p]), m.opt.voice, ph.pos, .8); did("phrase", "wall")
 	m.hud.speaker = "ΤΟ ΤΗΛΕΦΩΝΟ ΤΟΥ ΤΟΙΧΟΥ"; m.hud.line = Data.P[m.g.p]; m.hud.line_t = 0; await wait(3.4); m.hud.line = ""; m.hud.speaker = ""
 	# το καλώδιο που γλιστράει γύρω από τη γωνία
 	m.sub.place(P(1, 8.2), "script", PI); m.sub.body.visible = false; m.sub.trail.clear()
@@ -300,6 +300,13 @@ func _corridor() -> void:
 	if not knows("dest"): gate("west", false); m.buzz(120)
 	await wait(1.5); m.sub.hide_away(); m.sub.body.visible = true
 	if lied("dest"): did("dest", "archive"); for i in 3: m.sfx.at("bang", P(4, 9), 1.6, .9, true); await wait(1.1)
+
+## Όσο χτυπάει το 40, ο διάδρομος γίνεται όπως ήταν και κάποιος έρχεται από το βάθος. Σωπαίνει, το φως φεύγει, και στη θέση του στέκεται εκείνο.
+func _alive(ph: Dictionary) -> void:
+	await until(func(): return far(ph.pos) < 7.2); m.world.ring(4, 30.0); m.ring_next = 0.0; var who: Person = m.add_person("manos", false, P(2.5, 14), PI / 2); who.act_in = 99.0; who.pace = .95; who.dest = P(4.4, 14)
+	var e := now + 4.6; await until(func(): return far(ph.pos) < 3.3, 6.0); await wait(maxf(.6, minf(1.2, e - now))); m.world.phones[4].ringing = 0.0; m.sfx.play("off", .9, .7)
+	await until(func(): return m.world.hall.life < who.position.distance_to(ph.pos) - .4, 2.5); var at := who.position * Vector3(1, 0, 0) + P(0, 14) * Vector3(0, 0, 1); m.drop(who)
+	m.sub.place(at, "script", PI / 2); m.buzz(60); await wait(.75); m.world.hall.blackout = .28; m.sfx.at("off", at + Vector3(0, 2.5, 0), 2.0, .8); await wait(.12); m.sub.hide_away(); await wait(.5)
 
 func _steps(p: Person) -> void:
 	await until(func(): return m.pos.x > 3.2 * C and m.pos.z > 13.4 * C); await talk("m10", p); await until(func(): return m.pos.x > 5.6 * C); await talk("m11", p)
