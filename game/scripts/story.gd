@@ -137,7 +137,7 @@ func _at_door(r: String, secs: float) -> void:
 		else: loud = maxf(0.0, loud - dt * .3)
 		if loud > .45 + .25 * m.help():
 			m.sub.heard.emit(); m.sub.rear = 0.0; m.sub.bend_to = 0; m.sub.speed = 3.4; m.sub.mode = "final"
-			while true: m.sub.way = [m.pos] if m.plan.room(m.sub.position) == m.plan.room(m.pos) else [th, m.pos]; await tick
+			while true: _after(true, 3.4); await tick
 		await tick
 	m.sub.bend_to = 0
 
@@ -182,7 +182,14 @@ func follow(p: Person) -> void: friend = p; p.follow = true
 func lift_up(p: Person, before: String, after: String) -> void:
 	obj("Φέρε %s στο ασανσέρ." % target_text, P(9, 14))
 	await until(func(): return far(P(9, 14)) < 2.6)
-	dismiss(); p.follow = false; p.dest = P(9, 14.12) + Vector3(-.55, 0, 0); await until(func(): return p.dest == null, 5); await talk(before, p)
+	dismiss(); p.follow = false
+	# αν έμεινε πίσω από γωνία, έρχεται από τον διάδρομο και όχι ευθεία μέσα από τοίχους
+	var spot := P(9, 14.12) + Vector3(-.55, 0, 0); var pts := []
+	if not m.plan.sees(p.position, spot):
+		var road: PackedVector2Array = m.plan.path(Plan.cell(p.position), Vector2i(9, 14))
+		for i in range(1, road.size()): pts.append(Vector3(road[i].x * C, 0, road[i].y * C))
+	pts.append(spot); var secs := 5.0 + 2.0 * (pts.size() - 1); p.dest = pts.pop_front(); p.route = pts
+	await until(func(): return p.dest == null, secs); p.route = []; await talk(before, p)
 	var plate_p := P(9.41, 14.45); obj("Βάλε το χέρι σου στην πλάκα δίπλα στην πόρτα.", plate_p); await done(m.use(plate_p, "ΒΑΛΕ ΤΟ ΧΕΡΙ ΣΟΥ", 1.5, 1.6, 1.3))
 	m.world.plate.albedo_color = Color(.2, .8, .3); m.sfx.play("relay", 1.0, .6); m.world.set_door("E", true); m.sfx.at("lift", P(9, 15) + Vector3(0, 1.5, 0), 1.2); obj(""); await wait(1.6)
 	p.dest = P(9, 15.05); await until(func(): return p.dest == null, 5); p.face_player = true; await talk(after, p)
@@ -336,9 +343,10 @@ func ch_key() -> void:
 	if not told: await _key_quiet(); return
 	# του είπε η γιατρός πού είναι το κλειδί, και μπαίνει μέσα
 	did("key", "ward"); obj(""); await wait(.9); m.world.room_lamps.I.on = 0.0; m.sfx.play("off", 1.0); lamps(P(9, 7), 5.0, 1.0); m.sub.auto_roam = false; m.sub.place(P(9, 4.3), "script", 0); m.sub.go(P(9, 7), 1.7, "script"); m.noise_matters = true
-	await wait(1.6); hint("Μην κουνηθείς. Ακούει."); await until(func(): return m.sub.way.is_empty(), 9); m.sub.way = [P(9.95, 7), m.pos + (P(9.95, 7) - m.pos).normalized() * 1.0]; m.sub.speed = 1.25
+	await wait(1.6); hint("Μην κουνηθείς. Ακούει."); await until(func(): return m.sub.way.is_empty(), 9); m.sub.way = [P(9.95, 7)]; m.sub.speed = 1.25
+	if at("I"): m.sub.way.append(m.pos + (P(9.95, 7) - m.pos).normalized() * 1.0)      # αν έχεις ήδη βγει, μένει στην πόρτα, δεν κόβει μέσα από τοίχο
 	var out: Vector3 = P(9.95, 7); await until(func(): return m.sub.way.is_empty() or (m.sub.position - m.pos).length() < 1.25, 9)
-	if (m.sub.position - m.pos).length() > 1.7: m.sub.position = m.pos + (m.sub.position - m.pos).normalized() * 1.5
+	if at("I") and (m.sub.position - m.pos).length() > 1.7: m.sub.position = m.pos + (m.sub.position - m.pos).normalized() * 1.5
 	m.sub.mode = "listen"; m.sub.wait = 8.5; m.sub.way.clear(); m.sfx.at("listen", m.pos + Vector3(0, 2, 0), 1.6); await wait(2.4); murmur(m.sub.position + Vector3(0, 1.8, 0), "coffee"); await wait(2.1)
 	# το φορητό χτυπάει δίπλα στο αυτί του
 	hint("Σίγασέ το!"); var u: Dictionary = m.use(null, "ΣΙΓΑΣΕ ΤΟ"); m.sfx.play("buzz", .7); m.buzz(500); await until(func(): return u.done, 3.4 + m.help())
@@ -795,6 +803,8 @@ func _after(enter: bool, sp: float) -> void:
 	if m.plan.room(m.pos) == "." and m.plan.room(m.sub.position) == ".": m.sub.go(m.pos, sp, "final"); return
 	var way := []; var cells: PackedVector2Array = m.plan.path(Plan.cell(m.sub.position), Plan.cell(m.pos))
 	for i in range(1, cells.size() - 1): way.append(Vector3(cells[i].x * C, 0, cells[i].y * C))
+	var n := cells.size()      # αν το τελευταίο βήμα περνάει πόρτα, πρώτα στο άνοιγμα και μετά σε σένα, όχι λοξά μέσα από την κάσα
+	if n > 1 and m.plan.edge(Vector2i(cells[n - 2]), Vector2i(cells[n - 1])) != "": way.append(Vector3(cells[n - 1].x * C, 0, cells[n - 1].y * C))
 	way.append(Vector3(m.pos.x, 0, m.pos.z)); m.sub.mode = "final"; m.sub.speed = sp; m.sub.target = m.pos; m.sub.way = way
 
 func _bang(p: Vector3, end: float) -> void:
