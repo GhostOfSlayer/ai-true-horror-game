@@ -81,7 +81,8 @@ const SURF := "
 		nz = texture(hl_wall, vec2(hp.z + hp.y * .7, hp.y + hp.x) * .31).a; a0 *= .8; a1 *= vec3(1.0, .9, .82);
   #if defined(TINTED)
 		// σωλήνες: πράσινοι και κόκκινοι όσο ζουν, σκουριά μετά
-		float gp = step(hp.y, 2.60) * step(.9, abs(hp.x)); vec3 pc = mix(vec3(.035, .085, .055), vec3(.20, .022, .016), hp.x < 0.0 ? 1.0 - gp : gp); a1 = mix(a1, pc, step(2.2, hp.y) * step(.8, abs(hp.x))); { float rl = step(.84, hp.y) * step(hp.y, 1.06) + step(1.10, hp.y) * step(hp.y, 1.26); a1 = vec3(.20, .022, .016) * (.8 + .4 * nz); a1 = mix(a1, vec3(.21, .10, .045) * (.75 + .4 * nz), rl); a0 = mix(a0, vec3(.06, .042, .028) * (.5 + nz), rl); } a0 = mix(a0, mix(vec3(.045, .030, .020), pc * .55, smoothstep(.45, .7, nz)), step(2.2, hp.y) * .8); sp = .45; r1 = .38; r0 = max(r0, .45);
+		float gp = step(hp.y, 2.60) * step(.9, abs(hp.x)); vec3 pc = mix(vec3(.035, .085, .055), vec3(.20, .022, .016), hp.x < 0.0 ? 1.0 - gp : gp); a1 = mix(a1, pc, step(2.2, hp.y) * step(.8, abs(hp.x))); { float rl = step(.84, hp.y) * step(hp.y, 1.06) + step(1.10, hp.y) * step(hp.y, 1.26); a1 = vec3(.20, .022, .016) * (.8 + .4 * nz); a1 = mix(a1, vec3(.21, .10, .045) * (.75 + .4 * nz), rl); a0 = mix(a0, vec3(.06, .042, .028) * (.5 + nz), rl); } { float bz = min(min(min(abs(hp.z - 11.33), abs(hp.z - 14.83)), min(abs(hp.z - 4.23), abs(hp.z + 4.27))), min(min(abs(hp.z + 7.07), abs(hp.z + 8.77)), min(abs(hp.z + 13.77), abs(hp.z + 17.27)))); a1 = mix(a1, vec3(.40, .33, .22) * (.86 + .2 * nz), step(bz, .10) * step(abs(hp.y - 1.60), .13)); }      // τα κουτιά των καλωδίων μένουν κρεμ, όχι κόκκινα
+		a0 = mix(a0, mix(vec3(.045, .030, .020), pc * .55, smoothstep(.45, .7, nz)), step(2.2, hp.y) * .8); sp = .45; r1 = .38; r0 = max(r0, .45);
   #elif defined(SPEC)
 		a1 = mix(a0 * 1.3, vec3(.20, .095, .042) * (.7 + .5 * nz), step(.66, hp.y)); a0 = mix(a0, vec3(.05, .034, .022), .5) * (.5 + nz); sp = .6; r1 = .34;
   #endif
