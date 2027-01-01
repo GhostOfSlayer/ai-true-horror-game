@@ -189,7 +189,7 @@ func step(d: float, player: Vector3, moving: float, still_for: float) -> void:
 				wait -= d; bend_to = .45
 				if wait <= 0: bend_to = 0; roam(player)
 	var keep := 1.75 if mode == "listen" else .8
-	if dist < keep and mode != "script" and dist > .01: position -= to / dist * minf(keep - dist, d * 2.5 if mode == "listen" else 9.0)
+	if dist < keep and mode != "script" and dist > .01: position = plan.collide(position - to / dist * minf(keep - dist, d * 2.5 if mode == "listen" else 9.0), .3)      # ποτέ πίσω μέσα από τοίχο
 	elif mode == "script" and v > 0 and dist < .95 and dist > .01:      # σε προσπερνάει από το πλάι, ποτέ από μέσα σου
 		var n := to / dist; var side := Vector3(n.z, 0, -n.x); if not way.is_empty() and side.dot(way[0] - position) < 0: side = -side
 		position = plan.collide(player - n * .95 + side * speed * d, .3)
@@ -208,7 +208,10 @@ func _walk(d: float) -> float:
 	var speed := self.speed * (1.0 - help * .09) if mode in ["hunt", "final"] else self.speed
 	var to: Vector3 = way[0] - position; to.y = 0; var l := to.length()
 	if l < .12 or (way.size() > 1 and l < .5): way.pop_front(); return speed
-	position += to / l * minf(speed * d, l); _face(to, d); stride += speed * d
+	var step_to := position + to / l * minf(speed * d, l)
+	var a := Plan.cell(position); var b := Plan.cell(step_to)
+	if mode in ["roam", "hunt", "ring"] and a != b and Plan.GATES.has(plan.edge(a, b)) and plan.blocked(a, b): way.clear(); return 0.0      # ρολό έκλεισε στον δρόμο του
+	position = step_to; _face(to, d); stride += speed * d
 	if stride > 1.05: stride = 0; stepped.emit()
 	if trail.is_empty() or (trail[0] - _tail()).length() > GAP:
 		trail.insert(0, _tail()); if trail.size() > TRAIL: trail.resize(TRAIL)

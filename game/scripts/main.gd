@@ -330,7 +330,7 @@ func use(p: Variant, label: String, hold := 0.0, r := 1.55, look_y := 1.2) -> Di
 
 func add_person(k: String, copy: bool, p: Vector3, yaw_v := 0.0, cord := false) -> Person:
 	var S: Array = {"manos": ["Λ. ΜΑΝΟΣ", "ΣΥΝΤΗΡΗΣΗ"], "sarri": ["Ι. ΣΑΡΡΗ", "ΙΑΤΡΟΣ"], "vergou": ["Ν. ΒΕΡΓΟΥ", "ΒΟΗΘΟΣ"], "maria": ["Χ. ΔΟΥΚΑ", "ΑΣΦΑΛΕΙΑ"]}[k]
-	var q := Person.make(k, S[0], S[1], copy, cord); add_child(q); q.position = p; q.rotation.y = yaw_v; people.append(q)
+	var q := Person.make(k, S[0], S[1], copy, cord); q.plan = plan; add_child(q); q.position = p; q.rotation.y = yaw_v; people.append(q)
 	q.stepped.connect(func(): sfx.at("foot2", q.position, .7, randf_range(.9, 1.1))); return q
 
 func drop(q: Person) -> void: people.erase(q); q.queue_free()

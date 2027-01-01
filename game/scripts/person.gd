@@ -34,6 +34,7 @@ var blocked := 0.0        # πόση ώρα του κλείνεις τον δρ�
 var dazzled := 0.0        # πόση ώρα συνολικά τον τυφλώνεις
 var quiet := false          # στο φινάλε: κρατά την ανάσα, χωρίς κάρτα, κανένα σημάδι
 var follow := false
+var plan: Plan             # για να μην περνά από τοίχους όσο σε ακολουθεί
 var dest: Variant = null   # πάει ευθεία εκεί
 var route: Array = []         # και μετά από εκεί, σημείο σημείο
 var pace := 1.35              # πόσο γρήγορα πάει στο dest
@@ -280,13 +281,17 @@ func step(d: float, player: Vector3, trail: Array, lit: bool) -> void:
 		if to.length() > 12: position = goal
 		if to.length() > .1:
 			# ακολουθεί τα ίχνη σου, ποτέ μέσα από τοίχους
-			var best := 6; var bd := 1e9
+			var best := -1; var bd := 1e9
 			for i in range(6, trail.size()):
 				var q: float = (trail[i] - position).length()
-				if q < bd: bd = q; best = i
-			var next: Vector3 = trail[maxi(6, best - 1)]; var tn := next - position; tn.y = 0
+				if q < bd and plan.sees(position, trail[i]): bd = q; best = i      # μόνο ίχνη που δεν έχουν τοίχο ανάμεσα
+			var next: Vector3 = trail[maxi(6, best - 1)] if best >= 0 else goal
+			if best < 0:      # κανένα ίχνος σε ευθεία: από τα κελιά του ορόφου
+				var road := plan.path(Plan.cell(position), Plan.cell(goal))
+				if road.size() > 1: next = Vector3(road[1].x * Plan.C, 0, road[1].y * Plan.C)
+			var tn := next - position; tn.y = 0
 			v = clampf(to.length() * 2.2, .6, 3.0); v = minf(v, go_v + d * 7.0)
-			if tn.length() > .01: position += tn.normalized() * minf(v * d, tn.length()); rotation.y = lerp_angle(rotation.y, atan2(tn.x, tn.z), minf(1, d * 7))
+			if tn.length() > .01: position = plan.collide(position + tn.normalized() * minf(v * d, tn.length()), .2); rotation.y = lerp_angle(rotation.y, atan2(tn.x, tn.z), minf(1, d * 7))
 	if dest != null:
 		var to: Vector3 = dest - position; to.y = 0
 		if to.length() < .06: dest = route.pop_front()
