@@ -98,7 +98,7 @@ func merge_opt(o: Dictionary) -> void:
 func apply_opt() -> void:
 	L10n.lang = "en" if opt.lang == "en" else "el"
 	var hand := not hud.big_screen      # οθόνη στο χέρι, συχνά με φως στο δωμάτιο: πιο ανοιχτές σκιές, λιγότερο μαύρο στις άκρες
-	env.tonemap_exposure = (1.5 if hand else 1.25) * BRIGHT[opt.bright - 1].x; env.ambient_light_energy = (.22 if hand else .10) * BRIGHT[opt.bright - 1].y; fx.set_shader_parameter("edge", .55 if hand else .80)
+	env.tonemap_exposure = (1.5 if hand else 1.25) * BRIGHT[opt.bright - 1].x; env.ambient_light_energy = (.22 if hand else .10) * BRIGHT[opt.bright - 1].y; edge = .55 if hand else .80; world.hall.base = 1.5 if hand else 1.25; world.hall.expo = 1.12 if hand else 1.0
 	_graphics()
 	AudioServer.set_bus_volume_db(0, linear_to_db(opt.vol / 8.0)); AudioServer.set_bus_mute(0, opt.vol == 0)
 	for q in [["Voice", opt.vvol], ["Fx", opt.fvol], ["Amb", opt.avol]]: var b := AudioServer.get_bus_index(q[0]); AudioServer.set_bus_volume_db(b, linear_to_db(q[1] / 8.0)); AudioServer.set_bus_mute(b, q[1] == 0)
@@ -343,6 +343,7 @@ func _process(d: float) -> void:
 
 const BRIGHT := [Vector2(.7, .5), Vector2(.85, .75), Vector2(1, 1), Vector2(1.35, 3.5), Vector2(1.75, 7)]      # έκθεση, φως στις σκιές
 var rich := false
+var edge := .8             # πόσο σκοτεινές είναι οι άκρες της οθόνης
 var gfx := -1            # ποια ρύθμιση γραφικών ισχύει τώρα
 var slow := 0.0
 
@@ -379,7 +380,7 @@ func step(d: float) -> void:
 	for p in people:
 		var ds: float = (sub.position - p.position).length() if sub.mode != "off" and sub.body.visible and plan.sees(sub.position, p.position) else 99.0
 		p.scared = clampf((11.0 - ds) / 7.0, 0, 1); p.step(d, pos, trail, has_torch and torch.visible and aim(p.mask_pos()) < .3 and (p.position - pos).length() < 6); _make_way(p, d)
-	_ambient(d); world.it = sub if state != "title" else null; world.step(d, pos); wings.step(d); sub.rim.set_shader_parameter("dir", world.back[1]); sub.rim.set_shader_parameter("col", _rim())
+	_ambient(d); fx.set_shader_parameter("edge", lerpf(edge, .22, world.hall.here)); world.it = sub if state != "title" else null; world.step(d, pos); wings.step(d); sub.rim.set_shader_parameter("dir", world.back[1]); sub.rim.set_shader_parameter("col", _rim())
 	cam.position = Vector3(pos.x, EYE + sin(bob * 2) * .03, pos.z); cam.rotation = Vector3(pitch, yaw, sin(bob) * .006 + (roll if state == "caught" else 0.0))
 
 ## Περίγραμμα του τέρατος: δυνατό από μακριά, σχεδόν τίποτα από κοντά όπου το βλέπει ο φακός.

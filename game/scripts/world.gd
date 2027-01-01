@@ -25,6 +25,7 @@ var power := "on"              # on, off, red
 var t := 0.0
 var eye := Vector3.ZERO
 var level: Level
+var hall: Hall
 const MARK := {"vN": Color(.10, 1.0, .32), "vE": Color(.35, .70, 1.0), "vW": Color(1.0, .52, .16), "vS": Color(1.0, .10, .05)}
 const ROOM := {"K": 3.2, "L": 2.6, "D": 3.4, "A": 2.6, "I": 2.7, "G": 2.8, "W": 1.5, "E": .8}      # ένταση του ψημένου φωτός ανά δωμάτιο
 const LAYER := {".": 1, "L": 2, "D": 4, "A": 8, "I": 16, "G": 32, "W": 64, "K": 128, "E": 256}
@@ -32,7 +33,7 @@ const LAYER := {".": 1, "L": 2, "D": 4, "A": 8, "I": 16, "G": 32, "W": 64, "K": 
 func _init(p: Plan) -> void: plan = p
 
 func _ready() -> void:
-	level = Level.new(); add_child(level); plan.solids.append_array(level.solids); _doors(); _gates(); _phones(); _lamps(); _signs()
+	level = Level.new(); add_child(level); plan.solids.append_array(level.solids); _doors(); _gates(); _phones(); _lamps(); _signs(); hall = Hall.new(); add_child(hall); hall.build(self)
 	for r in Plan.ROOMS: 
 		rooms[r] = Node3D.new(); add_child(rooms[r])
 	_office(); _pumps(); _laundry(); _infirmary(); _dorms(); _archive(); _generator(); _lift()
@@ -145,8 +146,8 @@ func _signs() -> void:
 		Level.thing("sign", n)
 		var l := Kit.text(s[2], Vector3(0, 0, .038), 0, 62, Color(1.0, .90, .68), n, false); l.font_size = 66
 		_layer(n, 1)
-	var no := Kit.text("ΜΗ ΣΗΚΩΝΕΤΕ\nΤΟ ΤΗΛΕΦΩΝΟ", Plan.pos(Vector2i(6, 14)) + Vector3(-.75, 1.75, C / 2 - .02), PI, 74, Color("6b1510"), self); no.layers = 1
-	no = Kit.text("ΜΗΝ ΚΟΥΝΗΘΕΙΣ\nΟΤΑΝ ΑΚΟΥΕΙ", Plan.pos(Vector2i(9, 6)) + Vector3(C / 2 - .02, 1.75, 0), -PI / 2, 74, Color("6b1510"), self); no.layers = 1
+	# το «ΜΗ ΣΗΚΩΝΕΤΕ ΤΟ ΤΗΛΕΦΩΝΟ» δίπλα στο 40 είναι βαμμένο στον τοίχο (Hall)
+	var no := Kit.text("ΜΗΝ ΚΟΥΝΗΘΕΙΣ\nΟΤΑΝ ΑΚΟΥΕΙ", Plan.pos(Vector2i(9, 6)) + Vector3(C / 2 - .02, 1.75, 0), -PI / 2, 74, Color("6b1510"), self); no.layers = 1
 
 # ---------------------------------------------------------------- δωμάτια
 func solid(c: Vector3, sx: float, sz: float) -> void: plan.solids.append(Rect2(c.x - sx / 2, c.z - sz / 2, sx, sz))
@@ -239,6 +240,7 @@ func step(d: float, player: Vector3) -> void:
 	var on_it: bool = it != null and it.mode != "off" and it.body.visible and power == "on"; var ic: Vector3 = it.position + Vector3(sin(it.rotation.y), 0, cos(it.rotation.y)) * 2.5 if on_it else Vector3(0, 0, -99); var to_it: Vector3 = it.position - player if on_it else Vector3.ONE; to_it.y = 0
 	var bk := Color.BLACK; var bd := Vector3.UP * .4; var bs := 0.0
 	t += d; eye = player; var here := plan.room(player)
+	var south := []
 	for i in lamps.size():
 		var L: Dictionary = lamps[i]; var near = (L.pos - player).length_squared() < 330.0
 		var on: float = L.base * (1.0 - L.dead)
@@ -253,6 +255,7 @@ func step(d: float, player: Vector3) -> void:
 			col = Color(1, .1, .05); on = .55 if steady else .3 + .8 * pow(maxf(0, sin(t * 4.5 + L.path * .8)), 3.0)
 		L.light.visible = near and on > .02; L.light.light_color = col; L.light.light_energy = on * (3.4 if power == "red" else 1.35)
 		level.light(i, col * on)
+		if Hall.REAL.has(i): south.append([i, on])
 		L.mat.albedo_color = Color(col.r, col.g * 1.15, col.b * 1.3) * maxf(on, .03); L.halo.albedo_color = col * on * .5; L.hnode.visible = near and on > .05
 	for r in level.keys:
 		if r[0] != "v": continue            # τα σημάδια των πτερύγων έχουν μπαταρία: μένουν και στο σκοτάδι
@@ -268,6 +271,7 @@ func step(d: float, player: Vector3) -> void:
 		for i in level.keys[r].size(): level.light(level.keys[r][i], (L.col if not (r == "K" and i == 1) else Color(1, .72, .42)) * on * ROOM[r])
 		L.light.visible = vis and on > .02; L.light.light_energy = on * 1.35; L.mat.albedo_color = L.col * maxf(on, .03); L.halo.albedo_color = L.col * on * .5; rooms[r].visible = vis
 	back = [bk, bd.normalized()]
+	hall.step(d, player, south, it.position if on_it else null)
 	level.flush(player, func(r): return here == r or doors[r].open > .02)
 	for r in doors:
 		var D: Dictionary = doors[r]

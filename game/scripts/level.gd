@@ -27,6 +27,7 @@ varying flat ivec3 id;
 varying vec3 tint;
 varying vec3 wp;
 void vertex(){ id = ivec3(CUSTOM0.rgb + .5); UNPACK wp = VERTEX; }
+//HALLLIB
 #ifdef SPEC
 float tube(vec4 l, vec3 r, vec3 n, float a){
 	vec3 ax = l.w > 1.5 ? vec3(.04, 0.0, 0.0) : l.w > .5 ? vec3(.62, 0.0, 0.0) : vec3(0.0, 0.0, .62); vec3 l0 = l.xyz - ax - wp; vec3 ld = ax * 2.0; float rl = dot(r, ld);
@@ -68,6 +69,7 @@ void fragment(){
 	vec3 v = normalize(CAMERA_POSITION_WORLD - w); vec3 rf = reflect(-v, wn); float a = max(r * r, .012); float f = .035 + .75 * pow(1.0 - clamp(dot(v, wn), 0.0, 1.0), 5.0) * (1.0 - r);
 	e += f * .075 * (L0 * smoothstep(.0, .05, lm.r) * tube(lpos[id.x], rf, wn, a) + L1 * smoothstep(.0, .05, lm.g) * tube(lpos[id.y], rf, wn, a) + L2 * smoothstep(.0, .05, lm.b) * tube(lpos[id.z], rf, wn, a));
 #endif
+//HALL
 	ALBEDO = c * mix(.35, 1.0, ao); NORMAL = vn; ROUGHNESS = clamp(r, .05, 1.0); SPECULAR = SHINE; EMISSION = e; AO = ao; AO_LIGHT_AFFECT = 0.0;
 }"
 const LIT := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; uniform float own = 1.0; varying vec3 tint; uniform vec4 lpos[40]; varying float k; void vertex(){ UNPACK float a = 0.0; float dm = 1e9; for (int i = 0; i < 3; i++) { int q = int(CUSTOM0[i] + .5); float d = distance(lpos[q].xyz, VERTEX); if (d < dm) { dm = d; a = max(lamp[q].r, max(lamp[q].g, lamp[q].b)); } } k = mix(clamp(a * .9, 0.0, 1.4), 1.0, own); } void fragment(){ ALBEDO = tint * 1.6 * k; }"
@@ -84,6 +86,7 @@ const MATS := {"floor": ["MAPPED GROUND SPEC", "floor", 1.0, 1.0], "plaster": ["
 	"wood-": ["PLAIN SPEC", "wood", .9, 1.0], "cloth-": ["PLAIN", "cloth", 1.0, 1.0], "card-": ["PLAIN", "card", 1.0, .6], "glass-": ["PLAIN SPEC", "wood", .16, .05]}
 
 func _ready() -> void:
+	Hall.globals()
 	var f := FileAccess.open("res://level/corridors.bin", FileAccess.READ); var size := f.get_32(); var b := f.get_buffer(f.get_length() - 4).decompress(size, FileAccess.COMPRESSION_BROTLI)
 	var hn := b.decode_u32(0); var h: Dictionary = JSON.parse_string(b.slice(4, 4 + hn).get_string_from_utf8()); var at := 4 + hn; var made := {}
 	cols.resize(40); poss.resize(40)
@@ -102,15 +105,20 @@ func _ready() -> void:
 		var ix := b.slice(o, o + int(su[3]) * 4).to_int32_array(); at = o + int(su[3]) * 4
 		# χαρτογραφημένες και μη επιφάνειες έχουν άλλο υλικό
 		var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]; var a := PackedInt32Array(); var c := PackedInt32Array()
-		for i in range(0, ix.size(), 3): (a if uv2[ix[i]].x >= 0.0 else c).append_array([ix[i], ix[i + 1], ix[i + 2]])
+		var hall: bool = su[1][0] is float and int(su[1][1]) == 4; var vx: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in range(0, ix.size(), 3): 
+			if hall and su[0] in ["glow", "metal"] and _old_lamp(vx[ix[i]]): continue      # οι λάμπες εδώ είναι του Hall
+			(a if uv2[ix[i]].x >= 0.0 else c).append_array([ix[i], ix[i + 1], ix[i + 2]])
 		var room: bool = su[1][0] is String; var k: String = str(su[1][0]) + "|0" if room else "%d|%d" % [su[1][0], su[1][1]]
 		if not nodes.has(k): var n := Node3D.new(); add_child(n); nodes[k] = n; chunks[k] = {"node": n, "room": su[1][0] if room else ""}
 		for q in [[a, su[0]], [c, su[0] + "-"]]:
 			if q[0].is_empty(): continue
-			var ar := arr.duplicate(); ar[Mesh.ARRAY_INDEX] = q[0]; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, fmt); if not made.has(q[1]): made[q[1]] = _mat(q[1])
-			var mi := Kit.inst(me, made[q[1]], nodes[k]); mi.layers = LAYER * (2 if room else 1); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q[1] in ["metal-", "plaster-", "paint-", "plaster", "paint", "wood-", "cloth-", "card-", "tile", "cwall"] or q[1].begins_with("p_") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var ar := arr.duplicate(); ar[Mesh.ARRAY_INDEX] = q[0]; var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, fmt); var mk: String = q[1] + ("@" if hall else ""); if not made.has(mk): made[mk] = _mat(q[1], hall)
+			var mi := Kit.inst(me, made[mk], nodes[k]); mi.layers = LAYER * (2 if room else 1); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q[1] in ["metal-", "plaster-", "paint-", "plaster", "paint", "wood-", "cloth-", "card-", "tile", "cwall"] or q[1].begins_with("p_") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func _mat(n: String) -> ShaderMaterial:
+static func _old_lamp(p: Vector3) -> bool: return p.y > 2.70 and absf(p.z - 36.4) < .30 and Hall.LX.any(func(x): return absf(p.x - x) < .80)
+
+func _mat(n: String, hall := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); var sh := Shader.new(); var d: Array = ["PLAIN SPEC", n.trim_suffix("-").substr(2), 1.0, 1.0] if n.begins_with("p_") else MATS.get(n, [])
 	if n in ["lit-", "candle-"]: sh.code = LIT.replace("UNPACK", UNPACK); m.set_shader_parameter("own", 1.0 if n == "lit-" else 0.0)
 	elif n == "panel-": sh.code = PANEL; m.set_shader_parameter("alb", Kit.pic("res://level/panel_d.webp"))
@@ -119,8 +127,10 @@ func _mat(n: String) -> ShaderMaterial:
 		var defs := ""
 		for x in d[0].split(" "): defs += "#define %s\n" % x
 		defs += "#define SHINE %s\n" % (".22" if d[1] == "paint" else ".45")
-		sh.code = CODE.replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
+		if hall and not Kit.small: defs += "#define HQ\n"
+		sh.code = (CODE.replace("//HALLLIB", Hall.lib() + Hall.DECL).replace("//HALL", Hall.SURF) if hall else CODE).replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
 	m.shader = sh; m.set_shader_parameter("lpos", poss); mats.append(m)
+	if hall and not d.is_empty(): Hall.dress(m, {"floor": "floor", "ceil": "ceil"}.get(n, "wall"))
 	if not d.is_empty():
 		m.set_shader_parameter("alb", Kit.pic("res://level/%s_d.webp" % d[1])); m.set_shader_parameter("nm", Kit.pic("res://level/%s_m.webp" % d[1])); m.set_shader_parameter("light", Kit.pic("res://level/light.webp")); m.set_shader_parameter("light_ao", Kit.pic("res://level/light_ao.webp"))
 		m.set_shader_parameter("grime", Kit.pic("res://level/grime.webp")); m.set_shader_parameter("gloss", d[2]); m.set_shader_parameter("bump", d[3])

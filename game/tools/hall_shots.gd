@@ -1,0 +1,36 @@
+extends SceneTree
+## Εικόνες του νότιου διαδρόμου: -- outdir [pc] [size=WxH] [όνομα...]
+var g: Node
+var dir := ""
+var only: Array = []
+func _init() -> void: run()
+func shot(n: String) -> void:
+	for i in 3: await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(dir + "/" + n + ".png")
+func go(n: String, x: float, y: float, yaw: float, pitch := 0.0, f := Callable()) -> void:
+	if only.any(func(q): return not "=" in q and not q in ["pc", "small"]) and not n in only: return
+	g.reset(); g.state = "view"; g.hud.screen = "play"; g.hud.show_stick = false; g.has_torch = false
+	g.pos = Vector3(x * Plan.C, 0, y * Plan.C); g.yaw = yaw; g.pitch = pitch; g.cam.fov = 70
+	if f.is_valid(): f.call()
+	for i in 14: g.step(.05); g.sub.step(.05, g.pos, 0.0, 9.0)
+	if n.begins_with("f_"): g.cam.fov = rad_to_deg(.74); g.cam.position.y = 1.5
+	g.blink = -1; g.torch.visible = g.has_torch; await shot(n)
+func run() -> void:
+	var a := OS.get_cmdline_user_args(); dir = a[0]; only = Array(a.slice(1)); var z := PackedStringArray(["1600", "720"]); for q in only: if q.begins_with("size="): z = q.substr(5).split("x")
+	for i in 3: await process_frame
+	root.size = Vector2i(int(z[0]), int(z[1])); for i in 4: await process_frame
+	g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; g.opt.stats = false; g.opt.lang = "el"
+	if "pc" in only: g.hud.big_screen = true; g.hud._desk(true); g.opt.gfx = 2
+	g.apply_opt()
+	for i in 5: g.step(.05)
+	if only.any(func(q): return not "=" in q and not q in ["pc", "small"]) == false or "title" in only: await shot("title")
+	var dark := func(): for L in g.world.lamps: if L.pos.z > 13 * Plan.C: L.dead = .8
+	await go("f_dark", 17.48 / Plan.C, 14 - .21 / Plan.C, PI / 2 - .237, -.018, dark)
+	await go("f_lamps", 17.48 / Plan.C, 14 - .21 / Plan.C, PI / 2 - .237, -.018)
+	await go("f_ring", 17.38 / Plan.C, 14 - .25 / Plan.C, PI / 2 - .245, -.018, func(): dark.call(); g.world.phones[4].ringing = 9.0; for i in 30: g.step(.05))
+	await go("f_end", 16.7 / Plan.C, 14 - .37 / Plan.C, PI / 2 - .43, .03, dark)
+	await go("ring", 9.2, 14, PI / 2, 0.0, func(): dark.call(); g.world.phones[4].ringing = 9.0; for i in 30: g.step(.05))
+	await go("walk", 10.5, 14, PI / 2); await go("film", 6.35, 14.08, PI / 2 - .2, -.02); await go("filmdark", 6.35, 14.08, PI / 2 - .2, -.02, dark); await go("filme", 5.7, 13.92, -PI / 2 - .2, -.02)
+	await go("end", 3.4, 14, PI / 2); await go("torch", 8, 14, PI / 2, -.1, func(): g.has_torch = true; dark.call()); await go("corner", 1, 13.0, PI); await go("lift", 9, 12.6, PI, -.03); await go("south", 9.4, 14, 1.0); await go("east", 7, 14, -PI / 2)
+	quit()
