@@ -36,7 +36,7 @@ float cord(vec3 q){
   vec3 A=uC1-uC0,B=uC2-2.*uC1+uC0; for(int i=0;i<3;i++){vec3 c=uC0+bt*(2.*A+bt*B)-q,d=2.*(A+bt*B);bt=sat(bt-dot(c,d)/(dot(d,d)+2.*dot(c,B)));}
   vec3 c=uC0+bt*(2.*A+bt*B),T=normalize(A+bt*B),N=normalize(cross(T,vec3(.3,.1,1.))),K=cross(T,N),d=q-c; float L=length(uC1-uC0)+length(uC2-uC1); L=.5*(L+length(uC2-uC0));
   float turns=70.,ph=atan(dot(d,K),dot(d,N))-bt*turns*2.*PI; ph-=2.*PI*floor(ph/(2.*PI)+.5); float pitch=L/turns; float r=length(d-T*dot(d,T)); float R=uCoil;
-  return (length(vec2(r-R,ph/(2.*PI)*pitch*cos(atan(pitch,6.28*R))))-.0031)*.6;
+  return max((length(vec2(r-R,ph/(2.*PI)*pitch*cos(atan(pitch,6.28*R))))-.0031)*.6,abs(dot(d,T))-.008);
 }
 vec2 phone(vec3 q,vec2 R){
   float bb=box(q-vec3(0,0,.06),vec3(.165,.235,.075)); if(bb<.06){
