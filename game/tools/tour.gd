@@ -34,6 +34,7 @@ func run() -> void:
 	await go("office", 12.2, 12.9, 0.05, -.08); await go("office2", 11.2, 11.5, -2.3, -.05); await go("pumps", 2.1, 12.5, -PI / 2 + .25); await go("laundry", 3.2, 3.4, .25); await go("laundry2", 1.6, 1.8, -1.25)
 	await go("ward", 10.2, 7.9, -PI / 2 + .55); await go("dorms", 12.4, 3.1, .45); await go("dorms2", 10.2, 2.9, -1.1); await go("archive", 4.2, 8.3, .05); await go("gen", 16.3, 7.9, PI / 2 - .45)
 	await go("lobby", 9, 12.9, PI)
+	await go("hall", 11.4, 14, W); await go("lift", 9, 15.12, 0.0, .03, func(): g.world.snap_door("E", true))
 	await go("mon_n", 9.4, 4, W, .02, func(): g.sub.place(Plan.pos(Vector2i(5, 4)), "stand", -W))
 	await go("mon_m", 8.2, 9, E, .02, func(): g.sub.place(Plan.pos(Vector2i(11, 9)), "stand", W))
 	await go("mon_e", 17, 9.2, S, .02, func(): g.sub.place(Plan.pos(Vector2i(17, 12)) + Vector3(0, 0, -.9), "stand", 0.0))

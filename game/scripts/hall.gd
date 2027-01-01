@@ -13,9 +13,10 @@ const REAL := {10: 0, 11: 2, 12: 4, 13: 5, 14: 7, 15: 9, 16: 10}      # λάμπ
 const REACH := 17.0
 
 const LIB := "
-global uniform vec4 hl_a; global uniform vec4 hl_b; global uniform vec4 hl_c; global uniform vec4 hl_f; global uniform vec4 hl_k; global uniform vec4 hl_m;
+global uniform vec4 hl_a; global uniform vec4 hl_b; global uniform vec4 hl_c; global uniform vec4 hl_f; global uniform vec4 hl_k; global uniform vec4 hl_m; global uniform vec4 hl_t;
+#define COLD (vec3(.33, .66, .80) * hl_t.rgb)
 uniform sampler2D hl_lut : filter_linear, repeat_disable; uniform sampler2D hl_wall : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-const float HW = 1.3; const float HH = 2.9; const float HE = 15.58; const vec3 WARM = vec3(1.0, .71, .43); const vec3 COLD = vec3(.33, .66, .80); const vec3 AMB = vec3(1.0, .42, .10);
+const float HW = 1.3; const float HH = 2.9; const float HE = 15.58; const vec3 WARM = vec3(1.0, .71, .43); const vec3 AMB = vec3(1.0, .42, .10);
 const float LZ[11] = {14.28, 10.38, 6.48, 2.58, -1.32, -6.52, -10.42, -14.32, -18.22, -22.12, -27.32};
 // στο Compatibility χρώματα και EMISSION δίνονται σε sRGB και τα μετατρέπει η μηχανή· εδώ ο λογαριασμός γίνεται γραμμικά
 vec3 hl(vec3 c){ return pow(max(c, vec3(0.0)), vec3(2.2)); } vec3 hs(vec3 c){ return pow(max(c, vec3(0.0)), vec3(.4545)); }
@@ -180,6 +181,7 @@ static func globals() -> void:
 	if ready_: return
 	ready_ = true
 	for q in ["hl_a", "hl_b", "hl_c", "hl_f", "hl_k", "hl_m"]: RenderingServer.global_shader_parameter_add(q, RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
+	RenderingServer.global_shader_parameter_add("hl_t", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ONE)
 	var f := FileAccess.open("res://level/hall_light.bin", FileAccess.READ); var n := f.get_32(); _lut = ImageTexture.create_from_image(Image.create_from_data(128, 96, false, Image.FORMAT_RGBAH, f.get_buffer(f.get_length() - 4).decompress(n, FileAccess.COMPRESSION_BROTLI)))
 
 static func dress(m: ShaderMaterial, d := "") -> void:

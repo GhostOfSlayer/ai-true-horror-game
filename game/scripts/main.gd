@@ -155,7 +155,7 @@ func drop_save() -> void:
 		if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
 
 func title() -> void:
-	reset(); state = "title"; hud.screen = "title"; g = fresh()
+	reset(); world.mood.chapter("start", true); state = "title"; hud.screen = "title"; g = fresh()
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18); sfx.music("title")
 
@@ -519,6 +519,7 @@ func _ambient(d: float) -> void:
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if opt.flash and fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
 	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - lerpf(world.mood.dim(pos), lerpf(.58, .9, world.hall.alive), world.hall.here)) * (.7 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
+	torch.light_color = Color(.66, .90, 1.0).lerp(Color(1, .95, .87), maxf(world.hall.here, world.mood.here)); fill.light_color = torch.light_color      # κρύο φως, εκτός αν γύρω είναι ζωντανό
 	fill.light_energy = lerpf(.55, .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
 	var here := plan.room(pos)
 	for a in [["water", "W", Vector2(4, 12), 1.5], ["washer", "L", Vector2(2, 1), 1.0], ["generator", "G", Vector2(14, 8), 1.2]]:

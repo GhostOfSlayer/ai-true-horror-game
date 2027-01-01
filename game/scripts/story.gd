@@ -31,7 +31,7 @@ func start(ck: String) -> void:
 	var i := ORDER.find(ck); fresh_ck = true
 	while i < ORDER.size():
 		if App.part() > 0 and i >= App.part(): await _part(); return
-		chapter = ORDER[i]; m.app.note("chapter " + chapter)
+		chapter = ORDER[i]; m.app.note("chapter " + chapter); m.world.mood.chapter(chapter, fresh_ck)
 		if not fresh_ck: m.g.stuck = 0; m.sub.help = 0
 		m.save(chapter); m.sub.heat = HEAT.get(chapter, 0.0); if m.g.get("direct", false) and BRIEF.has(chapter): hint(Data.fill(BRIEF[chapter], m.g), 7.0)
 		if m.help() > 0 and chapter in EASED: hint("Τώρα ακούει λιγότερο. Περπάτα σιγά." if chapter != "run" else "Τώρα τρέχει πιο αργά. Μη σταματάς.", 7.0)
@@ -846,7 +846,7 @@ func ch_choose() -> void:
 	m.frozen = false; for p in m.people: p.set_meta("spot", false)
 	obj("Πάρε μαζί σου τη Χρύσα, ή ανέβα χωρίς καμία."); var ua: Dictionary = m.use(a.position, "Η ΑΡΙΣΤΕΡΗ ΜΑΖΙ ΜΟΥ", 1.0, 1.7, 1.5); var ub: Dictionary = m.use(b.position, "Η ΔΕΞΙΑ ΜΑΖΙ ΜΟΥ", 1.0, 1.7, 1.5); var plate_p := P(9.41, 14.45); var alone: Dictionary = m.use(plate_p, "ΑΝΕΒΑ ΧΩΡΙΣ ΚΑΜΙΑ", 2.5, 1.2, 1.3)
 	await until(func(): return ua.done or ub.done or alone.done); var who: Person = a if ua.done else (b if ub.done else null); ua.done = true; ub.done = true; alone.done = true
-	if who == real: await _good(real, fake, plate_p)
+	if who == real: m.world.mood.chapter("dawn"); await _good(real, fake, plate_p)
 	elif who == fake: await _bad(real, fake, plate_p)
 	else: await _alone(a, b)
 
