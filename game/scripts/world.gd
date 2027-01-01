@@ -27,6 +27,7 @@ var t := 0.0
 var eye := Vector3.ZERO
 var level: Level
 var hall: Hall
+var mood: Mood
 const MARK := {"vN": Color(.10, 1.0, .32), "vE": Color(.35, .70, 1.0), "vW": Color(1.0, .52, .16), "vS": Color(1.0, .10, .05)}
 const ROOM := {"K": 3.2, "L": 2.6, "D": 3.4, "A": 2.6, "I": 2.7, "G": 2.8, "W": 1.5, "E": .8}      # ένταση του ψημένου φωτός ανά δωμάτιο
 const LAYER := {".": 1, "L": 2, "D": 4, "A": 8, "I": 16, "G": 32, "W": 64, "K": 128, "E": 256}
@@ -34,7 +35,7 @@ const LAYER := {".": 1, "L": 2, "D": 4, "A": 8, "I": 16, "G": 32, "W": 64, "K": 
 func _init(p: Plan) -> void: plan = p
 
 func _ready() -> void:
-	level = Level.new(); add_child(level); plan.solids.append_array(level.solids); _doors(); _gates(); _phones(); _lamps(); _signs(); hall = Hall.new(); add_child(hall); hall.build(self)
+	level = Level.new(); add_child(level); plan.solids.append_array(level.solids); _doors(); _gates(); _phones(); _lamps(); _signs(); hall = Hall.new(); add_child(hall); hall.build(self); mood = Mood.new(); add_child(mood); mood.build(self)
 	for r in Plan.ROOMS: 
 		rooms[r] = Node3D.new(); add_child(rooms[r])
 	_office(); _pumps(); _laundry(); _infirmary(); _dorms(); _archive(); _generator(); _lift()
@@ -273,7 +274,7 @@ func step(d: float, player: Vector3) -> void:
 		for i in level.keys[r].size(): level.light(level.keys[r][i], (L.col if not (r == "K" and i == 1) else Color(1, .72, .42)) * on * ROOM[r])
 		L.light.visible = vis and on > .02; L.light.light_energy = on * 1.35; L.mat.albedo_color = L.col * maxf(on, .03); L.halo.albedo_color = L.col * on * .5; rooms[r].visible = vis
 	back = [bk, bd.normalized()]
-	hall.step(d, player, south, it.position if on_it else null)
+	mood.step(d, player); hall.step(d, player, south, it.position if on_it else null)
 	level.flush(player, func(r): return here == r or doors[r].open > .02)
 	for r in doors:
 		var D: Dictionary = doors[r]

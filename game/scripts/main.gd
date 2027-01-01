@@ -71,7 +71,7 @@ func _ready() -> void:
 	fill = OmniLight3D.new(); fill.light_color = Color(1, .9, .78); fill.omni_range = 6.5; fill.omni_attenuation = .8; fill.light_energy = .22; fill.position = Vector3(0, .1, -.9); fill.light_specular = 0.0; cam.add_child(fill)
 	var dust := CPUParticles3D.new(); dust.amount = 36; dust.lifetime = 7; dust.preprocess = 7; dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; dust.emission_box_extents = Vector3(2, 1.2, 2.5); dust.gravity = Vector3(0, -.01, 0); dust.initial_velocity_max = .06; dust.position = Vector3(0, 0, -2.6)
 	var qm := QuadMesh.new(); qm.size = Vector2(.011, .011); var dm := Kit.glow(Color(.5, .42, .32)); dm.albedo_texture = Kit.tex("halo"); dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; dm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; qm.material = dm; dust.mesh = qm; cam.add_child(dust)
-	wings = Wings.new(); wings.m = self; add_child(wings); wings.build()
+	wings = Wings.new(); wings.m = self; add_child(wings); wings.build(); Mood.adopt(world); Mood.adopt(wings)
 	scares = Scares.new(); scares.m = self; add_child(scares)
 	var cl := CanvasLayer.new(); add_child(cl); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
@@ -383,7 +383,7 @@ func step(d: float) -> void:
 	for p in people:
 		var ds: float = (sub.position - p.position).length() if sub.mode != "off" and sub.body.visible and plan.sees(sub.position, p.position) else 99.0
 		p.scared = clampf((11.0 - ds) / 7.0, 0, 1); p.step(d, pos, trail, has_torch and torch.visible and aim(p.mask_pos()) < .3 and (p.position - pos).length() < 6); _make_way(p, d)
-	_ambient(d); fx.set_shader_parameter("edge", lerpf(edge, .22, world.hall.here)); if rich: env.ssao_intensity = 3.2 * (1.0 - world.hall.here); env.glow_bloom = .04 * (1.0 - world.hall.here)
+	_ambient(d); fx.set_shader_parameter("edge", .22); if rich: env.ssao_intensity = 0.0; env.glow_bloom = 0.0
 	world.it = sub if state != "title" else null; world.step(d, pos); wings.step(d); sub.rim.set_shader_parameter("dir", world.back[1]); sub.rim.set_shader_parameter("col", _rim())
 	cam.position = Vector3(pos.x, EYE + sin(bob * 2) * .03, pos.z); cam.rotation = Vector3(pitch, yaw, sin(bob) * .006 + (roll if state == "caught" else 0.0))
 
@@ -518,7 +518,7 @@ func _ambient(d: float) -> void:
 		var to: Vector3 = p.position - pos; if to.length() < 2.6 and fw.dot(to.normalized()) > .75: free = minf(free, lerpf(1.25, 2.9, smoothstep(.7, 2.6, to.length())))
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if opt.flash and fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
-	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - world.hall.here * lerpf(.58, .9, world.hall.alive)) * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
+	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - lerpf(world.mood.dim(pos), lerpf(.58, .9, world.hall.alive), world.hall.here)) * (.7 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
 	fill.light_energy = lerpf(.55, .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
 	var here := plan.room(pos)
 	for a in [["water", "W", Vector2(4, 12), 1.5], ["washer", "L", Vector2(2, 1), 1.0], ["generator", "G", Vector2(14, 8), 1.2]]:

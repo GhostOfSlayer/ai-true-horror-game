@@ -126,15 +126,15 @@ void fragment(){ vec4 t = texture(alb, UV); t.a = clamp((t.a - .1) / .9, 0.0, 1.
 ## Σκέτο χρώμα: καλώδια και ό,τι δεν έχει υφή
 const PLAIN := "shader_type spatial; uniform vec3 col : source_color = vec3(.05); uniform float rough = .5; uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable; uniform vec2 uvs = vec2(1.0);
 LIBvarying vec3 wp; void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment(){ float h = hin(wp); vec3 a = col * texture(tex, UV * uvs).rgb; ALBEDO = a * (1.0 - .5 * h); ROUGHNESS = rough; if (h > 0.0) { EMISSION = hobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, rough, 1.0, .5) * h; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - h)); } }"
+void fragment(){ float h = hin(wp); vec3 a = col * texture(tex, UV * uvs).rgb; ALBEDO = a * (1.0 - .5 * h); ROUGHNESS = rough; if (h > 0.0) { EMISSION = hobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, rough, 1.0, .5) * h; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - h)); } else { EMISSION = mobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, 1.0); ALBEDO *= .6; FOG = vec4(0.0); } }"
 ## Ουρά για τους shader των σωμάτων (Person, Subscriber): μέσα στον διάδρομο παίρνουν το φως και τον αέρα του
 const ACTOR := "
-	{ vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float hh = hss(34.0, 35.2, hw.z) * hss(38.2, 37.7, hw.z); if (hh > 0.0) { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); vec3 hn = normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)); EMISSION = hobj(hw, hn, CAMERA_POSITION_WORLD, ALBEDO * DARKEN, max(ROUGHNESS, .28), .8, SPECULAR) * hh; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - hh)); } }
+	{ vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float hh = hss(34.0, 35.2, hw.z) * hss(38.2, 37.7, hw.z); if (hh > 0.0) { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); vec3 hn = normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)); EMISSION = hobj(hw, hn, CAMERA_POSITION_WORLD, ALBEDO * DARKEN, max(ROUGHNESS, .28), .8, SPECULAR) * hh; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - hh)); } else { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); EMISSION += mobj(hw, normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)), CAMERA_POSITION_WORLD, ALBEDO * DARKEN, AO); FOG = vec4(0.0); } }
 }"
 static func actor(code: String, k := 1.0) -> String:
 	var e := code.rfind("}"); var i := code.find(";") + 1
 	if code.substr(i, 13) == " render_mode ": i = code.find(";", i) + 1
-	return code.left(i) + lib() + code.substr(i, e - i) + ACTOR.replace("DARKEN", "%.2f" % k)
+	return code.left(i) + Mood.lib() + code.substr(i, e - i) + ACTOR.replace("DARKEN", "%.2f" % k)
 ## Το χαρτί με τα εσωτερικά δίπλα στο τηλέφωνο
 const PAPER := "shader_type spatial; render_mode cull_disabled; uniform sampler2D hl_text : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 LIBvarying vec3 wp; varying vec3 o; void vertex(){ float g = hlife(.9); vec2 k = VERTEX.xy; VERTEX.z += (1.0 - g) * (.034 * smoothstep(.02, -.13, k.y) * smoothstep(-.02, .09, k.x) + .006 * sin(k.y * 40.0) * smoothstep(.10, -.10, k.y)) + .004 * smoothstep(.10, -.13, k.y); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -163,6 +163,7 @@ var dry: Node3D
 var frames: Array = []
 var tilted: Array = []
 var fall := 1.0
+var glow := 1.0                  # πόσο φέγγει η τζαμόπορτα τώρα
 var alive := 0.0                 # 0 ερείπιο, 1 όπως ήταν
 var eaten := Vector2(-99, 0)
 var here := 0.0                  # πόσο μέσα στον διάδρομο είναι ο παίκτης
@@ -308,7 +309,7 @@ static func adopt(n: Node, dim := {}) -> void:
 		else: n.set_surface_override_material(0, _things[id])
 
 static func plain(col: Color, rough: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); var s := Shader.new(); s.code = PLAIN.replace("LIB", lib()); m.shader = s; dress(m); m.set_shader_parameter("col", col); m.set_shader_parameter("rough", rough); return m
+	var m := ShaderMaterial.new(); var s := Shader.new(); s.code = PLAIN.replace("LIB", Mood.lib()); m.shader = s; dress(m); Mood.dress(m); m.set_shader_parameter("col", col); m.set_shader_parameter("rough", rough); return m
 
 ## Καινούρια αρχή: ο διάδρομος όπως έμεινε.
 func reset() -> void: life = -4.0; out_from = -4.0; ringing = false; since = 9.0; fall = 1.0; eaten = Vector2(-99, 0); blackout = 0.0; bulb = .34
@@ -344,7 +345,7 @@ func step(d: float, player: Vector3, on: Array, it: Variant) -> void:
 	S.global_shader_parameter_set("hl_a", Vector4(lit[0], lit[1], lit[2], lit[3])); S.global_shader_parameter_set("hl_b", Vector4(lit[4], lit[5], lit[6], lit[7])); S.global_shader_parameter_set("hl_c", Vector4(lit[8], lit[9], lit[10], bulb))
 	S.global_shader_parameter_set("hl_f", Vector4(1.28, life, eaten.x, eaten.y - 1.0))
 	S.global_shader_parameter_set("hl_k", Vector4(end, (.15 + .85 * quiet), expo * lerpf(1.72, 1.62, al), 1.0 / base)); S.global_shader_parameter_set("hl_m", Vector4(amb, mist, 1.0 if L10n.lang == "en" else 0.0, al))
-	alive = al; dust.emitting = here > .5; dust.visible = here > .5; dust.position = Vector3(player.x, 1.35, MID); (dust.material_override as StandardMaterial3D).albedo_color = Color(.30, .38, .38).lerp(Color(.55, .36, .18), al) * (.55 + .45 * end)
+	alive = al; glow = end; dust.emitting = here > .5; dust.visible = here > .5; dust.position = Vector3(player.x, 1.35, MID); (dust.material_override as StandardMaterial3D).albedo_color = Color(.30, .38, .38).lerp(Color(.55, .36, .18), al) * (.55 + .45 * end)
 	halo.material_override.albedo_color = Color(1, .36, .09) * bulb * .8; halo.visible = visible; ph.led.albedo_color = Color(1, .46, .13) * (.35 + bulb * 1.3); cold.light_energy = end * 1.6; cold.visible = here > 0 or visible; amber.light_energy = bulb * 1.1; amber.visible = visible
 	# ό,τι κινείται μαζί με το φως
 	var near := func(x: float) -> float: return smoothstep(1.9, -1.9, absf(x - 15.6) - life)
