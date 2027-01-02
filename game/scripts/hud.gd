@@ -252,7 +252,7 @@ func coil(a: Vector2, b: Vector2, r: float, turns: float, col: Color, w: float) 
 
 func _title() -> void:
 	var x := 110.0
-	draw_rect(Rect2(0, 0, size.x, size.y), Color(0, 0, 0, .18)); draw_rect(Rect2(0, 0, size.x * .5, size.y), Color(0, 0, 0, .30))
+	var sh := Color(.004, .008, .010, .74); var no := Color(sh, 0.0); draw_polygon([Vector2.ZERO, Vector2(size.x * .30, 0), Vector2(size.x * .30, size.y), Vector2(0, size.y)], [sh, Color(sh, .60), Color(sh, .60), sh]); draw_polygon([Vector2(size.x * .30, 0), Vector2(size.x * .56, 0), Vector2(size.x * .56, size.y), Vector2(size.x * .30, size.y)], [Color(sh, .60), no, no, Color(sh, .60)])
 	txt("Ο Συνδρομητής", Vector2(x, 185), 140, CREAM); txt("Όροφος −3, νυχτερινή βάρδια. Βγάλε έξω τους ζωντανούς.", Vector2(x + 4, 240), 40, Color(CREAM, .8))
 	var y := 266.0; var dim := Color(.06, .035, .035, .82)
 	if m.has_save(): btn("continue", Rect2(x, y, 420, 80), "Συνέχεια", 48, CREAM, INK); y += 93

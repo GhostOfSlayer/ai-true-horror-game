@@ -17,6 +17,8 @@ Godot 4.6.3, GL Compatibility, οριζόντια οθόνη κινητού 1600
 ## Πού είναι τι
 - `scripts/main.gd` κατάσταση και καρέ, `story.gd` τα 10 κεφάλαια, `data.gd` διάλογοι, `lang_en.gd` αγγλικά, `hud.gd` οθόνες, `plan.gd` κάτοψη, `world.gd` φώτα, πόρτες, αντικείμενα, `level.gd` ο χώρος από το Blender, `wings.gd` ό,τι ξεχωρίζει κάθε πτέρυγα (αντικείμενα και ήχοι), `person.gd` άνθρωποι, `subscriber.gd` το τέρας, `scares.gd` τρομάγματα, `app.gd` έκδοση και ενημερώσεις, `controls.gd` πλήκτρα και χειριστήριο, `kit.gd` υλικά και άνοιγμα υφών.
 - `voices/` (έξω από το `game/`): λίστα ατακών για ηθοποιούς (`lines.csv`, από το `tools/voice_list.py`) και οι ηχογραφήσεις στο `voices/rec/<el|en>/`. `tools/make_music.py` φτιάχνει τη μουσική.
+- `scripts/hall.gd` ο νότιος διάδρομος με το φως της ταινίας (σειρά 14), `scripts/film.gd` + `title/` η αρχική οθόνη από στρώσεις της ταινίας, `tools/hall/` ο κώδικας που τις βγάζει. Εικόνες: `tools/hall_shots.gd`.
+- `scripts/mood.gd` το ίδιο φως σε όλο τον υπόλοιπο όροφο: φεγγίτες και τζαμόπορτες (`OPEN`), ο αέρας, και ο ουρανός κάθε κεφαλαίου (`SKY`). Το κρύο φως είναι ψημένο στο `level/light_cold.webp` από το `tools/blender/cold.py` (~10 λεπτά), που ξεκινά πάντα από το `corridors.bin` που βγάζει το `make_level.py`. Ξανατρέχει αν αλλάξει το `OPEN` ή η γεωμετρία. Εικόνες: `tools/tour.gd -- φάκελος [όψη...] [small|pc] [ck=κεφάλαιο]`.
 - `tools/blender/` φτιάχνει τα πάντα: `make_level.py` + `rooms.py` (όροφος και ψημένο φως, ~10 λεπτά), `make_things.py` (πόρτες, τηλέφωνα), `make_surfaces.py` + `make_panel.py` (υφές), `make_people.py` + `scanmask.py` + `anim.py` (άνθρωποι), `make_subscriber.py` + `subanim.py` (τέρας). Τα σαρωμένα υλικά κατεβαίνουν με `fetch.sh` και `fetch_ph.py`.
 
 ## Κανόνες
@@ -47,4 +49,4 @@ Godot 4.6.3, GL Compatibility, οριζόντια οθόνη κινητού 1600
 - `xvfb-run godot --path . --rendering-driver opengl3 -s tools/shots.gd -- /tmp/shots corr near_manos` εικόνες
 - `xvfb-run godot --path . --rendering-driver opengl3 -s tools/measure.gd -- small` φόρτωση, μνήμη και κλήσεις σχεδίασης όπως στο κινητό
 - `tools/build_release.sh <έξοδος> <keystore> <αρχείο κωδικού>` APK, exe και web χωρίς δημοσίευση
-- `tools/build_test.sh <έξοδος> <keystore> <αρχείο κωδικού> <έκδοση>` δοκιμαστικό APK και exe με τα κεφάλαια 1-5, δίπλα στο κανονικό παιχνίδι
+- `tools/build_test.sh <έξοδος> <keystore> <αρχείο κωδικού> <έκδοση>` δοκιμαστικό APK και exe με τα κεφάλαια 1-5, δίπλα στο κανονικό παιχνίδι. Με `film chapters` στο τέλος βγαίνει ολόκληρο, με όλα τα κεφάλαια ανοιχτά

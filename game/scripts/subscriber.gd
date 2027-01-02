@@ -63,6 +63,9 @@ void fragment(){
 	ALBEDO = pow(a, vec3(1.3, 1.36, 1.42)) * .6; NORMAL_MAP = n; NORMAL_MAP_DEPTH = 1.35; ROUGHNESS = clamp(r * .88, .2, 1.0); SPECULAR = .5;
 }"
 
+const HEAD := "shader_type spatial; render_mode cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic; uniform sampler2D rgh : filter_linear_mipmap;
+void fragment(){ ALBEDO = texture(tex, UV).rgb * vec3(.62, .57, .54); NORMAL_MAP = texture(nrm, UV).rgb; ROUGHNESS = texture(rgh, UV).r; SPECULAR = .28; }"
 ## Φως από πίσω: γράφει το περίγραμμα του κεφαλιού και του καλωδίου πάνω στο σκοτάδι, στο χρώμα της λάμπας που έχει πίσω του.
 const RIM := "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled; uniform vec3 col = vec3(0.0); uniform vec3 dir = vec3(0.0, 1.0, 0.0);
 void fragment(){ vec3 n = normalize(NORMAL); float f = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0); vec3 b = normalize((VIEW_MATRIX * vec4(dir, 0.0)).xyz); ALBEDO = col * pow(f, 2.0) * (.22 + .78 * max(dot(n, b), 0.0)); }"
@@ -98,7 +101,8 @@ func _ready() -> void:
 	# σώμα, κεφάλι και κινήσεις από το Blender
 	var skin := Person._shader(SKIN)
 	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: skin.set_shader_parameter(q[0], Kit.pic("res://people/sub%s.webp" % q[1]))
-	var bake := Person._skin("subhead"); bake.metallic_specular = .28; bake.albedo_color = Color(.62, .57, .54); bake.cull_mode = BaseMaterial3D.CULL_DISABLED; bake.normal_scale = 1.0
+	var bake := Person._shader(HEAD)
+	for q in [["tex", ""], ["nrm", "_n"], ["rgh", "_r"]]: bake.set_shader_parameter(q[0], Kit.pic("res://people/subhead%s.webp" % q[1]))
 	var B := Person.read("res://people/sub.bin", {"sub": skin, "subhead": bake}, _shape); H = B[1]; clips = B[2]; sk = Skeleton3D.new(); body.add_child(sk); var nb: int = H.bones.size()
 	for i in nb: rest.append(Vector3(H.rest[i][0], H.rest[i][1], H.rest[i][2])); sk.add_bone(H.bones[i]); bone[H.bones[i]] = i; pose.append(Quaternion.IDENTITY); tmp.append(Quaternion.IDENTITY)
 	for i in nb:
@@ -113,7 +117,7 @@ func _ready() -> void:
 	var hp := []; var hr := []
 	for i in 13: hp.append(Vector3(cos(i * TAU / 6) * .042, .046 + sin(i * TAU / 6) * .042, (i / 12.0 - .5) * GAP * 1.12)); hr.append(.0125)
 	cord.transform_format = MultiMesh.TRANSFORM_3D; cord.mesh = Kit.tube(hp, hr, 4, false); cord.instance_count = TRAIL; cord.visible_instance_count = 0
-	cord_node = MultiMeshInstance3D.new(); cord_node.multimesh = cord; cord_node.material_override = mat; cord_node.top_level = true; cord_node.custom_aabb = AABB(Vector3(-5, -1, -5), Vector3(60, 5, 60)); add_child(cord_node)
+	cord_node = MultiMeshInstance3D.new(); cord_node.multimesh = cord; cord_node.material_override = Hall.plain(Color(.05, .04, .04), .5); cord_node.top_level = true; cord_node.custom_aabb = AABB(Vector3(-5, -1, -5), Vector3(60, 5, 60)); add_child(cord_node)
 	_layers(self); visible = false; rng.randomize()
 
 func _layers(n: Node) -> void:

@@ -18,6 +18,8 @@ var torch: SpotLight3D
 var face: OmniLight3D
 var fill: OmniLight3D
 var fx: ShaderMaterial
+var film: TitleFilm
+var fx_rect: ColorRect
 var env: Environment
 var people: Array = []
 var uses: Array = []
@@ -69,12 +71,12 @@ func _ready() -> void:
 	fill = OmniLight3D.new(); fill.light_color = Color(1, .9, .78); fill.omni_range = 6.5; fill.omni_attenuation = .8; fill.light_energy = .22; fill.position = Vector3(0, .1, -.9); fill.light_specular = 0.0; cam.add_child(fill)
 	var dust := CPUParticles3D.new(); dust.amount = 36; dust.lifetime = 7; dust.preprocess = 7; dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; dust.emission_box_extents = Vector3(2, 1.2, 2.5); dust.gravity = Vector3(0, -.01, 0); dust.initial_velocity_max = .06; dust.position = Vector3(0, 0, -2.6)
 	var qm := QuadMesh.new(); qm.size = Vector2(.011, .011); var dm := Kit.glow(Color(.5, .42, .32)); dm.albedo_texture = Kit.tex("halo"); dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; dm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; qm.material = dm; dust.mesh = qm; cam.add_child(dust)
-	wings = Wings.new(); wings.m = self; add_child(wings); wings.build()
+	wings = Wings.new(); wings.m = self; add_child(wings); wings.build(); Mood.adopt(world); Mood.adopt(wings)
 	scares = Scares.new(); scares.m = self; add_child(scares)
 	var cl := CanvasLayer.new(); add_child(cl); var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := Shader.new()
 	sh.code = "shader_type canvas_item;\nuniform float fear = 0.0;\nuniform float glitch = 0.0;\nuniform float edge = .8;\nvoid fragment(){ vec2 d = UV - .5; float v = smoothstep(.26 - fear * .12, .80, length(d)); float n = fract(sin(dot(floor(FRAGCOORD.xy / 2.0) + floor(TIME * 24.0) * 7.3, vec2(12.99, 78.23))) * 43758.5); float ln = step(.992 - glitch * .05, fract(sin(floor(UV.y * 90.0) * 91.7 + floor(TIME * 18.0) * 3.1) * 4375.5)) * glitch; COLOR = vec4(vec3(n * .30 + ln * .22) * (1.0 - v), v * edge + .04 + fear * .04 + ln * .28); }"
-	fx = ShaderMaterial.new(); fx.shader = sh; r.material = fx; cl.add_child(r); hud = Hud.new(); hud.m = self; cl.add_child(hud); hud.pressed.connect(_pressed)
+	fx = ShaderMaterial.new(); fx.shader = sh; r.material = fx; film = TitleFilm.new(); film.m = self; cl.add_child(film); film.rang.connect(func(): sfx.play("ring_far", .30)); cl.add_child(r); fx_rect = r; hud = Hud.new(); hud.m = self; cl.add_child(hud); hud.pressed.connect(_pressed)
 	sub.stepped.connect(func(): sfx.at("step", sub.position, 1.5 if sub.speed > 2 else 1.0, 1.0, not plan.sees(sub.position, pos)))
 	sub.heard.connect(func(): sfx.at("listen", sub.position + Vector3(0, 2.4, 0), 2.0, .8); if noise_matters and hud.objective != "": hud.hint = "Σε άκουσε. Σταμάτα."; story.clear_hint(2.6))
 	sub.caught.connect(caught); world.went_out.connect(func(p: Vector3): if state == "play": sfx.at("off", p + Vector3(0, 2.5, 0), 1.7, randf_range(.75, 1.0), not plan.sees(p, pos)))
@@ -98,7 +100,7 @@ func merge_opt(o: Dictionary) -> void:
 func apply_opt() -> void:
 	L10n.lang = "en" if opt.lang == "en" else "el"
 	var hand := not hud.big_screen      # οθόνη στο χέρι, συχνά με φως στο δωμάτιο: πιο ανοιχτές σκιές, λιγότερο μαύρο στις άκρες
-	env.tonemap_exposure = (1.5 if hand else 1.25) * BRIGHT[opt.bright - 1].x; env.ambient_light_energy = (.22 if hand else .10) * BRIGHT[opt.bright - 1].y; fx.set_shader_parameter("edge", .55 if hand else .80)
+	env.tonemap_exposure = (1.5 if hand else 1.25) * BRIGHT[opt.bright - 1].x; env.ambient_light_energy = (.22 if hand else .10) * BRIGHT[opt.bright - 1].y; edge = .55 if hand else .80; world.hall.base = 1.5 if hand else 1.25; world.hall.expo = 1.02 if hand else .88
 	_graphics()
 	AudioServer.set_bus_volume_db(0, linear_to_db(opt.vol / 8.0)); AudioServer.set_bus_mute(0, opt.vol == 0)
 	for q in [["Voice", opt.vvol], ["Fx", opt.fvol], ["Amb", opt.avol]]: var b := AudioServer.get_bus_index(q[0]); AudioServer.set_bus_volume_db(b, linear_to_db(q[1] / 8.0)); AudioServer.set_bus_mute(b, q[1] == 0)
@@ -127,7 +129,7 @@ func _turned() -> void:
 # ---------------------------------------------------------------- ροή
 const CAUGHT := 7.2            # πόσο κρατάει το πιάσιμο αν δεν το παραλείψεις
 const TIP_AT := 4.4            # τότε βγαίνει η συμβουλή
-func chapters_open() -> int: return Story.ORDER.size() - 1 if not opt.ends.is_empty() else int(opt.far)
+func chapters_open() -> int: return Story.ORDER.size() - 1 if not opt.ends.is_empty() or App.all_open() else int(opt.far)
 func has_save() -> bool: return FileAccess.file_exists(SAVE) or FileAccess.file_exists(SAVE + ".bak")
 
 ## Η πρόοδος δεν γράφεται ποτέ πάνω στην παλιά: πρώτα σε νέο αρχείο, και κρατιέται αντίγραφο.
@@ -153,7 +155,7 @@ func drop_save() -> void:
 		if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
 
 func title() -> void:
-	reset(); state = "title"; hud.screen = "title"; g = fresh()
+	reset(); world.mood.chapter("start", true); state = "title"; hud.screen = "title"; g = fresh()
 	pos = Vector3(13.4 * Plan.C, 0, 14.15 * Plan.C); yaw = PI / 2 - .1; pitch = .02; has_torch = false
 	sub.place(Plan.pos(Vector2i(10, 14)) + Vector3(0, 0, -.2), "stand", PI / 2 - .5); sfx.loop("room", .5); sfx.loop("dread", .18); sfx.music("title")
 
@@ -165,6 +167,7 @@ func reset() -> void:
 	for p in people: p.queue_free()
 	people.clear(); uses.clear(); sub.hide_away(); sub.auto_roam = true; sub.kill = true; sub.body.visible = true; sub.deaf = 0; sub.heat = 0; sub.help = help(); sfx.stop_loops(); sfx.music(""); mic.stop(); hud.clear(); hud.dark = 0; world.power = "on"; world.set_window("dark"); world.lift_glow(false)
 	for L in world.lamps: L.dead = 0.0; L.eaten = 0.0
+	world.hall.reset()
 	for r in world.room_lamps: world.room_lamps[r].on = 1.0
 	for d in Plan.DOORS: world.snap_door(d, false)
 	for k in Plan.GATES: world.set_gate(k, true, true)
@@ -343,10 +346,11 @@ func _process(d: float) -> void:
 
 const BRIGHT := [Vector2(.7, .5), Vector2(.85, .75), Vector2(1, 1), Vector2(1.35, 3.5), Vector2(1.75, 7)]      # έκθεση, φως στις σκιές
 var rich := false
+var edge := .8             # πόσο σκοτεινές είναι οι άκρες της οθόνης
 var gfx := -1            # ποια ρύθμιση γραφικών ισχύει τώρα
 var slow := 0.0
 
-## «Αυτόματα»: στον υπολογιστή λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές· στο κινητό το 3D ως 900 γραμμές.
+## «Αυτόματα»: στον υπολογιστή λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές· στο κινητό το 3D ως 820 γραμμές.
 ## «Κορυφαία»: στον υπολογιστή σκιές στις γωνίες και στις επαφές (SSAO), 3D σε 1,5 φορά την ανάλυση, πιο ψιλές σκιές· στο κινητό πλήρης ανάλυση.
 ## «Γρήγορα»: 3D ως 720 γραμμές, χωρίς εξομάλυνση. Τα γράμματα μένουν πάντα καθαρά.
 func _graphics() -> void:
@@ -358,7 +362,7 @@ func _graphics() -> void:
 	v.positional_shadow_atlas_size = 8192 if top and rich else 4096 if rich else 1024
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if rich else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	if rich: env.glow_intensity = .55; env.glow_strength = 1.05; env.glow_bloom = .04; env.glow_hdr_threshold = .85; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	v.scaling_3d_scale = (1.5 if top and win.x * win.y <= 2100000 else 1.0) if rich or top else clampf((720.0 if fast else 900.0) / maxf(mini(win.x, win.y), 1.0), .5, 1.0)
+	v.scaling_3d_scale = (1.5 if top and win.x * win.y <= 2100000 else 1.0) if rich or top else clampf((720.0 if fast else 820.0) / maxf(mini(win.x, win.y), 1.0), .5, 1.0)
 
 ## Αν η συσκευή ζορίζεται παρ' όλα αυτά, πρώτα σβήνουν τα έξτρα εφέ και μετά χαμηλώνει η ανάλυση του 3D.
 func _keep_smooth(d: float) -> void:
@@ -368,7 +372,7 @@ func _keep_smooth(d: float) -> void:
 	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .1; slow = 0.0
 
 func step(d: float) -> void:
-	t += d; sfx.step(d); mic.step(d); sfx.freeze(state == "play" and hud.screen in MENUS)
+	film.show_it(state == "title"); film.step(d); fx_rect.visible = state != "title"; get_viewport().disable_3d = state == "title"; t += d; sfx.step(d); mic.step(d); sfx.freeze(state == "play" and hud.screen in MENUS)
 	if state == "play" and hud.screen in MENUS: return
 	if state == "play" and hud.screen != "file": 
 		_control(d); ring_cd = maxf(0, ring_cd - d); story.step(d)
@@ -379,7 +383,8 @@ func step(d: float) -> void:
 	for p in people:
 		var ds: float = (sub.position - p.position).length() if sub.mode != "off" and sub.body.visible and plan.sees(sub.position, p.position) else 99.0
 		p.scared = clampf((11.0 - ds) / 7.0, 0, 1); p.step(d, pos, trail, has_torch and torch.visible and aim(p.mask_pos()) < .3 and (p.position - pos).length() < 6); _make_way(p, d)
-	_ambient(d); world.it = sub if state != "title" else null; world.step(d, pos); wings.step(d); sub.rim.set_shader_parameter("dir", world.back[1]); sub.rim.set_shader_parameter("col", _rim())
+	_ambient(d); fx.set_shader_parameter("edge", .22); if rich: env.ssao_intensity = 0.0; env.glow_bloom = 0.0
+	world.it = sub if state != "title" else null; world.step(d, pos); wings.step(d); sub.rim.set_shader_parameter("dir", world.back[1]); sub.rim.set_shader_parameter("col", _rim())
 	cam.position = Vector3(pos.x, EYE + sin(bob * 2) * .03, pos.z); cam.rotation = Vector3(pitch, yaw, sin(bob) * .006 + (roll if state == "caught" else 0.0))
 
 ## Περίγραμμα του τέρατος: δυνατό από μακριά, σχεδόν τίποτα από κοντά όπου το βλέπει ο φακός.
@@ -513,8 +518,11 @@ func _ambient(d: float) -> void:
 		var to: Vector3 = p.position - pos; if to.length() < 2.6 and fw.dot(to.normalized()) > .75: free = minf(free, lerpf(1.25, 2.9, smoothstep(.7, 2.6, to.length())))
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if opt.flash and fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
-	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (.6 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible
-	fill.light_energy = lerpf(.55, .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
+	var close := people.any(func(q): return (q.position - pos).length_squared() < 7.0)
+	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - lerpf(world.mood.dim(pos) * (.55 if close else 1.0), lerpf(.58, .9, world.hall.alive), world.hall.here)) * (.7 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible and (close or not Kit.small)      # στο κινητό μόνο για πρόσωπα: για τα υπόλοιπα φτάνει το ψημένο φως
+	world.mood.bare = move_toward(world.mood.bare, 0.0 if has_torch else 1.0, d * 1.5)
+	torch.light_color = Color(.66, .90, 1.0).lerp(Color(1, .95, .87), maxf(world.hall.here * world.hall.alive, world.mood.here)); fill.light_color = torch.light_color      # κρύο φως, εκτός αν γύρω είναι ζωντανό
+	fill.light_energy = lerpf(.55, .80 if close else .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
 	var here := plan.room(pos)
 	for a in [["water", "W", Vector2(4, 12), 1.5], ["washer", "L", Vector2(2, 1), 1.0], ["generator", "G", Vector2(14, 8), 1.2]]:
 		var on: bool = state == "play" and (a[0] != "generator" or world.power != "off") and (a[0] != "washer" or world.power == "on"); var p := Vector3(a[2].x, .5, a[2].y) * Vector3(Plan.C, 1, Plan.C); var dist := (p - pos).length()

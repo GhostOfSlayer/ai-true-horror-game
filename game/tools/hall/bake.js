@@ -1,0 +1,40 @@
+// Ψήνει από τον κώδικα της ταινίας (film/src) τις υφές του νότιου διαδρόμου: node tools/hall/bake.js <φάκελος> [wall floor ceil words]
+// Βγάζει png. Το make_hall.py τα κάνει webp μέσα στο level/.
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path'); const S=path.resolve(__dirname,'../../../film/src'),R=n=>fs.readFileSync(path.join(S,n),'utf8');
+const out=process.argv[2],what=process.argv.slice(3); fs.mkdirSync(out,{recursive:true});
+let g=R('scene.glsl'); g=g.slice(0,g.lastIndexOf('void main(){'));
+// περιοδικές συχνότητες: τοίχος 8 μ., πάτωμα και ταβάνι 7,8 μ.
+g=g.replaceAll('uv*1.37+.2','uv*1.375+.2').replaceAll('gx*1.37,gy*1.37','gx*1.375,gy*1.375').replaceAll('uv*1.9,gx*1.9,gy*1.9','uv*1.875,gx*1.875,gy*1.875');
+const fi=g.indexOf('M floorM('),ci=g.indexOf('M ceilM('),si=g.indexOf('M solidM('); let F=g.slice(fi,ci),C=g.slice(ci,si); const k='(2./7.8)';
+F=F.replaceAll('uv*.25+','uv*'+k+'+').replaceAll('gx*.25,gy*.25','gx*'+k+',gy*'+k).replaceAll('uv*1.3,gx*1.3,gy*1.3','uv*(10./7.8),gx*1.28,gy*1.28').replace('id=floor(q),f=q-id;','id=floor(q),f=q-id; id.y=mod(id.y,24.);').replaceAll('.95','.975').replace('float r=h21(k+31.)','vec2 kk=vec2(k.x,mod(k.y,8.)); float r=h21(kk+31.)').replace('k.y>14.','false').replace('vec2(h21(k+3.),h21(k+5.))','vec2(h21(kk+3.),h21(kk+5.))').replace('m.r=mix(m.r,.8,in_)','pap=in_; m.r=mix(m.r,.8,in_)');
+C=C.replaceAll('uv*.25+','uv*'+k+'+').replaceAll('gx*.25,gy*.25','gx*'+k+',gy*'+k).replaceAll('uv*1.6,gx*1.6,gy*1.6','uv*(12./7.8),gx*1.54,gy*1.54').replace('vec2(.65,.60)','vec2(.65,.65)').replace('id=floor(q),f=q-id;','id=floor(q),f=q-id; id.y=mod(id.y,12.);').replace('&&p.z>2.','');
+g=g.slice(0,fi)+'float pap=0.;\n'+F+C+g.slice(si);
+g=g.replace('out vec4 O;','layout(location=0) out vec4 O; layout(location=1) out vec4 O2; uniform int uP; uniform vec2 uSz;')+`
+void main(){ vec2 q=gl_FragCoord.xy/uSz; M m; vec4 c; vec3 n; float nz;
+ if(uP==0){ vec2 uv=vec2(q.x*8.,q.y*3.); vec2 e=vec2(8.,3.)/uSz; m=wallM(vec3(W,uv.y,uv.x),vec3(-1,0,0),uv,vec2(e.x,0),vec2(0,e.y),0.,0.); n=vec3(m.n.z,m.n.y,-m.n.x); nz=textureLod(uB,uv*.25+.37,0.).b; O2=vec4(n.xy*.5+.5,m.r,1.); }
+ else if(uP==1){ vec2 uv=vec2(q.y*2.6-1.3,q.x*7.8); m=floorM(vec3(uv.x,0,uv.y),vec2(0,7.8/uSz.x),vec2(2.6/uSz.y,0),0.); n=vec3(m.n.z,m.n.x,m.n.y); nz=textureLod(uB,uv*(10./7.8),0.).b; O2=vec4(n.xy*.5+.5,m.r,1.); }
+ else { vec2 uv=vec2(q.y*2.6-1.3,q.x*7.8); m=ceilM(vec3(uv.x,H,uv.y),vec2(0,7.8/uSz.x),vec2(2.6/uSz.y,0),0.); n=vec3(m.n.z,m.n.x,-m.n.y); nz=textureLod(uB,(uv+vec2(1.3,0))*(12./7.8),0.).b; O2=vec4(n.xy*.5+.5,m.r,1.); }
+ O=vec4(pow(clamp(m.a*1.6,0.,1.),vec3(1./2.2)),mix(.15,1.,nz)); }`;
+(async()=>{ const b=await chromium.launch({args:['--use-angle=swiftshader','--use-gl=angle','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-gpu-watchdog']}); const p=await b.newPage(); p.setDefaultTimeout(0); p.on('console',m=>console.log(m.text().slice(0,2500))); p.on('pageerror',e=>console.log('ERR',e.message));
+ await p.goto('file://'+path.resolve(S,'../syndromitis-film.html')+'?off'); await p.evaluate(()=>window.ready);
+ await p.evaluate(g=>{ window.pH=prog(g); pH.chk(); window.hall=(P,w,h)=>{ const t=[tex(w,h,gl.RGBA8,0,0,false),tex(w,h,gl.RGBA8,0,0,false)],f=fbo(t); bind(f); gl.useProgram(pH); T(pH,'uA',tA,0);T(pH,'uB',tB,1);T(pH,'uTxt',tW,2);T(pH,'uLab',tL,3); gl.uniform1i(loc(pH,'uP'),P); gl.uniform2f(loc(pH,'uSz'),w,h); gl.disable(gl.BLEND); tri(); const r=[]; for(let i=0;i<2;i++){ gl.readBuffer(gl.COLOR_ATTACHMENT0+i); const d=new Uint8Array(w*h*4); gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,d); let s=''; for(let k=0;k<d.length;k+=32768)s+=String.fromCharCode(...d.subarray(k,k+32768)); r.push(btoa(s)) } return r } },g);
+ const J={wall:[0,4096,1536],floor:[1,4096,1366],ceil:[2,2048,684]};
+ for(const n of Object.keys(J)){ if(what.length&&!what.includes(n))continue; const r=await p.evaluate(a=>hall(...a),J[n]); fs.writeFileSync(`${out}/${n}_d.raw`,Buffer.from(r[0],'base64')); fs.writeFileSync(`${out}/${n}_m.raw`,Buffer.from(r[1],'base64')); console.log(n); }
+ if(!what.length||what.includes('words')) for(const l of ['el','en']){ const r=await p.evaluate(R=>eval(R),`(${words})('${l}')`); fs.writeFileSync(`${out}/words_${l}.png`,Buffer.from(r.split(',')[1],'base64')); const q=await p.evaluate(R=>eval(R),`(${paper})('${l}')`); fs.writeFileSync(`${out}/paper_${l}.png`,Buffer.from(q.split(',')[1],'base64')); }
+ await b.close(); })();
+// Τα γράμματα του τοίχου με πινέλο, όπως στην ταινία. Η φράση είναι αυτή που είχε πάντα ο τοίχος.
+function words(lang){ const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,512);
+  const arc=(x,y,rx,ry,a,b,n=9)=>{const r=[];for(let i=0;i<=n;i++){const t=(a+(b-a)*i/n)*Math.PI;r.push(x+rx*Math.cos(t),y+ry*Math.sin(t))}return r};
+  const L={'Μ':[[0,1,.05,0,.45,.6,.9,0,1,1]],'Η':[[0,0,.03,1],[.95,0,.9,1],[.02,.52,.93,.47]],'Ν':[[.02,1,0,0,.9,1,.93,0]],'Α':[[0,1,.47,0,.95,1],[.2,.66,.8,.62]],'Τ':[[0,.03,1,0],[.5,.02,.46,1]],'Σ':[[.95,.03,.05,0,.55,.48,0,1,1,.96]],'Κ':[[.05,0,.02,1],[.92,.02,.08,.55,.95,1]],'Ω':[[0,1,.28,.97,...arc(.5,.45,.44,.44,.78,2.22),.74,.97,1,1]],'Ε':[[.95,.02,.05,0,.02,1,.96,.97],[.04,.5,.75,.47]],'Ο':[arc(.5,.5,.47,.5,-.45,1.6,12)],'Λ':[[0,1,.5,0,.97,1]],'Φ':[arc(.5,.5,.47,.34,-.45,1.6,12),[.52,-.06,.49,1.07]],
+   'D':[[.05,0,.03,1,...arc(.1,.5,.82,.5,.5,-.5,8),.02,0]],'R':[[.04,1,.05,0,...arc(.35,.25,.5,.25,-.5,.5,6),.05,.5],[.35,.5,.95,1]],'W':[[0,0,.25,1,.5,.35,.74,1,1,0]],'P':[[.04,1,.05,0,...arc(.35,.27,.52,.27,-.5,.5,6),.05,.55]],'S':[[...arc(.52,.26,.42,.26,-.2,-1.4,7),...arc(.48,.74,.45,.26,-.5,.85,7)]]}; for(const[a,b]of[['N','Ν'],['O','Ο'],['T','Τ'],['A','Α'],['E','Ε'],['H','Η'],['Ω','Ω']])L[a]=L[b];
+  let s=7;const R=()=>{s=(s*16807)%2147483647;return s/2147483647};
+  const put=(t,x,y,w,h,gap)=>{for(const ch of t){if(ch==' '){x+=w*.7;continue}const dy=(R()-.5)*16,dw=w*(.9+R()*.2);for(const k of L[ch]){const P=[];for(let i=0;i<k.length;i+=2)P.push([x+k[i]*dw+(R()-.5)*5,y+dy+k[i+1]*h+(R()-.5)*5]);
+      for(let b=0;b<24;b++){const ox=(R()-.5)*16,oy=(R()-.5)*11;g.strokeStyle=`rgba(255,255,255,${.10+R()*.22})`;g.lineWidth=1.5+R()*4.5;g.lineJoin='round';g.beginPath();P.forEach((p,i)=>{i?g.lineTo(p[0]+ox,p[1]+oy):g.moveTo(p[0]+ox,p[1]+oy)});g.stroke()}
+      if(R()<.5){const p=P[P.length-1],q=40+R()*110;const gr=g.createLinearGradient(0,p[1],0,p[1]+q);gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(1,'rgba(255,255,255,.45)');g.strokeStyle=gr;g.lineWidth=3+R()*3;g.lineCap='round';g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[0]+(R()-.5)*5,p[1]+q);g.stroke()}}x+=dw+gap}};
+  if(lang=='el'){put('ΜΗ ΣΗΚΩΝΕΤΕ',30,45,68,140,22);put('ΤΟ ΤΗΛΕΦΩΝΟ',44,265,68,140,22)}else{put('DO NOT ANSWER',26,45,54,140,19);put('THE PHONE',60,265,78,140,26)}
+  return c.toDataURL('image/png') }
+function paper(lang){ const c=document.createElement('canvas');c.width=724;c.height=1024;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,724,1024);g.globalCompositeOperation='lighter';g.fillStyle='#f00';const el=lang=='el';
+  g.textAlign='center';g.textBaseline='middle';g.font='700 104px "Liberation Sans Narrow","Arial Narrow",Arial,sans-serif';g.fillText(el?'ΕΣΩΤΕΡΙΚΑ':'EXTENSIONS',362,110,600);g.fillRect(64,180,596,8);
+  const L=(el?['Κέντρο','Ιατρείο','Αρχείο','Αντλίες','Πλυντήρια','Κοιτώνες']:['Control','Infirmary','Archive','Pumps','Laundry','Dorms']).map((a,i)=>[a,['40','32','34','33','38','41'][i]]);
+  L.forEach(([a,b],i)=>{const y=262+i*126;g.font='400 84px Arial,sans-serif';g.textAlign='left';g.fillText(a,76,y);g.textAlign='right';g.fillText(b,648,y)}); g.strokeStyle='#0f0';g.lineCap='round'; [1,2,3,5].forEach((i,k)=>{const y=262+i*126;for(let b=0;b<3;b++){g.lineWidth=12+b*5;g.beginPath();g.moveTo(58+k*5,y-10+b*9);g.bezierCurveTo(210,y+22-b*16,440,y-28+b*15,658-k*9,y+12-b*11);g.stroke()}}); g.lineWidth=16;g.beginPath();g.ellipse(362,262,318,66,-.02,0,6.6);g.stroke();
+  return c.toDataURL('image/png') }

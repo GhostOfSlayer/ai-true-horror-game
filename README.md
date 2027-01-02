@@ -45,7 +45,7 @@ Ten chapters, three endings, progress saved on your phone.
 Όροφος −3, νυχτερινή βάρδια. Κάτι ξέφυγε και μιλάει με τις φωνές των συναδέλφων σου. Είσαι μόνος στο κέντρο: βρες τους ζωντανούς, φέρε τους στο ασανσέρ, και μην είσαι ποτέ σίγουρος με ποιον μιλάς.
 
 <table><tr>
-<td><img src="docs/media/el-1.jpg" alt="Η βάρδια ξεκινά"></td><td><img src="docs/media/el-2.jpg" alt="Στον όροφο −3"></td>
+<td><img src="docs/media/el-1.jpg" alt="Αυτό που ακούει"></td><td><img src="docs/media/el-2.jpg" alt="Στον όροφο −3"></td>
 </tr></table>
 
 ## Πώς παίζεται

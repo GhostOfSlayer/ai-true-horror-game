@@ -1,8 +1,8 @@
 class_name App
 extends Node
 ## Ό,τι δεν είναι παιχνίδι: ρυθμίσεις, αντίγραφο προόδου, ενημέρωση, σχόλια, μέτρηση.
-const VERSION := "4.0.1"
-const CODE := 21
+const VERSION := "4.1"
+const CODE := 22
 const REPO := "https://github.com/GhostOfSlayer/ai-true-horror-game"
 const PLAY := "https://ghostofslayer.github.io/ai-true-horror-game/play/"
 const UPDATE_URL := "https://raw.githubusercontent.com/GhostOfSlayer/ai-true-horror-game/main/version.json"
@@ -14,6 +14,8 @@ const FORM_DETAILS := ""       # entry.NNN της ερώτησης «Στοιχ�
 const STATS := ""
 const BACKUP := "SYN1."
 ## Δοκιμαστικό build που τελειώνει μετά το 5ο κεφάλαιο (tools/build_test.sh). Στα bots: όρισμα part5.
+## Δοκιμαστικό build με όλα τα κεφάλαια ανοιχτά στο μενού «Κεφάλαια».
+static func all_open() -> bool: return OS.has_feature("chapters") or "chapters" in OS.get_cmdline_user_args()
 static func part() -> int: return 5 if OS.has_feature("part5") or "part5" in OS.get_cmdline_user_args() else 0
 
 var m: Node
