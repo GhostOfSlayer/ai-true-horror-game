@@ -121,7 +121,7 @@ void fragment(){
 }"
 static var _code := {}
 static func _shader(c: String) -> ShaderMaterial:
-	if not _code.has(c): var s := Shader.new(); s.code = Hall.actor(c, .55 if c in [Subscriber.SKIN, Subscriber.HEAD] else 1.0); _code[c] = s
+	if not _code.has(c): _code[c] = Kit.shader(Hall.actor(c, .55 if c in [Subscriber.SKIN, Subscriber.HEAD] else 1.0))
 	var m := ShaderMaterial.new(); m.shader = _code[c]; m.set_shader_parameter("mz_map", Mood.map); return m
 
 ## Απλό υλικό, το χρησιμοποιεί το τέρας.

@@ -36,21 +36,19 @@ const GAIN := {"L": 1.3, "D": 1.25, "A": 1.0, "I": 1.1, "G": .9, "W1": .8, "K": 
 const SLOTS := 4
 
 const LIB := "
-global uniform vec4 mz_a0; global uniform vec4 mz_a1; global uniform vec4 mz_a2; global uniform vec4 mz_a3; global uniform vec4 mz_b0; global uniform vec4 mz_b1; global uniform vec4 mz_b2; global uniform vec4 mz_b3;
-global uniform vec4 mz_c0; global uniform vec4 mz_c1; global uniform vec4 mz_c2; global uniform vec4 mz_c3; global uniform vec4 mz_l; global uniform vec4 mz_w; global uniform vec4 mz_t;
+global uniform vec4 mz_l; global uniform vec4 mz_w; global uniform vec4 mz_t;
 uniform sampler2D mz_map : filter_linear, repeat_disable; const int SLOTS = COUNT;
-vec4 mza(int i){ return i == 0 ? mz_a0 : i == 1 ? mz_a1 : i == 2 ? mz_a2 : mz_a3; } vec4 mzb(int i){ return i == 0 ? mz_b0 : i == 1 ? mz_b1 : i == 2 ? mz_b2 : mz_b3; } vec4 mzc(int i){ return i == 0 ? mz_c0 : i == 1 ? mz_c1 : i == 2 ? mz_c2 : mz_c3; }
+vec4 mza(int i){ return texelFetch(mz_src, ivec2(i, 0), 0); } vec4 mzb(int i){ return texelFetch(mz_src, ivec2(i, 1), 0); } vec4 mzc(int i){ return texelFetch(mz_src, ivec2(i, 2), 0); }
 float min_(vec4 b, vec3 w){ return step(b.x, w.x) * step(w.x, b.y) * step(b.z, w.z) * step(w.z, b.w); }
 vec3 mcol(vec3 w){ return textureLod(mz_map, vec2(w.x / 49.4 + .0263158, w.z / 44.2 + .0294118), 0.0).rgb * mz_t.rgb; }
 // γύρω από ένα τηλέφωνο που χτυπάει ο χώρος γίνεται όπως ήταν
 float mlife(vec3 w){ return mz_l.w * hss(mz_l.z, mz_l.z - 2.6, distance(w.xz, mz_l.xy)); }
-float msoft(vec3 o, vec3 d, float a, float b, vec3 c, float s){ vec3 q = c - o; float m = dot(q, d); float h = sqrt(max(dot(q, q) - m * m, 0.0) + s * s); return (atan((b - m) / h) - atan((a - m) / h)) / h; }
+float msoft(vec3 o, vec3 d, float a, float b, vec3 c, float s){ vec3 q = c - o; float m = dot(q, d); float h = inversesqrt(max(dot(q, q) - m * m, 0.0) + s * s); return datan((b - m) * h, (a - m) * h) * h; }
 // ο αέρας: κάθε ζώνη φέγγει μόνο στο κομμάτι της ακτίνας που περνάει από μέσα της
 vec3 mair(vec3 ro, vec3 rd, float t){ vec3 f = vec3(0.0); vec3 iv = 1.0 / mix(rd, sign(rd + 1e-6) * 1e-4, step(abs(rd), vec3(1e-4)));
 	for (int i = 0; i < SLOTS; i++) { vec4 s = mzb(i); if (s.w < .004) continue; vec4 b = mza(i); vec4 c = mzc(i); vec2 x = (b.xy - ro.x) * iv.x; vec2 z = (b.zw - ro.z) * iv.z; float t0 = max(max(min(x.x, x.y), min(z.x, z.y)), 0.0); float t1 = min(min(max(x.x, x.y), max(z.x, z.y)), t); if (t1 <= t0) continue;
-		vec3 q = s.xyz - ro; float mu = clamp(dot(rd, q) / length(q), 0.0, 1.0);
-		if (c.w < 1.5) { float m2 = mu * mu; float ph = .12 + 1.3 * pow(mu, 34.0) + .42 * m2 * m2 * m2; f += c.rgb * s.w * ph * msoft(ro, rd, t0, t1, s.xyz, 6.4) * 6.4 * .134 * 6.4 * mz_w.y; }
-		else f += c.rgb * s.w * (.16 + .5 * mu * mu * mu) * min(msoft(ro, rd, t0, t1, s.xyz, .55), 4.0) * mz_w.y * 2.2; }
+		vec3 q = s.xyz - ro; float mu = max(dot(rd, q) * inversesqrt(dot(q, q)), 0.0); float m2 = mu * mu; bool dr = c.w < 1.5; float air = msoft(ro, rd, t0, t1, s.xyz, dr ? 6.4 : .55);
+		f += c.rgb * (s.w * mz_w.y * (dr ? (.12 + 1.3 * p34(mu) + .42 * m2 * m2 * m2) * air * 5.48864 : (.16 + .5 * m2 * mu) * min(air, 4.0) * 2.2)); }
 	return f * mz_t.w + mz_h.rgb * (1.0 - exp(-t * .06)) + mcol(ro + rd * min(t, 12.0) * .8) * ((1.0 - exp(-t * .075)) * mz_w.w + (mz_e.y > .01 ? mz_e.y * exp(-max(ro.y, 0.0) * 2.6) * mlow(rd.y * 2.6, min(t, 60.0)) : 0.0)); }
 // νερό που τρέχει στα τζάμια: το φως που πέφτει από αυτά κυματίζει
 float mrain(vec3 w){ if (mz_e.x < .01) return 1.0; vec2 p = vec2(w.x + w.z * .8, w.y * .35 + (w.z - w.x * .8) * .5 + TIME * .22); float a = textureLod(hl_wall, p * vec2(.42, .30), 5.0).a; float b = textureLod(hl_wall, p * vec2(.31, .22) + vec2(.37, TIME * .05), 5.0).a; return mix(1.0, .45 + 1.5 * hss(.075, .0, abs(a - b)), mz_e.x); }
@@ -71,29 +69,25 @@ uniform sampler2D light_cold : filter_linear, repeat_disable; uniform vec3 coldk
 ## Οι επιφάνειες του Level έξω από τον νότιο διάδρομο: τελευταίο κομμάτι του fragment.
 const SURF := "
 	vec3 ro = CAMERA_POSITION_WORLD; vec3 rd = w - ro; float vt = length(rd); rd /= vt; vec3 hp = hfilm(w); float life = mlife(w); vec3 a0 = hl(c); vec3 a1 = a0 * 1.7 + vec3(.030, .013, .005); float r0 = r; float r1 = r * .6; float nz = .5; float hb = clamp(1.3 - vt * .09, .25, 1.0); vec3 tg = clamp(mix(vec3(dot(tint, vec3(.33))), tint, 1.7), 0.0, 1.0);
-#ifdef FILMTEX
-	vec3 hg = hdir(gn);
-  #if defined(GROUND)
+	if (f_film) { vec3 hg = hdir(gn);
+  #ifdef GROUND
 	vec2 u = vec2(hp.z / 7.8, .5 - hp.x / 2.6); vec4 q = texture(hl_d, u); vec3 k = texture(hl_n, u).rgb; a0 = hl(q.rgb) * .625; nz = (q.a - .15) / .85; float pd = hss(.34, .48, texture(grime, hp.xz * .083).r * .75 + texture(grime, hp.zx * .31 + .2).b * .25) * (1.0 - life); a0 *= mix(.62, .30, pd); r0 = mix(k.b, .05, pd); wn = normalize(vec3(-(k.r - .5) * 2.0 * hb * (1.0 - pd * .93), 1.0, -(k.g - .5) * 2.0 * hb * (1.0 - pd * .93)));
 	vec2 gg = hp.xz / .325; vec2 fw = max(fwidth(hp.xz) / .325, vec2(.001)); vec2 ci = 2.0 * (abs(fract((gg - .5 * fw) * .5) - .5) - abs(fract((gg + .5 * fw) * .5) - .5)) / fw; a1 = mix(vec3(.50, .40, .265), vec3(.125, .012, .011), .5 - .5 * ci.x * ci.y); r1 = .16;
-  #elif defined(WALL)
-	bool side = abs(hg.x) > .6; float hy = hp.y < 1.18 ? hp.y * .8347 : .985 + (hp.y - 1.18) * 1.1134; float of = fract(sin(dot(round(abs(gn.xz) * w.xz * 2.0), vec2(12.9, 78.2))) * 437.5); vec2 u = vec2((side ? hp.z : hp.x) / 8.0 + of, 1.0 - hy / 3.0); vec4 q = texture(hl_d, u); vec3 k = texture(hl_n, u).rgb; a0 = hl(q.rgb) * .625; nz = (q.a - .15) / .85; r0 = k.b; vec2 kn = (k.rg - .5) * 2.0 * hb; vec3 hn = normalize(hg + (side ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * kn.x + vec3(0.0, 1.0, 0.0) * kn.y); wn = vec3(-hn.z, hn.y, -hn.x);
-	a1 = vec3(.594, .482, .318) * (.95 + .08 * nz); r1 = .42;
-    #ifdef TINTED
-	float rk = clamp((a0.r - max(a0.g, a0.b) * 1.6) * 30.0, 0.0, 1.0); a0 = mix(a0, tg * dot(a0, vec3(.9, .4, .3)) * 2.6, rk); a1 = tg * .75; r1 = .20;
-    #endif
   #else
-	vec2 u = vec2(hp.z / 7.8, .5 - hp.x / 2.6); vec4 q = texture(hl_d, u); vec3 k = texture(hl_n, u).rgb; a0 = hl(q.rgb) * .625; nz = (q.a - .15) / .85; r0 = .85; wn = normalize(vec3(-(k.r - .5) * 2.0 * hb, -1.0, -(k.g - .5) * 2.0 * hb)); a1 = vec3(.50, .43, .32); r1 = .8;
+	if (f_wall) { bool side = abs(hg.x) > .6; float hy = hp.y < 1.18 ? hp.y * .8347 : .985 + (hp.y - 1.18) * 1.1134; float of = fract(sin(dot(round(abs(gn.xz) * w.xz * 2.0), vec2(12.9, 78.2))) * 437.5); vec2 u = vec2((side ? hp.z : hp.x) / 8.0 + of, 1.0 - hy / 3.0); vec4 q = texture(hl_d, u); vec3 k = texture(hl_n, u).rgb; a0 = hl(q.rgb) * .625; nz = (q.a - .15) / .85; r0 = k.b; vec2 kn = (k.rg - .5) * 2.0 * hb; vec3 hn = normalize(hg + (side ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)) * kn.x + vec3(0.0, 1.0, 0.0) * kn.y); wn = vec3(-hn.z, hn.y, -hn.x);
+	a1 = vec3(.594, .482, .318) * (.95 + .08 * nz); r1 = .42;
+	if (f_tint) { float rk = clamp((a0.r - max(a0.g, a0.b) * 1.6) * 30.0, 0.0, 1.0); a0 = mix(a0, tg * dot(a0, vec3(.9, .4, .3)) * 2.6, rk); a1 = tg * .75; r1 = .20; }
+	} else { vec2 u = vec2(hp.z / 7.8, .5 - hp.x / 2.6); vec4 q = texture(hl_d, u); vec3 k = texture(hl_n, u).rgb; a0 = hl(q.rgb) * .625; nz = (q.a - .15) / .85; r0 = .85; wn = normalize(vec3(-(k.r - .5) * 2.0 * hb, -1.0, -(k.g - .5) * 2.0 * hb)); a1 = vec3(.50, .43, .32); r1 = .8; }
   #endif
-#elif defined(WALL) || defined(GROUND)
-	nz = g.b; a1 = hl(t.rgb) * 1.3; a1 *= mix(vec3(1.0), hl(tint * 2.0), t.a * .6);
-#endif
-	float hh = clamp(life * 1.7 - nz * .7, 0.0, 1.0); vec3 a = mix(a0, a1, hh); float rr = mix(r0, r1, hh);
-#ifdef MAPPED
-	vec3 cl = texture(light_cold, UV2).rgb;
+	}
+#ifdef GROUND
+	else {
 #else
-	vec3 cl = coldv;
+	else if (f_wall) {
 #endif
+		nz = g.b; a1 = hl(t.rgb) * 1.3; a1 *= mix(vec3(1.0), hl(tint * 2.0), t.a * .6); }
+	float hh = clamp(life * 1.7 - nz * .7, 0.0, 1.0); vec3 a = mix(a0, a1, hh); float rr = mix(r0, r1, hh);
+	vec3 cl = coldv; if (f_map) cl = texture(light_cold, UV2).rgb;
 	cl *= cl * coldk; cl.b *= mrain(w); vec3 zc = mcol(w + gn * .17); float oc = .5 + .5 * (ao * ao * .55 + ao * .45); vec3 sd = vec3(0.0); vec3 sp = vec3(0.0); vec3 rc = vec3(0.0);
 #if defined(GROUND)
 	vec3 rf = reflect(rd, wn); rf.y = max(rf.y, .02); rf = normalize(rf); float bl = rr * rr;
@@ -101,8 +95,8 @@ const SURF := "
 	for (int i = 0; i < SLOTS; i++) { vec4 s = mzb(i); if (s.w < .004 || min_(mza(i) + vec4(-.1, .1, -.1, .1), w) < .5) continue; vec3 o = s.xyz - w; float d2 = dot(o, o); sd += o * (s.w / (d2 * sqrt(d2) + .2)); vec4 k2 = mzc(i);
 #if defined(GROUND)
 		bool ax = mod(k2.w, 2.0) < .5; float ra = ax ? rf.x : rf.z; float tz = (ax ? o.x : o.z) / (abs(ra) < .001 ? .001 : ra); if (tz > 0.0) { vec3 h2 = rf * tz - o; float b = bl * tz * .9 + .03; vec2 e2 = k2.w < 1.5 ? vec2(abs(abs(ax ? h2.z : h2.x) - .46) - .37, abs(h2.y) - .90) : vec2(abs(ax ? h2.z : h2.x) - .5, abs(h2.y) - .28); rc += k2.rgb * s.w * mz_t.w * (k2.w < 1.5 ? 2.3 : 5.0) * hss(b, -b, e2.x) * hss(b, -b, e2.y); }
-#elif defined(SPEC) && !defined(LITE)
-		sp += k2.rgb * s.w * mz_t.w * hspec(wn, -rd, o * inversesqrt(d2), rr, .05) * (k2.w < 1.5 ? 30.0 / (d2 + 6.0) : 3.0 / (d2 + 1.0)) * min(1.0, cl.r * 14.0);
+#elif !defined(LITE)
+		if (f_spec) sp += k2.rgb * s.w * mz_t.w * hspec(wn, -rd, o * inversesqrt(d2), rr, .05) * (k2.w < 1.5 ? 30.0 / (d2 + 6.0) : 3.0 / (d2 + 1.0)) * min(1.0, cl.r * 14.0);
 #endif
 	}
 	float sl = max(length(sd), .0001); sd /= sl; float rel = clamp(1.0 + (dot(wn, sd) - dot(gn, sd)) * 1.5, .15, 2.2);
@@ -110,12 +104,12 @@ const SURF := "
 	// οι λάμπες του ορόφου: ζεστές, με το ανάγλυφο στη φορά τους
 	vec3 up = normalize(lpos[id.x].xyz - w) * lm.r + normalize(lpos[id.y].xyz - w) * lm.g + normalize(lpos[id.z].xyz - w) * lm.b; float ul = max(length(up), .001); up /= ul; vec3 WK = mix(vec3(.72, .95, .88), vec3(1.3, .66, .26) * 2.4, life) * mz_w.x;
 	vec3 warm = (L0 * lm.r + L1 * lm.g + L2 * lm.b) * WK * clamp(1.0 + (dot(up, wn) - dot(up, gn)) * 1.4, .25, 2.0) + vec3(1.0, .60, .27) * life * .17 * oc;
-#if defined(SPEC) && (defined(GROUND) || !defined(LITE))
-	{ vec3 r3 = reflect(rd, wn); float al = max(rr * rr, .012); float f = .035 + .75 * pow(1.0 - clamp(dot(-rd, wn), 0.0, 1.0), 5.0) * (1.0 - rr); sp += f * .055 * WK / mz_w.x * (L0 * smoothstep(.0, .05, lm.r) * tube(lpos[id.x], r3, wn, al) + L1 * smoothstep(.0, .05, lm.g) * tube(lpos[id.y], r3, wn, al) + L2 * smoothstep(.0, .05, lm.b) * tube(lpos[id.z], r3, wn, al)); }
+#if defined(GROUND) || !defined(LITE)
+	if (f_spec) { vec3 r3 = reflect(rd, wn); float al = max(rr * rr, .012); float f = .035 + .75 * p5(1.0 - clamp(dot(-rd, wn), 0.0, 1.0)) * (1.0 - rr); sp += f * .055 * WK / mz_w.x * (L0 * smoothstep(.0, .05, lm.r) * tube(lpos[id.x], r3, wn, al) + L1 * smoothstep(.0, .05, lm.g) * tube(lpos[id.y], r3, wn, al) + L2 * smoothstep(.0, .05, lm.b) * tube(lpos[id.z], r3, wn, al)); }
 #endif
 	vec3 hc = a * (warm + cold) + sp;
 #if defined(GROUND)
-	{ float f = .04 + .96 * pow(1.0 - clamp(dot(wn, -rd), 0.0, 1.0), 5.0); float gl = (1.0 - hss(.1, .7, rr)) * min(f, .85); rc += (zc * mz_w.z * 1.6 + zc * cl.r * .5 + (L0 * lm.r + L1 * lm.g + L2 * lm.b) * WK * .30) * oc;
+	{ float f = .04 + .96 * p5(1.0 - clamp(dot(wn, -rd), 0.0, 1.0)); float gl = (1.0 - hss(.1, .7, rr)) * min(f, .85); rc += (zc * mz_w.z * 1.6 + zc * cl.r * .5 + (L0 * lm.r + L1 * lm.g + L2 * lm.b) * WK * .30) * oc;
 #ifndef LITE
 	rc += mair(w, rf, 14.0) * 3.5;
 #endif
@@ -165,13 +159,12 @@ var dip := 1.0                   # εκείνο περνάει: το φως χα
 static func lib() -> String: return Hall.lib() + LIB.replace("COUNT", "3" if Kit.small else "4")
 static func dress(m: ShaderMaterial) -> void: m.set_shader_parameter("mz_map", map); m.set_shader_parameter("hl_wall", Kit.pic("res://level/hall_wall_d.webp"))
 static func mat(code: String) -> ShaderMaterial:
-	if not _mats.has(code): var m := ShaderMaterial.new(); var s := Shader.new(); s.code = code.replace("LIB", lib()); m.shader = s; dress(m); _mats[code] = m
+	if not _mats.has(code): var m := ShaderMaterial.new(); m.shader = Kit.shader(code.replace("LIB", lib())); dress(m); _mats[code] = m
 	return _mats[code]
 
 static func globals() -> void:
 	if ready_: return
 	ready_ = true
-	for q in ["a", "b", "c"]: for i in 4: RenderingServer.global_shader_parameter_add("mz_%s%d" % [q, i], RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
 	for q in ["mz_l", "mz_w", "mz_t", "mz_e", "mz_h"]: RenderingServer.global_shader_parameter_add(q, RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ONE)
 	_im = Image.create(76, 68, false, Image.FORMAT_RGBAH); map = ImageTexture.create_from_image(_im); paint()
 
@@ -305,7 +298,7 @@ func step(d: float, player: Vector3, snap := false) -> void:
 	var S := RenderingServer
 	for i in SLOTS:
 		var s: Array = slots[i]; var on: bool = s[0] >= 0 and i < n; var q: Array = src[s[0]] if on else src[0]; var c: Vector3 = q[2]; var hall: bool = on and s[0] == SOUTH
-		S.global_shader_parameter_set("mz_a%d" % i, q[0]); S.global_shader_parameter_set("mz_b%d" % i, Vector4(q[1].x, q[1].y, q[1].z, smoothstep(0, 1, s[1]) * (w.hall.glow if hall else 1.0) if on else 0.0)); c *= tint; S.global_shader_parameter_set("mz_c%d" % i, Vector4(c.x, c.y, c.z, q[3]))
+		var bx: Vector4 = q[0]; c *= tint; Hall.src.set_pixel(i, 0, Color(bx.x, bx.y, bx.z, bx.w)); Hall.src.set_pixel(i, 1, Color(q[1].x, q[1].y, q[1].z, smoothstep(0, 1, s[1]) * (w.hall.glow if hall else 1.0) if on else 0.0)); Hall.src.set_pixel(i, 2, Color(c.x, c.y, c.z, q[3]))
 	# όσο χτυπάει ένα τηλέφωνο (εκτός από το 40, που είναι του Hall) ζωντανεύει ο χώρος γύρω του
 	var ph: Variant = null
 	for i in w.phones.size(): if i != Hall.PHONE and w.phones[i].ringing > 0: ph = w.phones[i]

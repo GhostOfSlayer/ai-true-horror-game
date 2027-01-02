@@ -64,7 +64,7 @@ func _west() -> void:
 
 ## Κουρτίνες από ψυκτικό θάλαμο. Πίσω τους βλέπεις μόνο σκιές, και ένα κόκκινο φωτάκι.
 func _east() -> void:
-	strips = ShaderMaterial.new(); var sh := Shader.new(); sh.code = PLASTIC; strips.shader = sh; var rail := Kit.mat("", .5, Color(.10, .11, .12), .6)
+	strips = ShaderMaterial.new(); strips.shader = Kit.shader(PLASTIC); var rail := Kit.mat("", .5, Color(.10, .11, .12), .6)
 	for y in [5.45, 8.3, 11.0, 13.2]:
 		Kit.box(Vector3(2.56, .07, .07), Vector3(17 * C, 2.52, y * C), rail, east).layers = 1
 		for i in 9:

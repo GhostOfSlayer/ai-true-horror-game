@@ -69,6 +69,11 @@ func _ready() -> void:
 	torch.shadow_enabled = true; torch.shadow_bias = .06; torch.position = Vector3(.2, -.2, .05); cam.add_child(torch)
 	face = OmniLight3D.new(); face.light_color = Color(1, .8, .7); face.omni_range = 1.7; face.light_energy = 0.0; face.position = Vector3(.45, .2, -.45); cam.add_child(face)
 	fill = OmniLight3D.new(); fill.light_color = Color(1, .9, .78); fill.omni_range = 6.5; fill.omni_attenuation = .8; fill.light_energy = .22; fill.position = Vector3(0, .1, -.9); fill.light_specular = 0.0; cam.add_child(fill)
+	if OS.has_feature("web"):
+		# Browser: ένα μόνο πρόγραμμα για κάθε υλικό. Η μηχανή φτιάχνει άλλο για κάθε συνδυασμό φώτων, γι' αυτό δύο αόρατα φώτα φτάνουν παντού και ο συνδυασμός δεν αλλάζει ποτέ.
+		# Ο φακός είναι δίπλα στο μάτι: η σκιά του σχεδόν δεν φαίνεται, αλλά διπλασίαζε τα προγράμματα και τη δουλειά κάθε καρέ.
+		torch.shadow_enabled = false; var a := OmniLight3D.new(); a.omni_range = 90.0; var b := SpotLight3D.new(); b.spot_range = 90.0; b.spot_angle = 89.0
+		for q: Light3D in [a, b]: q.light_energy = .0001; q.light_specular = 0.0; cam.add_child(q)
 	var dust := CPUParticles3D.new(); dust.amount = 36; dust.lifetime = 7; dust.preprocess = 7; dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; dust.emission_box_extents = Vector3(2, 1.2, 2.5); dust.gravity = Vector3(0, -.01, 0); dust.initial_velocity_max = .06; dust.position = Vector3(0, 0, -2.6)
 	var qm := QuadMesh.new(); qm.size = Vector2(.011, .011); var dm := Kit.glow(Color(.5, .42, .32)); dm.albedo_texture = Kit.tex("halo"); dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; dm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; qm.material = dm; dust.mesh = qm; cam.add_child(dust)
 	wings = Wings.new(); wings.m = self; add_child(wings); wings.build(); Mood.adopt(world); Mood.adopt(wings)
@@ -342,10 +347,17 @@ func aim(p: Vector3) -> float: return (-cam.global_basis.z).angle_to(p - cam.glo
 
 # ---------------------------------------------------------------- κάθε καρέ
 func _process(d: float) -> void:
+	if not warmed and Warm.wanted(self):
+		if warm == null: warm = Warm.new(); warm.m = self; add_child(warm)
+		warmed = warm.step(); return
 	if auto: step(minf(d, .05)); _keep_smooth(d)
 
 const BRIGHT := [Vector2(.7, .5), Vector2(.85, .75), Vector2(1, 1), Vector2(1.35, 3.5), Vector2(1.75, 7)]      # έκθεση, φως στις σκιές
 var rich := false
+var warm: Warm
+var warmed := false
+var heavy := 0                # συνεχόμενα πολύ αργά καρέ
+var least := .56              # ως πού χαμηλώνει η ανάλυση του 3D
 var edge := .8             # πόσο σκοτεινές είναι οι άκρες της οθόνης
 var gfx := -1            # ποια ρύθμιση γραφικών ισχύει τώρα
 var slow := 0.0
@@ -362,14 +374,17 @@ func _graphics() -> void:
 	v.positional_shadow_atlas_size = 8192 if top and rich else 4096 if rich else 1024
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if rich else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	if rich: env.glow_intensity = .55; env.glow_strength = 1.05; env.glow_bloom = .04; env.glow_hdr_threshold = .85; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	v.scaling_3d_scale = (1.5 if top and win.x * win.y <= 2100000 else 1.0) if rich or top else clampf((720.0 if fast else 820.0) / maxf(mini(win.x, win.y), 1.0), .5, 1.0)
+	# ποτέ ακριβώς 1 χωρίς τα έξτρα εφέ: στο 1 η μηχανή χρησιμοποιεί άλλα προγράμματα, και μόλις χαμήλωνε η ανάλυση τα ετοίμαζε όλα ξανά μέσα στη βάρδια
+	var side := maxf(mini(win.x, win.y), 1.0); var web := OS.has_feature("web") and not hud.big_screen; var lines := (540.0 if fast else 640.0) if web else 720.0 if fast else 820.0
+	v.scaling_3d_scale = (1.5 if top and win.x * win.y <= 2100000 else 1.0) if rich else .99 if top else clampf(lines / side, .45 if web else .5, .99); least = clampf(400.0 / side, .34, .56) if web else .56
 
 ## Αν η συσκευή ζορίζεται παρ' όλα αυτά, πρώτα σβήνουν τα έξτρα εφέ και μετά χαμηλώνει η ανάλυση του 3D.
 func _keep_smooth(d: float) -> void:
-	slow = clampf(slow + (d if d > .0285 else -d * .5), 0.0, 3.0) if d < .25 else slow
+	heavy = heavy + 1 if d >= .25 else 0      # ένα αργό καρέ είναι φόρτωση, πολλά μαζί είναι συσκευή που δεν προλαβαίνει
+	if d < .25 or heavy > 3: slow = clampf(slow + (d * (2.0 if d > .05 else 1.0) if d > .0285 else -d * .5), 0.0, 3.0)
 	if slow > 2.0 and rich and env.ssao_enabled: env.ssao_enabled = false; get_viewport().scaling_3d_scale = 1.0; slow = 0.0
-	if slow > 2.0 and rich: rich = false; env.glow_enabled = false; get_viewport().msaa_3d = Viewport.MSAA_2X; get_viewport().positional_shadow_atlas_size = 2048; slow = 0.0
-	if slow > 2.0 and get_viewport().scaling_3d_scale > .56: get_viewport().scaling_3d_scale -= .1; slow = 0.0
+	if slow > 2.0 and rich: rich = false; env.glow_enabled = false; get_viewport().scaling_3d_scale = .99; get_viewport().msaa_3d = Viewport.MSAA_2X; get_viewport().positional_shadow_atlas_size = 2048; slow = 0.0
+	if slow > 2.0 and get_viewport().scaling_3d_scale > least + .01: get_viewport().scaling_3d_scale = maxf(least, get_viewport().scaling_3d_scale - .1); slow = 0.0
 
 func step(d: float) -> void:
 	film.show_it(state == "title"); film.step(d); fx_rect.visible = state != "title"; get_viewport().disable_3d = state == "title"; t += d; sfx.step(d); mic.step(d); sfx.freeze(state == "play" and hud.screen in MENUS)

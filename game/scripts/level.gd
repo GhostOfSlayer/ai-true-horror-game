@@ -24,38 +24,29 @@ uniform vec4 lamp[40];
 uniform vec4 lpos[40];
 uniform float gloss = 1.0;
 uniform float bump = 1.0;
+uniform float shine = .45; uniform bool f_map = false; uniform bool f_wall = false; uniform bool f_tint = false; uniform bool f_plain = false; uniform bool f_spec = false; uniform bool f_film = false;
 varying flat ivec3 id;
 varying vec3 tint;
 varying vec3 wp;
 //COLDV
 void vertex(){ id = ivec3(CUSTOM0.rgb + .5); UNPACK wp = VERTEX; COLDU }
 //HALLLIB
-#ifdef SPEC
 float tube(vec4 l, vec3 r, vec3 n, float a){
 	vec3 ax = l.w > 1.5 ? vec3(.04, 0.0, 0.0) : l.w > .5 ? vec3(.62, 0.0, 0.0) : vec3(0.0, 0.0, .62); vec3 l0 = l.xyz - ax - wp; vec3 ld = ax * 2.0; float rl = dot(r, ld);
 	float t = clamp((dot(r, l0) * rl - dot(l0, ld)) / (dot(ld, ld) - rl * rl + .0001), 0.0, 1.0); vec3 p = l0 + ld * t; vec3 c = dot(p, r) * r - p; p += c * clamp(.05 / max(length(c), .001), 0.0, 1.0);
 	float d2 = dot(p, p); vec3 v = p * inversesqrt(d2); float c2 = max(dot(r, v), 0.0); float a2 = clamp(a + .05 / sqrt(d2), 0.0, 1.0);
 	float q = a2 * a2; float k = c2 * c2 * (q - 1.0) + 1.0; return a / a2 * q / (k * k) * step(0.0, dot(n, v)) / (1.0 + d2 * .12);
 }
-#endif
 void fragment(){
 	vec3 w = wp; vec4 t = texture(alb, UV); t.a = clamp((t.a - .1) / .9, 0.0, 1.0); vec3 m = texture(nm, UV).rgb;
-#ifdef MAPPED
-	vec3 lm = texture(light, UV2).rgb; float ao = texture(light_ao, UV2).r;
-#else
-	vec3 lm = COLOR.rgb; float ao = COLOR.a;
-#endif
+	vec3 lm = COLOR.rgb; float ao = COLOR.a; if (f_map) { lm = texture(light, UV2).rgb; ao = texture(light_ao, UV2).r; }
 	lm *= lm;
 	vec3 c = t.rgb; float r = m.b * gloss;
-#ifdef TINTED
-	c *= mix(vec3(1.0), tint * 2.0, t.a);
-#elif defined(PLAIN)
-	c *= tint;
-#endif
+	if (f_tint) c *= mix(vec3(1.0), tint * 2.0, t.a); else if (f_plain) c *= tint;
 	vec3 n = vec3(m.rg * 2.0 - 1.0, 0.0);
-#ifdef WALL
-	float s = w.x + w.z; vec3 g = texture(grime, vec2(s * .21, -w.y * .16 + s * .013)).rgb; float run = g.g * smoothstep(.5, 2.9, w.y); float low = smoothstep(.55, .0, w.y);
-	c *= mix(vec3(1.0), vec3(.34, .29, .22), clamp(run * .85 + low * (.45 + g.b * .5), 0.0, 1.0)); c *= mix(vec3(1.0), vec3(.42, .42, .33), g.r * .75 * smoothstep(1.2, 2.6, w.y)); c *= .82 + .3 * g.b; r = mix(r, .28, run * .6);
+#ifndef GROUND
+	vec3 g = vec3(.5); if (f_wall) { float s = w.x + w.z; g = texture(grime, vec2(s * .21, -w.y * .16 + s * .013)).rgb; float run = g.g * smoothstep(.5, 2.9, w.y); float low = smoothstep(.55, .0, w.y);
+	c *= mix(vec3(1.0), vec3(.34, .29, .22), clamp(run * .85 + low * (.45 + g.b * .5), 0.0, 1.0)); c *= mix(vec3(1.0), vec3(.42, .42, .33), g.r * .75 * smoothstep(1.2, 2.6, w.y)); c *= .82 + .3 * g.b; r = mix(r, .28, run * .6); }
 #endif
 #ifdef GROUND
 	vec3 g = texture(grime, w.xz * .137).rgb; vec3 g2 = texture(grime, w.zx * .43 + .2).rgb; float wet = smoothstep(.52, .78, g.r * .9 + (g2.b - .5) * .35); float dirt = clamp((1.0 - ao) * 1.5 + g2.r * .35, 0.0, 1.0);
@@ -65,17 +56,8 @@ void fragment(){
 	vec3 L0 = lamp[id.x].rgb; vec3 L1 = lamp[id.y].rgb; vec3 L2 = lamp[id.z].rgb;
 	vec3 gn = mat3(INV_VIEW_MATRIX) * NORMAL; vec3 e = vec3(0.0);
 	//OLD
-	{ e = c * (L0 * lm.r + L1 * lm.g + L2 * lm.b);
-	// το ανάγλυφο φαίνεται και στο ψημένο φως
-	vec3 up = normalize(lpos[id.x].xyz - w) * lm.r + normalize(lpos[id.y].xyz - w) * lm.g + normalize(lpos[id.z].xyz - w) * lm.b; float ul = max(length(up), .001); up /= ul;
-	e *= clamp(1.0 + (dot(up, wn) - dot(up, gn)) * 1.6, .25, 2.0);
-#ifdef SPEC
-	vec3 v = normalize(CAMERA_POSITION_WORLD - w); vec3 rf = reflect(-v, wn); float a = max(r * r, .012); float f = .035 + .75 * pow(1.0 - clamp(dot(v, wn), 0.0, 1.0), 5.0) * (1.0 - r);
-	e += f * .075 * (L0 * smoothstep(.0, .05, lm.r) * tube(lpos[id.x], rf, wn, a) + L1 * smoothstep(.0, .05, lm.g) * tube(lpos[id.y], rf, wn, a) + L2 * smoothstep(.0, .05, lm.b) * tube(lpos[id.z], rf, wn, a));
-#endif
-	}
 //HALL
-	ALBEDO = c * mix(.35, 1.0, ao); NORMAL = vn; ROUGHNESS = clamp(r, .05, 1.0); SPECULAR = SHINE; EMISSION = e; AO = ao; AO_LIGHT_AFFECT = 0.0;
+	ALBEDO = c * mix(.35, 1.0, ao); NORMAL = vn; ROUGHNESS = clamp(r, .05, 1.0); SPECULAR = shine; EMISSION = e; AO = ao; AO_LIGHT_AFFECT = 0.0;
 }"
 const LIT := "shader_type spatial; render_mode unshaded; uniform vec4 lamp[40]; uniform float own = 1.0; varying vec3 tint; uniform vec4 lpos[40]; varying float k; void vertex(){ UNPACK float a = 0.0; float dm = 1e9; for (int i = 0; i < 3; i++) { int q = int(CUSTOM0[i] + .5); float d = distance(lpos[q].xyz, VERTEX); if (d < dm) { dm = d; a = max(lamp[q].r, max(lamp[q].g, lamp[q].b)); } } k = mix(clamp(a * .9, 0.0, 1.4), 1.0, own); } void fragment(){ ALBEDO = tint * 1.6 * k; }"
 const PANEL := "shader_type spatial; uniform sampler2D alb : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D nm; uniform vec4 lamp[40]; uniform vec4 lpos[40]; varying flat int id; varying vec3 wp;
@@ -146,23 +128,26 @@ static func _at_door(p: Vector3) -> bool:
 	return false
 
 func _mat(n: String, hall := false, cut := false) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); var sh := Shader.new(); var d: Array = ["PLAIN SPEC", n.trim_suffix("-").substr(2), 1.0, 1.0] if n.begins_with("p_") else MATS.get(n, [])
-	if n in ["lit-", "candle-"]: sh.code = LIT.replace("UNPACK", UNPACK); m.set_shader_parameter("own", 1.0 if n == "lit-" else 0.0)
-	elif n == "panel-": sh.code = PANEL; m.set_shader_parameter("alb", Kit.pic("res://level/panel_d.webp"))
-	elif d.is_empty(): sh.code = GLOW
+	var m := ShaderMaterial.new(); var sh := ""; var d: Array = ["PLAIN SPEC", n.trim_suffix("-").substr(2), 1.0, 1.0] if n.begins_with("p_") else MATS.get(n, [])
+	if n in ["lit-", "candle-"]: sh = LIT.replace("UNPACK", UNPACK); m.set_shader_parameter("own", 1.0 if n == "lit-" else 0.0)
+	elif n == "panel-": sh = PANEL; m.set_shader_parameter("alb", Kit.pic("res://level/panel_d.webp"))
+	elif d.is_empty(): sh = GLOW
 	else:
 		var defs := ""
-		for x in d[0].split(" "): defs += "#define %s\n" % x
-		defs += "#define SHINE %s\n" % (".22" if d[1] == "paint" else ".45")
+		# λίγα προγράμματα για όλα τα υλικά: ό,τι αλλάζει είναι διακόπτης, όχι άλλος κώδικας. Κάθε κώδικας κοστίζει 5-7 μεταφράσεις, στον browser αυτό είναι πάγωμα.
+		var has: PackedStringArray = d[0].split(" ")
+		for q in [["MAPPED", "f_map"], ["WALL", "f_wall"], ["TINTED", "f_tint"], ["PLAIN", "f_plain"], ["SPEC", "f_spec"]]: m.set_shader_parameter(q[1], q[0] in has)
+		if "GROUND" in has: defs += "#define GROUND\n"
+		m.set_shader_parameter("shine", .22 if d[1] == "paint" else .45)
 		if hall and not Kit.small: defs += "#define HQ\n"
 		if not hall and Kit.small: defs += "#define LITE\n"      # στο κινητό τα πατώματα αντιφεγγίζουν μόνο τα ανοίγματα και τις λάμπες
 		var film: String = {"floor": "floor", "ceil": "ceil", "plaster": "wall", "paint": "wall", "plaster-": "wall", "paint-": "wall"}.get(n, "")
-		if film != "" and not hall: defs += "#define FILMTEX\n"
-		var body: String = CODE.replace("//HALLLIB", Hall.lib() + Hall.DECL).replace("//HALL", Hall.SURF).replace("//OLD", "if (w.z < 35.05) discard;\n\tif (false)") if hall else CODE.replace("//HALLLIB", Mood.lib() + Mood.DECL).replace("//HALL", Mood.SURF).replace("//OLD", "if (w.z > 35.05) discard;\n\tif (false)" if cut else "if (false)")
-		sh.code = body.replace("//COLDV", "" if hall else "varying vec3 coldv;").replace("COLDU", "" if hall else "{ float q = UV2.y; coldv = vec3(mod(q, 256.0), mod(floor(q / 256.0), 256.0), floor(q / 65536.0)) / 255.0; }").replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
+		if film != "" and not hall: m.set_shader_parameter("f_film", true)
+		var body: String = CODE.replace("//HALLLIB", Hall.lib() + Hall.DECL).replace("//HALL", Hall.SURF).replace("//OLD", "if (w.z < 35.05) discard;") if hall else CODE.replace("//HALLLIB", Mood.lib() + Mood.DECL).replace("//HALL", Mood.SURF).replace("//OLD", "if (w.z > 35.05) discard;" if cut else "")
+		sh = body.replace("//COLDV", "" if hall else "varying vec3 coldv;").replace("COLDU", "" if hall else "{ float q = UV2.y; coldv = vec3(mod(q, 256.0), mod(floor(q / 256.0), 256.0), floor(q / 65536.0)) / 255.0; }").replace("UNPACK", UNPACK).replace("shader_type spatial;", "shader_type spatial;\n" + defs)
 		if not hall: Mood.dress(m); m.set_shader_parameter("light_cold", Kit.pic("res://level/light_cold.webp")); m.set_shader_parameter("coldk", coldk)
 		if film != "" and not hall: m.set_shader_parameter("hl_d", Kit.pic("res://level/hall_%s_d.webp" % film)); m.set_shader_parameter("hl_n", Kit.pic("res://level/hall_%s_m.webp" % film))
-	m.shader = sh; m.set_shader_parameter("lpos", poss); mats.append(m)
+	m.shader = Kit.shader(sh); m.set_shader_parameter("lpos", poss); mats.append(m)
 	if hall and not d.is_empty(): Hall.dress(m, {"floor": "floor", "ceil": "ceil"}.get(n, "wall"))
 	if not d.is_empty():
 		m.set_shader_parameter("alb", Kit.pic("res://level/%s_d.webp" % d[1])); m.set_shader_parameter("nm", Kit.pic("res://level/%s_m.webp" % d[1])); m.set_shader_parameter("light", Kit.pic("res://level/light.webp")); m.set_shader_parameter("light_ao", Kit.pic("res://level/light_ao.webp"))
@@ -207,9 +192,9 @@ static func _load_things() -> void:
 
 static func dyn(n: String) -> ShaderMaterial:
 	if _dyn.has(n): return _dyn[n]
-	var m := ShaderMaterial.new(); var sh := Shader.new(); _dyn[n] = m; m.shader = sh
-	if n == "lit": sh.code = LIT.replace("UNPACK", UNPACK); return m
-	var d: Array = DYNS.get(n, ["sheet", 1.0, 1.0]); sh.code = (SHEET if n == "sheet" else DYN.replace("UNPACK", UNPACK)).replace("LIB", Mood.lib()); Mood.dress(m)
+	var m := ShaderMaterial.new(); _dyn[n] = m
+	if n == "lit": m.shader = Kit.shader(LIT.replace("UNPACK", UNPACK)); return m
+	var d: Array = DYNS.get(n, ["sheet", 1.0, 1.0]); m.shader = Kit.shader((SHEET if n == "sheet" else DYN.replace("UNPACK", UNPACK)).replace("LIB", Mood.lib())); Mood.dress(m)
 	m.set_shader_parameter("alb", Kit.pic("res://level/%s_d.webp" % d[0])); m.set_shader_parameter("nm", Kit.pic("res://level/%s_m.webp" % d[0])); m.set_shader_parameter("gloss", d[1]); m.set_shader_parameter("bump", d[2]); m.set_shader_parameter("masked", n == "metal"); return m
 
 ## Ένα αντικείμενο από το things.bin, έτοιμο με τα υλικά του.
