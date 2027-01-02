@@ -1,5 +1,5 @@
 extends SceneTree
-## Γύρος σε όλο τον όροφο: godot --path . --rendering-driver opengl3 -s tools/tour.gd -- φάκελος [όνομα...] [pc|small] [size=1920x1080] [ck=dark]
+## Γύρος σε όλο τον όροφο: godot --path . --rendering-driver opengl3 -s tools/tour.gd -- φάκελος [όνομα...] [pc|small] [web] [size=1920x1080] [ck=dark]
 ## ck: με τα χρώματα και το ρεύμα αυτού του κεφαλαίου.
 var g: Node
 var dir := ""
@@ -7,7 +7,7 @@ var only: Array = []
 var ck := ""
 func _init() -> void: run()
 func go(n: String, x: float, y: float, yaw: float, pitch := 0.0, f := Callable()) -> void:
-	if only.any(func(q): return not "=" in q and not q in ["pc", "small"]) and not n in only: return
+	if only.any(func(q): return not "=" in q and not q in ["pc", "small", "web"]) and not n in only: return
 	RenderingServer.render_loop_enabled = false      # ζωγραφίζονται μόνο τα καρέ που σώζονται
 	g.reset(); g.state = "view"; g.hud.screen = "play"; g.hud.show_stick = false; g.has_torch = true
 	for d in Plan.DOORS: if d != "E": g.world.snap_door(d, true)
@@ -26,7 +26,7 @@ func run() -> void:
 	for q in only: if q.begins_with("ck="): ck = q.substr(3)
 	for i in 3: await process_frame
 	root.size = Vector2i(int(z[0]), int(z[1])); for i in 4: await process_frame
-	g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; g.opt.lang = "el"; g.opt.flash = false
+	g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; if "web" in OS.get_cmdline_user_args(): g.one_light(); g.opt.lang = "el"; g.opt.flash = false
 	if "pc" in only: g.hud.big_screen = true; g.hud._desk(true); g.opt.gfx = 2
 	g.apply_opt(); var W := PI / 2; var E := -PI / 2; var S := PI
 	await go("north_w", 7.0, 4, W); await go("north_e", 6.2, 4, E); await go("phone41", 12.6, 4.15, E + .35); await go("west_s", 1, 6.9, S); await go("west_n", 1, 12.4, 0.0)

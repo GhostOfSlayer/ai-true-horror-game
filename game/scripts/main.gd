@@ -50,6 +50,7 @@ var ct := 0.0                   # χρόνος μέσα στο caught
 var roll := 0.0                 # γέρσιμο της κάμερας όσο σε κρατάει
 var blink := 0.0
 var torch_k := 1.0
+var torch_gain := 1.0
 var heart := 0.0
 var fear := 0.0
 var body_cd := 0.0
@@ -72,8 +73,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		# Browser: ένα μόνο πρόγραμμα για κάθε υλικό. Η μηχανή φτιάχνει άλλο για κάθε συνδυασμό φώτων, γι' αυτό δύο αόρατα φώτα φτάνουν παντού και ο συνδυασμός δεν αλλάζει ποτέ.
 		# Ο φακός είναι δίπλα στο μάτι: η σκιά του σχεδόν δεν φαίνεται, αλλά διπλασίαζε τα προγράμματα και τη δουλειά κάθε καρέ.
-		torch.shadow_enabled = false; var a := OmniLight3D.new(); a.omni_range = 90.0; var b := SpotLight3D.new(); b.spot_range = 90.0; b.spot_angle = 89.0
-		for q: Light3D in [a, b]: q.light_energy = .0001; q.light_specular = 0.0; cam.add_child(q)
+		one_light()
 	var dust := CPUParticles3D.new(); dust.amount = 36; dust.lifetime = 7; dust.preprocess = 7; dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; dust.emission_box_extents = Vector3(2, 1.2, 2.5); dust.gravity = Vector3(0, -.01, 0); dust.initial_velocity_max = .06; dust.position = Vector3(0, 0, -2.6)
 	var qm := QuadMesh.new(); qm.size = Vector2(.011, .011); var dm := Kit.glow(Color(.5, .42, .32)); dm.albedo_texture = Kit.tex("halo"); dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; dm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; qm.material = dm; dust.mesh = qm; cam.add_child(dust)
 	wings = Wings.new(); wings.m = self; add_child(wings); wings.build(); Mood.adopt(world); Mood.adopt(wings)
@@ -93,6 +93,11 @@ func _ready() -> void:
 	title(); app.count("open")
 	if OS.has_feature("web"): get_window().size_changed.connect(_turned)
 	if FileAccess.file_exists("user://update/trying"): DirAccess.remove_absolute("user://update/trying")      # η ενημέρωση άνοιξε κανονικά
+
+func one_light() -> void:
+	torch.shadow_enabled = false; torch_gain = 2.5      # χωρίς σκιά η μηχανή προσθέτει το φως του πριν από την καμπύλη των χρωμάτων: θέλει τόσο για να δείχνει ίδιο
+	var a := OmniLight3D.new(); a.omni_range = 90.0; var b := SpotLight3D.new(); b.spot_range = 90.0; b.spot_angle = 89.0
+	for q: Light3D in [a, b]: q.light_energy = .0001; q.light_specular = 0.0; cam.add_child(q)
 
 func merge_opt(o: Dictionary) -> void:
 	for k in opt:
@@ -534,7 +539,7 @@ func _ambient(d: float) -> void:
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if opt.flash and fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
 	var close := people.any(func(q): return (q.position - pos).length_squared() < 7.0)
-	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - lerpf(world.mood.dim(pos) * (.55 if close else 1.0), lerpf(.58, .9, world.hall.alive), world.hall.here)) * (.7 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible and (close or not Kit.small)      # στο κινητό μόνο για πρόσωπα: για τα υπόλοιπα φτάνει το ψημένο φως
+	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = torch_gain * (4.4 - fear * .7) * torch_k * (1.0 - lerpf(world.mood.dim(pos) * (.55 if close else 1.0), lerpf(.58, .9, world.hall.alive), world.hall.here)) * (.7 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible and (close or not Kit.small)      # στο κινητό μόνο για πρόσωπα: για τα υπόλοιπα φτάνει το ψημένο φως
 	world.mood.bare = move_toward(world.mood.bare, 0.0 if has_torch else 1.0, d * 1.5)
 	torch.light_color = Color(.66, .90, 1.0).lerp(Color(1, .95, .87), maxf(world.hall.here * world.hall.alive, world.mood.here)); fill.light_color = torch.light_color      # κρύο φως, εκτός αν γύρω είναι ζωντανό
 	fill.light_energy = lerpf(.55, .80 if close else .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
