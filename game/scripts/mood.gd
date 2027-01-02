@@ -236,8 +236,6 @@ func build(world: World) -> void:
 				for i in [0, 1, 2, 0, 2, 3]: beams.set_uv(uv[i]); beams.set_uv2(Vector2(id, 0)); beams.set_normal(n); beams.add_vertex(p[i])
 			for i in 4: var a := (i - 1.5) * hw * .5; sheet.call(o + side * a, o + dr * L + side * a * 2.1, up * hh * .95, up * hh * 2.1, side, i * .23 + q[3] * .1)
 			for s in [-.45, .0, .45]: sheet.call(o + up * hh * s, o + dr * L + up * hh * s * 2.1, side * hw, side * hw * 2.1, up, s + .6 + q[5] * .1)
-	# κάσα γύρω από το τζάμι του κέντρου
-	for k in [[0.0, 2.03, 1.76, .08], [0.0, 1.09, 1.80, .36], [-.84, 1.5, .08, 1.06], [.84, 1.5, .08, 1.06], [0.0, 1.5, .05, 1.0]]: b.box(Vector3(k[2], k[3], .17 if k[3] == .36 else .09), Transform3D(Basis(), Vector3(11 * C + k[0], k[1], 13.5 * C + .02)), Color(.022, .018, .015), wood1, .5)
 	b.node(self, mat(PROP)); var pn := Kit.inst(panes.commit(), mat(PANE), self); pn.layers = Level.LAYER; var bm := Kit.inst(beams.commit(), mat(BEAM), self); bm.layers = Level.LAYER
 	for n in get_children(): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in SLOTS: slots.append([-1, 0.0])

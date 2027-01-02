@@ -131,7 +131,7 @@ LIBvarying vec3 wp; void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; 
 void fragment(){ float h = hin(wp); vec3 a = col * texture(tex, UV * uvs).rgb; ALBEDO = a * (1.0 - .5 * h); ROUGHNESS = rough; if (h > 0.0) { EMISSION = hobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, rough, 1.0, .5) * h; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - h)); } else { EMISSION = mobj(wp, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), CAMERA_POSITION_WORLD, a, 1.0); ALBEDO *= .6; FOG = vec4(0.0); } }"
 ## Ουρά για τους shader των σωμάτων (Person, Subscriber): μέσα στον διάδρομο παίρνουν το φως και τον αέρα του
 const ACTOR := "
-	{ vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float hh = hss(34.0, 35.2, hw.z) * hss(38.2, 37.7, hw.z); if (hh > 0.0) { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); vec3 hn = normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)); EMISSION = hobj(hw, hn, CAMERA_POSITION_WORLD, ALBEDO * DARKEN, max(ROUGHNESS, .28), .8, SPECULAR) * hh; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - hh)); } else { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); EMISSION += mobjk(hw, normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)), CAMERA_POSITION_WORLD, ALBEDO * DARKEN, AO, AIRK); FOG = vec4(0.0); } }
+	{ vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float hh = hss(34.0, 35.2, hw.z) * hss(38.2, 37.7, hw.z); if (hh > 0.0) { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); vec3 hn = normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)); EMISSION = hobj(hw, hn, CAMERA_POSITION_WORLD, ALBEDO * DARKEN, max(ROUGHNESS, .28), .8, SPECULAR) * hh; FOG = vec4(.02, .013, .012, (1.0 - exp(-length(VERTEX) * .05)) * (1.0 - hh)); } else { vec3 q = (NORMAL_MAP * 2.0 - 1.0) * NORMAL_MAP_DEPTH; q.z = sqrt(max(1.0 - dot(q.xy, q.xy), .05)); EMISSION += mobjk(hw, normalize(mat3(INV_VIEW_MATRIX) * (TANGENT * q.x + BINORMAL * q.y + NORMAL * q.z)), CAMERA_POSITION_WORLD, ALBEDO * (AIRK > .9 ? 1.8 : DARKEN), AO, AIRK); FOG = vec4(0.0); } }
 }"
 static func actor(code: String, k := 1.0) -> String:
 	var e := code.rfind("}"); var i := code.find(";") + 1
@@ -277,6 +277,8 @@ func build(world: World) -> void:
 	var wr := []; for i in 17: wr.append(.0095)
 	b.rod(wh, wr, 7, red0, red1, .34); b.rod([F(-1.17, 1.32, 3.42), F(-1.045, 1.32, 3.42)], [.013, .013], 8, red0, red1, .34)
 	for i in 5: b.rod([F(-1.06, 1.32, 3.42), F(-1.06, 1.32 + .093 * sin(i * TAU / 5), 3.42 + .093 * cos(i * TAU / 5))], [.006, .006], 5, red0, red1, .34)
+	# κάσα γύρω από το τζάμι του κέντρου
+	for fr: Array in [[0.0, 1.09, 1.80, .36], [0.0, 2.03, 1.76, .08], [-.84, 1.5, .08, 1.06], [.84, 1.5, .08, 1.06], [0.0, 1.5, .05, 1.0]]: b.box(Vector3(fr[2], fr[3], .17 if fr[3] == .36 else .09), Transform3D(Basis(), Vector3(11 * C + fr[0], fr[1], 13.5 * C + .02)), Color(.05, .038, .028), Color(.20, .10, .05), .5)
 	b.node(self, m)
 	# σκόνη στον αέρα, γύρω από τον παίκτη
 	dust = CPUParticles3D.new(); var dm := QuadMesh.new(); dm.size = Vector2.ONE * .016; var du := Kit.glow(Color(.30, .36, .36)); du.albedo_texture = Kit.tex("halo"); du.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; du.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; du.disable_fog = true; du.vertex_color_use_as_albedo = true; dust.mesh = dm; dust.material_override = du

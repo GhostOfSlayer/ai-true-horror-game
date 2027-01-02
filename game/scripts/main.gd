@@ -350,7 +350,7 @@ var edge := .8             # πόσο σκοτεινές είναι οι άκρ�
 var gfx := -1            # ποια ρύθμιση γραφικών ισχύει τώρα
 var slow := 0.0
 
-## «Αυτόματα»: στον υπολογιστή λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές· στο κινητό το 3D ως 900 γραμμές.
+## «Αυτόματα»: στον υπολογιστή λάμψη γύρω από τα φώτα, πιο λείες άκρες, πιο καθαρές σκιές· στο κινητό το 3D ως 820 γραμμές.
 ## «Κορυφαία»: στον υπολογιστή σκιές στις γωνίες και στις επαφές (SSAO), 3D σε 1,5 φορά την ανάλυση, πιο ψιλές σκιές· στο κινητό πλήρης ανάλυση.
 ## «Γρήγορα»: 3D ως 720 γραμμές, χωρίς εξομάλυνση. Τα γράμματα μένουν πάντα καθαρά.
 func _graphics() -> void:
@@ -362,7 +362,7 @@ func _graphics() -> void:
 	v.positional_shadow_atlas_size = 8192 if top and rich else 4096 if rich else 1024
 	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if rich else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	if rich: env.glow_intensity = .55; env.glow_strength = 1.05; env.glow_bloom = .04; env.glow_hdr_threshold = .85; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	v.scaling_3d_scale = (1.5 if top and win.x * win.y <= 2100000 else 1.0) if rich or top else clampf((720.0 if fast else 900.0) / maxf(mini(win.x, win.y), 1.0), .5, 1.0)
+	v.scaling_3d_scale = (1.5 if top and win.x * win.y <= 2100000 else 1.0) if rich or top else clampf((720.0 if fast else 820.0) / maxf(mini(win.x, win.y), 1.0), .5, 1.0)
 
 ## Αν η συσκευή ζορίζεται παρ' όλα αυτά, πρώτα σβήνουν τα έξτρα εφέ και μετά χαμηλώνει η ανάλυση του 3D.
 func _keep_smooth(d: float) -> void:
@@ -518,9 +518,10 @@ func _ambient(d: float) -> void:
 		var to: Vector3 = p.position - pos; if to.length() < 2.6 and fw.dot(to.normalized()) > .75: free = minf(free, lerpf(1.25, 2.9, smoothstep(.7, 2.6, to.length())))
 	torch_k = lerpf(torch_k, clampf(pow(free / 2.9, 1.5), .1, 1.0), minf(1, d * 6))
 	blink -= d; if opt.flash and fear > .5 and randf() < d * fear * 1.8: blink = randf_range(.04, .13)
-	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - lerpf(world.mood.dim(pos), lerpf(.58, .9, world.hall.alive), world.hall.here)) * (.7 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible and not Kit.small      # στο κινητό το ψημένο φως φτάνει για τα κοντινά
+	var close := people.any(func(q): return (q.position - pos).length_squared() < 7.0)
+	if state != "caught": torch.visible = has_torch and blink <= 0; torch.light_energy = (4.4 - fear * .7) * torch_k * (1.0 - lerpf(world.mood.dim(pos) * (.55 if close else 1.0), lerpf(.58, .9, world.hall.alive), world.hall.here)) * (.7 if plan.room(pos) == "L" else 1.0); fill.visible = torch.visible and (close or not Kit.small)      # στο κινητό μόνο για πρόσωπα: για τα υπόλοιπα φτάνει το ψημένο φως
 	torch.light_color = Color(.66, .90, 1.0).lerp(Color(1, .95, .87), maxf(world.hall.here * world.hall.alive, world.mood.here)); fill.light_color = torch.light_color      # κρύο φως, εκτός αν γύρω είναι ζωντανό
-	fill.light_energy = lerpf(.55, .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
+	fill.light_energy = lerpf(.55, .80 if close else .28, torch_k) * (1.0 - fear * .4)      # το φως του φακού που γυρίζει πίσω από τον τοίχο
 	var here := plan.room(pos)
 	for a in [["water", "W", Vector2(4, 12), 1.5], ["washer", "L", Vector2(2, 1), 1.0], ["generator", "G", Vector2(14, 8), 1.2]]:
 		var on: bool = state == "play" and (a[0] != "generator" or world.power != "off") and (a[0] != "washer" or world.power == "on"); var p := Vector3(a[2].x, .5, a[2].y) * Vector3(Plan.C, 1, Plan.C); var dist := (p - pos).length()
