@@ -18,6 +18,7 @@ var desk_phone: Node3D
 const HANDSET := Vector3(-.1, 1.5, .1)   # το ακουστικό του τοίχου στη θέση του
 var desk_light: StandardMaterial3D
 var torch_item: Node3D
+var desk_glow: OmniLight3D
 var key_item: Node3D
 var breaker: Node3D
 var washer_light: StandardMaterial3D
@@ -162,6 +163,7 @@ func _office() -> void:
 	Level.thing("deskphone", desk_phone)
 	var hs := Node3D.new(); hs.name = "hs"; hs.position = Vector3(0, .150, -.038); hs.rotation = Vector3(-PI / 2, 0, PI / 2); desk_phone.add_child(hs); Level.thing("deskset", hs)
 	desk_light = Kit.glow(Color(.15, .02, .01)); Kit.ball(Vector3.ONE * .016, Vector3(.085, .055, .075), desk_light, desk_phone, 8)
+	desk_glow = OmniLight3D.new(); desk_glow.light_color = Color(1, .66, .34); desk_glow.omni_range = 1.9; desk_glow.omni_attenuation = .8; desk_glow.light_specular = .6; desk_glow.position = d + Vector3(.25, 1.5, .45); n.add_child(desk_glow)      # για να ξεχωρίζουν το τηλέφωνο, ο φακός και το φορητό
 	torch_item = Node3D.new(); torch_item.position = d + Vector3(.8, .84, .15); n.add_child(torch_item)
 	Level.thing("torch", torch_item)
 	# παράθυρο και κουμπί ασανσέρ
@@ -266,12 +268,13 @@ func step(d: float, player: Vector3) -> void:
 		if r == "vW": k *= .82 + .12 * sin(t * 7.3) + .10 * sin(t * 12.7 + 1.0)
 		elif r == "vE" and not steady: k *= .25 if fmod(t, 5.7) < .10 or fmod(t + 1.0, 8.3) < .22 and fmod(t, .10) < .05 else 1.0
 		for i in level.keys[r]: level.light(i, MARK[r] * k)
+	desk_glow.light_energy = 1.5 * (room_lamps.K.base * room_lamps.K.on if power == "on" else 0.0)
 	for r in room_lamps:
 		var L: Dictionary = room_lamps[r]; var vis: bool = here == r or doors[r].open > .02
 		var on: float = L.base * L.on
 		if power != "on" and r != "E" and r != "G": on = 0.0
 		if r in ["I", "D", "A"] and not steady and fmod(t * 1.1 + r.unicode_at(0), 5.3) < .16: on *= .2
-		for i in level.keys[r].size(): level.light(level.keys[r][i], (L.col if not (r == "K" and i == 1) else Color(1, .72, .42)) * on * ROOM[r])
+		for i in level.keys[r].size(): level.light(level.keys[r][i], (L.col if not (r == "K" and i == 1) else Color(4.2, 2.1, .80)) * on * ROOM[r])
 		L.light.visible = vis and on > .02; L.light.light_energy = on * 1.35; L.mat.albedo_color = L.col * maxf(on, .03); L.halo.albedo_color = L.col * on * .5; rooms[r].visible = vis
 	back = [bk, bd.normalized()]
 	mood.step(d, player); hall.step(d, player, south, it.position if on_it else null)

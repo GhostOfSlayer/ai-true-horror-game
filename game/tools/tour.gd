@@ -31,7 +31,7 @@ func run() -> void:
 	g.apply_opt(); var W := PI / 2; var E := -PI / 2; var S := PI
 	await go("north_w", 7.0, 4, W); await go("north_e", 6.2, 4, E); await go("phone41", 12.6, 4.15, E + .35); await go("west_s", 1, 6.9, S); await go("west_n", 1, 12.4, 0.0)
 	await go("east_s", 17, 9.9, S); await go("east_n", 17, 8.0, 0.0); await go("mid_e", 7.6, 9, E); await go("mid_w", 6.6, 9, W); await go("cen_n", 9, 12.9, 0.0); await go("cen_s", 9, 5.4, S)
-	await go("office", 12.2, 12.9, 0.05, -.08); await go("office2", 11.2, 11.5, -2.3, -.05); await go("pumps", 2.1, 12.5, -PI / 2 + .25); await go("laundry", 3.2, 3.4, .25); await go("laundry2", 1.6, 1.8, -1.25)
+	await go("first", 12.25, 12.35, 0.0, 0.0, func(): g.has_torch = false); await go("office", 12.2, 12.9, 0.05, -.08); await go("desk", 12.2, 11.35, 0.0, -.45, func(): g.has_torch = false); await go("office2", 11.2, 11.5, -2.3, -.05); await go("pumps", 2.1, 12.5, -PI / 2 + .25); await go("laundry", 3.2, 3.4, .25); await go("laundry2", 1.6, 1.8, -1.25)
 	await go("ward", 10.2, 7.9, -PI / 2 + .55); await go("dorms", 12.4, 3.1, .45); await go("dorms2", 10.2, 2.9, -1.1); await go("archive", 4.2, 8.3, .05); await go("gen", 16.3, 7.9, PI / 2 - .45)
 	await go("lobby", 9, 12.9, PI)
 	await go("hall", 11.4, 14, W); await go("lift", 9, 15.12, 0.0, .03, func(): g.world.snap_door("E", true))

@@ -53,7 +53,7 @@ vec3 mair(vec3 ro, vec3 rd, float t){ vec3 f = vec3(0.0); vec3 iv = 1.0 / mix(rd
 		else f += c.rgb * s.w * (.16 + .5 * mu * mu * mu) * min(msoft(ro, rd, t0, t1, s.xyz, .55), 4.0) * mz_w.y * 2.2; }
 	return f * mz_t.w + mz_h.rgb * (1.0 - exp(-t * .06)) + mcol(ro + rd * min(t, 12.0) * .8) * ((1.0 - exp(-t * .075)) * mz_w.w + (mz_e.y > .01 ? mz_e.y * exp(-max(ro.y, 0.0) * 2.6) * mlow(rd.y * 2.6, min(t, 60.0)) : 0.0)); }
 // νερό που τρέχει στα τζάμια: το φως που πέφτει από αυτά κυματίζει
-float mrain(vec3 w){ if (mz_e.x < .01) return 1.0; vec2 p = vec2(w.x + w.z, w.y * .35 + TIME * .22); float a = texture(hl_wall, p * vec2(.42, .30)).a; float b = texture(hl_wall, p * vec2(.31, .22) + vec2(.37, TIME * .05)).a; return mix(1.0, .25 + 2.6 * hss(.16, .0, abs(a - b)), mz_e.x); }
+float mrain(vec3 w){ if (mz_e.x < .01) return 1.0; vec2 p = vec2(w.x + w.z * .8, w.y * .35 + (w.z - w.x * .8) * .5 + TIME * .22); float a = textureLod(hl_wall, p * vec2(.42, .30), 5.0).a; float b = textureLod(hl_wall, p * vec2(.31, .22) + vec2(.37, TIME * .05), 5.0).a; return mix(1.0, .45 + 1.5 * hss(.075, .0, abs(a - b)), mz_e.x); }
 
 // κρύο φως σε ό,τι δεν έχει ψημένο: πόρτες, άνθρωποι, εκείνο
 vec3 mlight(vec3 w, vec3 n, float ao){ vec3 c = vec3(0.0); for (int i = 0; i < SLOTS; i++) { vec4 s = mzb(i); if (s.w < .004 || min_(mza(i) + vec4(-.1, .1, -.1, .1), w) < .5) continue; vec3 o = s.xyz - w; float d2 = dot(o, o); float nl = clamp((dot(n, o * inversesqrt(d2)) + .2) / 1.2, 0.0, 1.0); vec4 k = mzc(i); c += k.rgb * s.w * (k.w < 1.5 ? 9.5 / (d2 + 6.0) : 1.5 / (d2 + 1.0)) * (nl + .12 * ao); } return (c * mz_t.w + mcol(w) * mz_w.z) * (.35 + .65 * ao); }
@@ -157,6 +157,7 @@ var warm := .14                  # οι λάμπες
 var mist := .075
 var amb := .06
 var haze := .075               # η ομίχλη που γεμίζει το βάθος
+var bare := 0.0                 # χωρίς φακό οι λάμπες φωτίζουν περισσότερο: ό,τι χρειάζεσαι πρέπει να φαίνεται
 var here := 0.0                 # πόσο ζωντανός είναι ο χώρος εκεί που στέκεται ο παίκτης
 var tint := Vector3.ONE
 var dip := 1.0                   # εκείνο περνάει: το φως χαμηλώνει
@@ -265,7 +266,7 @@ const SKY := {
 	"start": {},
 	"sarri": {"tint": Vector3(.86, 1.06, .92), "rain": 1.0, "cold": 1.9},
 	"key": {"tint": Vector3(.92, 1.0, 1.06), "cold": 1.45, "fog": .40, "haze": .06},
-	"ward": {"tint": Vector3(1.10, 1.02, .88), "mist": .10, "haze": .09, "zone": {"L": Vector3(1.35, 1.3, 1.2)}},
+	"ward": {"tint": Vector3(1.10, 1.02, .88), "mist": .10, "haze": .09, "zone": {"L": Vector3(1.08, 1.05, .98)}},
 	"escort": {"tint": Vector3(.86, .98, 1.14), "cloud": 1.0, "cold": 2.0},
 	"lines": {"zone": {"W": Vector3(2.3, .95, .38), "A": Vector3(1.9, .95, .42), "W1": Vector3(1.9, .95, .42), "E": Vector3(2.0, .62, 1.25), "G": Vector3(2.0, .7, 1.2), "D": Vector3(1.9, .72, 1.1)}},
 	"dorms": {"tint": Vector3(.88, .98, 1.18), "cold": 2.4, "haze": .045, "mist": .06},
@@ -313,4 +314,4 @@ func step(d: float, player: Vector3, snap := false) -> void:
 	here = life.w * smoothstep(life.z, life.z - 4.0, Vector2(player.x - life.x, player.z - life.y).length())
 	var pulse: float = .75 if w.steady else .45 + 1.1 * pow(maxf(0, sin(t * 4.5)), 3.0); var gl: Vector3 = now.glow * (pulse if w.power == "red" else 1.0 if sky != "run" else 0.0)
 	S.global_shader_parameter_set("mz_e", Vector4(now.rain, now.fog, 0, 0)); S.global_shader_parameter_set("mz_h", Vector4(gl.x, gl.y, gl.z, 0)); S.global_shader_parameter_set("hl_t", Vector4(tint.x, tint.y, tint.z, 1))
-	S.global_shader_parameter_set("mz_l", life); S.global_shader_parameter_set("mz_w", Vector4(warm, mist, amb, haze)); S.global_shader_parameter_set("mz_t", Vector4(tint.x, tint.y, tint.z, cold * dip * (1.0 - .6 * here) * (1.0 + .04 * sin(t * .83) * sin(t * 2.3))))
+	S.global_shader_parameter_set("mz_l", life); S.global_shader_parameter_set("mz_w", Vector4(warm * (1.0 + 2.2 * bare), mist, amb * (1.0 + .8 * bare), haze)); S.global_shader_parameter_set("mz_t", Vector4(tint.x, tint.y, tint.z, cold * dip * (1.0 - .6 * here) * (1.0 + .04 * sin(t * .83) * sin(t * 2.3))))
