@@ -4,21 +4,25 @@
 
 **It can't see you. It hears everything you say on the phone.**
 
-A first-person 3D horror game for Android, in English and Greek.
+A first-person 3D horror game in English and Greek, for Android, iPhone, Windows and the browser.
 
-[![Download APK](https://img.shields.io/badge/▼_Download_APK_·_Κατέβασε_το-d8432c?style=for-the-badge)](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk)
+<a href="https://ghostofslayer.github.io/ai-true-horror-game/play/"><img src="docs/media/btn-play.png" width="210" alt="Play in the browser · Παίξε στον browser"></a>
+<a href="https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk"><img src="docs/media/btn-android.png" width="210" alt="Download the Android APK · Κατέβασε το APK"></a>
+<a href="https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis-windows.zip"><img src="docs/media/btn-windows.png" width="210" alt="Download for Windows · Κατέβασε για Windows"></a>
 
-![The Subscriber: the title screen, a corridor and the thing that listens](docs/media/banner.jpg)
+**[See the film and the pictures on the game's page · Δες την ταινία και τις εικόνες στη σελίδα του παιχνιδιού](https://ghostofslayer.github.io/ai-true-horror-game/)**
+
+![The title screen: the thing that listens, in the corridor by the phone](docs/media/banner.jpg)
 
 [English](#the-story) · [Ελληνικά](#η-ιστορία)
 
 </div>
 
-**iPhone:** play in Safari at https://ghostofslayer.github.io/ai-true-horror-game/play/ (Share → Add to Home Screen for full screen).  
-**iPhone:** παίξε στο Safari από το ίδιο link (Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας).  
-**Windows:** [download the .exe (zip)](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis-windows.zip) · **κατέβασε το .exe (zip)**. Unzip and run `Syndromitis.exe` (F11 window/full screen). Settings → Check for updates downloads the newest web version and keeps it for offline play.  
-**Computer:** the same link plays in a desktop browser. WASD or arrows to walk, Shift to run, mouse to look, E or click to use, M map, Esc or P pause, 1-4 answers, Space skips speech. Keys can be changed in Settings, and a gamepad works too (left stick walk, right stick look, A use, B back, Y map, X skip).  
-**Υπολογιστής:** το ίδιο link παίζει και στον browser του υπολογιστή. WASD ή βελάκια για περπάτημα, Shift τρέξιμο, ποντίκι για ματιά, E ή κλικ για χρήση, M χάρτης, Esc ή P παύση, 1-4 απαντήσεις, Space προσπερνά τα λόγια. Τα πλήκτρα αλλάζουν στις Ρυθμίσεις, και παίζει και με χειριστήριο (αριστερός μοχλός περπάτημα, δεξιός ματιά, A χρήση, B πίσω, Y χάρτης, X προσπέρασμα).
+## New in 4.1 · Τι νέο έχει η 4.1
+
+The whole level has new light: cold beams from skylights and glass doors, wet floors, fog. Every chapter has its own weather and colour, and the title screen is new. Saves from 4.0 still work.
+
+Όλος ο όροφος έχει νέο φως: κρύες δέσμες από φεγγίτες και τζαμόπορτες, υγρά πατώματα, ομίχλη. Κάθε κεφάλαιο έχει δικό του καιρό και χρώμα, και η αρχική οθόνη είναι καινούρια. Οι αποθηκεύσεις της 4.0 δουλεύουν κανονικά.
 
 ## The story
 
@@ -27,7 +31,7 @@ Level −3, night shift. Something got loose, and it talks with your colleagues'
 <table><tr>
 <td><img src="docs/media/en-1.jpg" alt="The night shift begins"></td><td><img src="docs/media/en-2.jpg" alt="Exploring level −3"></td>
 </tr><tr>
-<td><img src="docs/media/en-3.jpg" alt="A conversation"></td><td><img src="docs/media/en-4.jpg" alt="The map and the phones"></td>
+<td><img src="docs/media/en-3.jpg" alt="Two people who look the same, and four questions to ask"></td><td><img src="docs/media/en-4.jpg" alt="The map and the phones"></td>
 </tr></table>
 
 ## How to play
@@ -36,7 +40,15 @@ Level −3, night shift. Something got loose, and it talks with your colleagues'
 2. **Use the phones.** Ring one far away and it will go there.
 3. **Choose your words.** Before you answer, choose: the truth, a lie, or nothing. Whatever you say on the phone, it learns, and it can use it against you. The more truths it hears, the better it copies you.
 
-Ten chapters, three endings, progress saved on your phone.
+## What's in it
+
+- 10 chapters and 3 different endings
+- English and Greek
+- Works without internet, saves on your device, with backup and restore
+- Separate volume for voices, effects and ambience, vibration, text size
+- Flickering lights and sudden scares can be turned down
+- The voices are temporary and synthetic, and will be replaced by recordings
+- Optional microphone: your voice stays on your device and you can delete it any time
 
 🎧 Best with headphones, in a dark room. Contains sudden scares and flickering light. The game warns you before the first shift, and both can be turned down there or in Settings.
 
@@ -45,7 +57,7 @@ Ten chapters, three endings, progress saved on your phone.
 Όροφος −3, νυχτερινή βάρδια. Κάτι ξέφυγε και μιλάει με τις φωνές των συναδέλφων σου. Είσαι μόνος στο κέντρο: βρες τους ζωντανούς, φέρε τους στο ασανσέρ, και μην είσαι ποτέ σίγουρος με ποιον μιλάς.
 
 <table><tr>
-<td><img src="docs/media/el-1.jpg" alt="Αυτό που ακούει"></td><td><img src="docs/media/el-2.jpg" alt="Στον όροφο −3"></td>
+<td><img src="docs/media/el-1.jpg" alt="Αυτό που ακούει"></td><td><img src="docs/media/el-2.jpg" alt="Κράτα την, πριν ακολουθήσει τη φωνή"></td>
 </tr></table>
 
 ## Πώς παίζεται
@@ -66,9 +78,29 @@ Ten chapters, three endings, progress saved on your phone.
 
 ## Install · Εγκατάσταση
 
-Android 7 or newer, arm64, landscape. Download `syndromitis.apk` from [this link](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk), open it and allow installing from this source.
+| | English | Ελληνικά |
+|---|---|---|
+| **Android** | Android 7 or newer, arm64. Download [`syndromitis.apk`](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk), open it and allow installing from this source. | Android 7 και πάνω, arm64. Κατέβασε το [`syndromitis.apk`](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk), άνοιξέ το και επίτρεψε την εγκατάσταση από αυτή την πηγή. |
+| **iPhone** | Open [the game](https://ghostofslayer.github.io/ai-true-horror-game/play/) in Safari. Share → Add to Home Screen for full screen. | Άνοιξε [το παιχνίδι](https://ghostofslayer.github.io/ai-true-horror-game/play/) στο Safari. Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας για πλήρη οθόνη. |
+| **Windows** | Download [the zip](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis-windows.zip), unzip and run `Syndromitis.exe`. F11 switches window and full screen. | Κατέβασε [το zip](https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis-windows.zip), αποσυμπίεσέ το και τρέξε το `Syndromitis.exe`. Το F11 αλλάζει παράθυρο και πλήρη οθόνη. |
+| **Browser** | [Play here](https://ghostofslayer.github.io/ai-true-horror-game/play/), nothing to install. | [Παίξε εδώ](https://ghostofslayer.github.io/ai-true-horror-game/play/), χωρίς εγκατάσταση. |
 
-Android 7 και πάνω, arm64, οριζόντια οθόνη. Κατέβασε το `syndromitis.apk`, άνοιξέ το και επίτρεψε την εγκατάσταση από αυτή την πηγή.
+Settings → Check for updates gets the newest version. · Ρυθμίσεις → Έλεγχος για ενημέρωση φέρνει τη νεότερη έκδοση.
+
+### Keys and gamepad · Πλήκτρα και χειριστήριο
+
+| | Keyboard · Πληκτρολόγιο | Gamepad · Χειριστήριο |
+|---|---|---|
+| Walk · Περπάτημα | WASD, arrows · βελάκια | Left stick · αριστερός μοχλός |
+| Look · Ματιά | Mouse · ποντίκι | Right stick · δεξιός μοχλός |
+| Use · Χρήση | E, click · κλικ | A |
+| Run · Τρέξιμο | Shift | |
+| Map · Χάρτης | M | Y |
+| Answers · Απαντήσεις | 1-4 | |
+| Skip speech · Προσπέρασμα | Space | X |
+| Pause, back · Παύση, πίσω | Esc, P | Start, B |
+
+Keys can be changed in Settings. · Τα πλήκτρα αλλάζουν στις Ρυθμίσεις.
 
 ## Privacy · Απόρρητο
 
@@ -103,6 +135,7 @@ The code is MIT. The story, text, art and sound are © Dimitrios (GhostOfSlayer)
 | `game/scripts/app.gd` | Version, update check, backup |
 | `game/scripts/controls.gd` | Keys and gamepad |
 | `game/scripts/world.gd`, `plan.gd`, `wings.gd` | Level −3 |
+| `game/scripts/mood.gd`, `hall.gd`, `film.gd` | Light and weather of each chapter, the south corridor, the title screen |
 | `voices/` | Line list for the actors, and where recordings go |
 | `game/scripts/subscriber.gd`, `person.gd` | The thing that listens, and the people |
 
@@ -111,7 +144,7 @@ godot --headless --path game -s tools/touch.gd                    # controls and
 godot --headless --path game -s tools/bots.gd -- good careful 0   # plays to the end
 ```
 
-The iPhone/browser build lives in `docs/play/` (GitHub Pages from `/docs`). To publish, copy the `web` folder that `build_release.sh` made over it, all files together. It holds two packs: `index.pck` for computers and `mobile.pck` for phones (smaller textures that stay compressed in memory). The page picks one.
+The game's page is `docs/index.html` with its files in `docs/site/`. The iPhone/browser build lives in `docs/play/` (GitHub Pages from `/docs`). To publish, copy the `web` folder that `build_release.sh` made over it, all files together. It holds two packs: `index.pck` for computers and `mobile.pck` for phones (smaller textures that stay compressed in memory). The page picks one.
 
 For a new version, change `VERSION` and `CODE` in `app.gd`, the same in `export_presets.cfg`, and `version.json`. The signing key is not in the repository.
 

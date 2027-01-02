@@ -1,1 +1,208 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=play/"><a href="play/">Ο Συνδρομητής</a>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Subscriber · Ο Συνδρομητής</title>
+<meta name="description" content="It can't see you. It hears everything you say on the phone. A first-person horror game in English and Greek, for Android, iPhone, Windows and the browser.">
+<meta name="theme-color" content="#070d0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Subscriber · Ο Συνδρομητής">
+<meta property="og:description" content="It can't see you. It hears everything you say on the phone.">
+<meta property="og:url" content="https://ghostofslayer.github.io/ai-true-horror-game/">
+<meta property="og:image" content="https://ghostofslayer.github.io/ai-true-horror-game/site/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="play/index.icon.png">
+<link rel="preload" href="site/sofia.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Sofia;src:url(site/sofia.woff2) format("woff2");font-weight:1 1000;font-display:swap}
+@font-face{font-family:Hand;src:url(site/mansalva.woff2) format("woff2");font-display:swap}
+:root{--ink:#070d0e;--wall:#0e1a1b;--line:#294041;--mist:#a3bdba;--paper:#f0dcc0;--lamp:#f29a4a;--blood:#ef5138;--pad:clamp(1.25rem,5vw,5rem)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;color-scheme:dark}
+body{background:var(--ink);color:var(--mist);font:400 clamp(1.25rem,1.15rem + .35vw,1.45rem)/1.5 Sofia,"Arial Narrow",sans-serif;overflow-x:hidden}
+html[lang=en] [lang=el],html[lang=el] [lang=en]{display:none}
+h1,h2,h3{color:var(--paper);font-weight:500;line-height:1.02;text-wrap:balance}
+h2{font-size:clamp(2.2rem,5vw,3.9rem)}
+h3{font-size:1.65rem;line-height:1.15}
+p{max-width:38em;text-wrap:pretty}
+a{color:var(--paper);text-underline-offset:.2em}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3.4rem;padding:.5rem 1.6rem;border:1px solid #6d7f7a;color:var(--paper);background:#070d0ecc;text-decoration:none;font-size:1.3rem;text-align:center}
+.btn:hover{border-color:var(--paper);background:#162627}
+.btn.main{background:var(--paper);border-color:var(--paper);color:#14100b;font-weight:600}
+.btn.main:hover{background:#fff1da}
+
+.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding:6rem var(--pad) clamp(2rem,6vh,4.5rem);isolation:isolate;overflow:hidden}
+.hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 50%;z-index:-2;background:#070d0e url(site/poster.webp) 72% 50%/cover}
+.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#070d0e 0,#070d0e99 24%,#070d0e00 60%),linear-gradient(90deg,#070d0eb3 0,#070d0e00 52%)}
+.hero h1{font-size:clamp(3.6rem,11vw,8.6rem);line-height:.92;margin-left:-.04em}
+.hero .say{font-size:clamp(1.35rem,2.4vw,1.9rem);line-height:1.3;color:var(--paper);margin:1.1rem 0 1.8rem;max-width:22em}
+.acts{display:flex;flex-wrap:wrap;gap:.75rem}
+.hero small{display:block;margin-top:1.2rem;font-size:1.05rem}
+.bar{position:absolute;top:max(1rem,env(safe-area-inset-top));left:var(--pad);right:var(--pad);display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap}
+.bar button{min-height:2.75rem;padding:0 1rem;background:#070d0eb8;border:1px solid #4c5f5d;color:var(--paper);font-size:1.1rem}
+.bar button:hover{border-color:var(--paper)}
+
+section{padding:clamp(4.5rem,11vw,9rem) var(--pad)}
+.call{display:grid;gap:2.5rem clamp(2rem,7vw,7rem);grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;background:linear-gradient(180deg,var(--ink),var(--wall))}
+.call h2+p{margin-top:1.4rem}
+.line{border-left:3px solid var(--lamp);padding:.3rem 0 .3rem clamp(1.2rem,3vw,2.4rem);min-height:19.5rem}
+.line .ask{font-size:clamp(1.9rem,3.6vw,2.9rem);line-height:1.15;color:var(--lamp);margin-bottom:1.4rem}
+.line .btn{display:flex;width:100%;max-width:26rem;justify-content:flex-start;margin-top:.6rem;text-align:left}
+.line .btn[aria-pressed=true]{background:var(--paper);color:#14100b;border-color:var(--paper)}
+.line .after{margin-top:1.2rem;min-height:3em;color:var(--paper)}
+
+.floor{padding-inline:0;padding-bottom:0}
+.floor header{padding:0 var(--pad);margin-bottom:clamp(2rem,5vw,4rem)}
+.floor header p{margin-top:1.2rem}
+.shots{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+figure{position:relative;grid-column:span 3;aspect-ratio:16/9;overflow:hidden;background:var(--wall)}
+figure.wide{grid-column:1/-1;aspect-ratio:21/9}
+figure.third{grid-column:span 2}
+figure img{width:100%;height:100%;object-fit:cover;display:block}
+figcaption{position:absolute;left:0;bottom:0;padding:3rem 1.2rem .9rem;right:0;color:var(--paper);font-size:1.2rem;line-height:1.25;background:linear-gradient(0deg,#050a0bd9,#050a0b00)}
+.wide figcaption{padding-left:var(--pad);font-size:1.4rem}
+
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:2.5rem clamp(2rem,5vw,5rem)}
+.rules h2{grid-column:1/-1}
+.rules p{margin-top:.6rem}
+
+.get{background:var(--wall)}
+.get dl{margin-top:2.5rem;border-top:1px solid var(--line)}
+.get dl>div{display:grid;grid-template-columns:10rem minmax(0,1fr) 15rem;gap:.6rem 2rem;align-items:center;padding:1.5rem 0;border-bottom:1px solid var(--line)}
+.get dt{color:var(--paper);font-size:1.65rem}
+.get .btn{width:100%}
+.get dd{min-width:0}
+
+.notes{padding-bottom:clamp(2rem,5vw,4rem);display:grid;grid-template-columns:repeat(2,1fr);gap:3rem clamp(2rem,7vw,7rem)}
+.notes p{margin-top:.7rem}
+footer{padding:0 var(--pad) max(3rem,env(safe-area-inset-bottom))}
+.last{font:400 clamp(2rem,6vw,4.4rem)/1.15 Hand,cursive;color:var(--blood);max-width:none;padding:clamp(1.5rem,4vw,3.5rem) 0 clamp(2rem,5vw,4.5rem);text-wrap:balance}
+footer nav{display:flex;flex-wrap:wrap;gap:.4rem 1.8rem;padding-top:1.6rem;border-top:1px solid var(--line)}
+footer nav a{min-height:2.75rem;display:inline-flex;align-items:center}
+footer small{display:block;font-size:1.05rem;margin-top:.8rem}
+
+@media (max-width:820px){
+ .hero video{object-position:66% 50%;background-position:66% 50%}
+ .hero:after{background:linear-gradient(0deg,#070d0e 0,#070d0ef0 34%,#070d0e00 74%)}
+ .call,.rules,.notes{grid-template-columns:minmax(0,1fr)}
+ .line{min-height:22rem}
+ figure,figure.third{grid-column:1/-1}
+ figure.wide{aspect-ratio:16/10}
+ .wide figcaption,figcaption{padding-left:var(--pad);font-size:1.2rem}
+ .get dl>div{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:480px){.hero .acts .btn{flex:1 1 40%;padding-inline:.8rem}.hero .acts .main{flex-basis:100%}}
+@media (max-height:480px) and (orientation:landscape){.hero{padding-top:4.5rem}.hero h1{font-size:3.4rem}.hero .say{margin:.5rem 0 .9rem}.hero small{margin-top:.6rem}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<div class="hero">
+ <video id="film" src="site/film.mp4" poster="site/poster.webp" muted loop playsinline preload="metadata" aria-hidden="true"></video>
+ <div class="bar">
+  <button id="sound" type="button"><span lang="en">Sound on</span><span lang="el">Με ήχο</span></button>
+  <button id="stop" type="button"><span lang="en">Play film</span><span lang="el">Παίξε την ταινία</span></button>
+  <button id="tongue" type="button"><span lang="en">Ελληνικά</span><span lang="el">English</span></button>
+ </div>
+ <h1><span lang="en">The Subscriber</span><span lang="el">Ο Συνδρομητής</span></h1>
+ <p class="say"><span lang="en">It can't see you. It hears everything you say on the phone.</span><span lang="el">Δεν σε βλέπει. Ακούει όλα όσα λες στο τηλέφωνο.</span></p>
+ <div class="acts">
+  <a class="btn main" href="play/"><span lang="en">Play in the browser</span><span lang="el">Παίξε στον browser</span></a>
+  <a class="btn" href="https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk">Android</a>
+  <a class="btn" href="https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis-windows.zip">Windows</a>
+ </div>
+ <small><span lang="en">Free. First-person horror. Best with headphones, in the dark.</span><span lang="el">Δωρεάν. Τρόμος σε πρώτο πρόσωπο. Καλύτερα με ακουστικά, στο σκοτάδι.</span></small>
+</div>
+
+<section class="call">
+ <div>
+  <h2><span lang="en">Level −3, night shift. The phone is ringing.</span><span lang="el">Όροφος −3, νυχτερινή βάρδια. Χτυπάει το τηλέφωνο.</span></h2>
+  <p><span lang="en">Something got loose, and it talks with your colleagues' voices. Find the living, bring them to the lift, and never be too sure who you are talking to.</span><span lang="el">Κάτι ξέφυγε και μιλάει με τις φωνές των συναδέλφων σου. Βρες τους ζωντανούς, φέρε τους στο ασανσέρ, και μην είσαι ποτέ σίγουρος με ποιον μιλάς.</span></p>
+ </div>
+ <div class="line">
+  <p class="ask"><span lang="en">“Where are you?”</span><span lang="el">«Πού είσαι;»</span></p>
+  <button class="btn" type="button" data-say="0" aria-pressed="false"><span lang="en">In the control room. (true)</span><span lang="el">Στο κέντρο. (αλήθεια)</span></button>
+  <button class="btn" type="button" data-say="1" aria-pressed="false"><span lang="en">In the pump room. (a lie)</span><span lang="el">Στις αντλίες. (ψέμα)</span></button>
+  <button class="btn" type="button" data-say="2" aria-pressed="false"><span lang="en">Say nothing</span><span lang="el">Μη μιλήσεις</span></button>
+  <p class="after" id="after" aria-live="polite"></p>
+ </div>
+</section>
+
+<section class="floor">
+ <header>
+  <h2><span lang="en">One floor. Every chapter has its own night.</span><span lang="el">Ένας όροφος. Κάθε κεφάλαιο έχει τη δική του νύχτα.</span></h2>
+  <p><span lang="en">Ten chapters and three endings. All pictures are from the game.</span><span lang="el">Δέκα κεφάλαια και τρία τέλη. Όλες οι εικόνες είναι από το παιχνίδι.</span></p>
+ </header>
+ <div class="shots">
+  <figure class="wide"><img src="site/thing.webp" width="1600" height="900" loading="lazy" alt="A thin figure with a phone for a head, black against cold light"><figcaption><span lang="en">No power. Only the light from outside.</span><span lang="el">Χωρίς ρεύμα. Μόνο το φως απ' έξω.</span></figcaption></figure>
+  <figure><img src="site/rain.webp" width="1600" height="900" loading="lazy" alt="Green corridor with receivers hanging from the ceiling"><figcaption><span lang="en">North wing, rain on the glass</span><span lang="el">Βόρεια πτέρυγα, βροχή στα τζάμια</span></figcaption></figure>
+  <figure><img src="site/violet.webp" width="1600" height="900" loading="lazy" alt="Violet light falling through a barred window"><figcaption><span lang="en">East wing, the second line</span><span lang="el">Ανατολική πτέρυγα, η δεύτερη γραμμή</span></figcaption></figure>
+  <figure class="third"><img src="site/fog.webp" width="1600" height="900" loading="lazy" alt="Fog on a checkered floor under a skylight"><figcaption><span lang="en">Fog along the floor</span><span lang="el">Ομίχλη στο πάτωμα</span></figcaption></figure>
+  <figure class="third"><img src="site/steam.webp" width="1600" height="900" loading="lazy" alt="Hanging sheets in a steamy laundry"><figcaption><span lang="en">The Laundry</span><span lang="el">Τα Πλυντήρια</span></figcaption></figure>
+  <figure class="third"><img src="site/moon.webp" width="1600" height="900" loading="lazy" alt="Bunk beds in blue moonlight"><figcaption><span lang="en">The Dorms</span><span lang="el">Οι Κοιτώνες</span></figcaption></figure>
+ </div>
+</section>
+
+<section class="rules">
+ <h2><span lang="en">How to stay alive</span><span lang="el">Πώς μένεις ζωντανός</span></h2>
+ <div><h3><span lang="en">Walk quietly</span><span lang="el">Περπάτα σιγά</span></h3><p><span lang="en">It hears your steps. If it is close, don't move.</span><span lang="el">Ακούει τα βήματά σου. Αν είναι κοντά, μην κουνηθείς.</span></p></div>
+ <div><h3><span lang="en">Use the phones</span><span lang="el">Χρησιμοποίησε τα τηλέφωνα</span></h3><p><span lang="en">Ring one far away and it will go there.</span><span lang="el">Χτύπα ένα μακριά και θα πάει εκεί.</span></p></div>
+ <div><h3><span lang="en">Choose your words</span><span lang="el">Πρόσεχε τι λες</span></h3><p><span lang="en">The truth, a lie, or nothing. Whatever you say on the phone, it learns. The more truths it hears, the better it copies you.</span><span lang="el">Αλήθεια, ψέμα ή τίποτα. Ό,τι πεις στο τηλέφωνο, το μαθαίνει. Όσο πιο πολλές αλήθειες ακούσει, τόσο καλύτερα σε αντιγράφει.</span></p></div>
+</section>
+
+<section class="get" id="get">
+ <h2><span lang="en">Start your shift</span><span lang="el">Ξεκίνα τη βάρδια</span></h2>
+ <dl>
+  <div><dt>Android</dt><dd><span lang="en">Android 7 or newer, arm64. Open the file and allow installing from this source.</span><span lang="el">Android 7 και πάνω, arm64. Άνοιξε το αρχείο και επίτρεψε την εγκατάσταση από αυτή την πηγή.</span></dd><dd><a class="btn" href="https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis.apk"><span lang="en">Download APK</span><span lang="el">Κατέβασε το APK</span></a></dd></div>
+  <div><dt>iPhone</dt><dd><span lang="en">Open it in Safari, then Share → Add to Home Screen for full screen.</span><span lang="el">Άνοιξέ το στο Safari, μετά Κοινή χρήση → Προσθήκη στην οθόνη Αφετηρίας για πλήρη οθόνη.</span></dd><dd><a class="btn" href="play/"><span lang="en">Open the game</span><span lang="el">Άνοιξε το παιχνίδι</span></a></dd></div>
+  <div><dt>Windows</dt><dd><span lang="en">Unzip and run Syndromitis.exe. F11 switches window and full screen.</span><span lang="el">Αποσυμπίεσε και τρέξε το Syndromitis.exe. Το F11 αλλάζει παράθυρο και πλήρη οθόνη.</span></dd><dd><a class="btn" href="https://github.com/GhostOfSlayer/ai-true-horror-game/raw/main/download/syndromitis-windows.zip"><span lang="en">Download zip</span><span lang="el">Κατέβασε το zip</span></a></dd></div>
+  <div><dt><span lang="en">Any computer</span><span lang="el">Υπολογιστής</span></dt><dd><span lang="en">WASD to walk, mouse to look, E to use, M for the map. A gamepad works too.</span><span lang="el">WASD για περπάτημα, ποντίκι για ματιά, E για χρήση, M για τον χάρτη. Παίζει και με χειριστήριο.</span></dd><dd><a class="btn" href="play/"><span lang="en">Play in the browser</span><span lang="el">Παίξε στον browser</span></a></dd></div>
+ </dl>
+</section>
+
+<section class="notes">
+ <div><h3><span lang="en">Before you start</span><span lang="el">Πριν ξεκινήσεις</span></h3><p><span lang="en">The game has sudden scares and flickering light. It warns you before the first shift, and both can be turned down there or in Settings.</span><span lang="el">Το παιχνίδι έχει απότομα τρομάγματα και φώτα που αναβοσβήνουν. Σε προειδοποιεί πριν από την πρώτη βάρδια, και τα αλλάζεις εκεί ή στις Ρυθμίσεις.</span></p></div>
+ <div><h3><span lang="en">What it knows about you</span><span lang="el">Τι ξέρει για εσένα</span></h3><p><span lang="en">In the game, only what you say on the phone. Outside it, nothing: no account, no ads, no statistics. Your progress stays on your device. The microphone is optional and its recording never leaves your device.</span><span lang="el">Μέσα στο παιχνίδι, μόνο όσα λες στο τηλέφωνο. Έξω από αυτό, τίποτα: χωρίς λογαριασμό, διαφημίσεις και στατιστικά. Η πρόοδός σου μένει στη συσκευή σου. Το μικρόφωνο είναι προαιρετικό και η ηχογράφηση δεν φεύγει ποτέ από τη συσκευή σου.</span></p></div>
+</section>
+</main>
+
+<footer>
+ <p class="last" id="last"></p>
+ <nav>
+  <a href="https://github.com/GhostOfSlayer/ai-true-horror-game">GitHub</a>
+  <a href="https://github.com/GhostOfSlayer/ai-true-horror-game/issues"><span lang="en">Report a problem</span><span lang="el">Ανάφερε πρόβλημα</span></a>
+  <a href="https://github.com/GhostOfSlayer/ai-true-horror-game/blob/main/CREDITS.md"><span lang="en">Credits</span><span lang="el">Συντελεστές</span></a>
+  <a href="https://github.com/GhostOfSlayer/ai-true-horror-game/blob/main/LICENSE"><span lang="en">License</span><span lang="el">Άδεια</span></a>
+ </nav>
+ <small>© Dimitrios (GhostOfSlayer)</small>
+</footer>
+<script>
+(() => {
+ const $ = s => document.querySelector(s), root = document.documentElement, film = $('#film');
+ const AFTER = { en: ['It heard you. Now it knows where you are.', 'It is walking to the pumps. You bought a minute.', 'Silence. It is still listening.'],
+                 el: ['Σε άκουσε. Τώρα ξέρει πού είσαι.', 'Πάει προς τις αντλίες. Κέρδισες ένα λεπτό.', 'Σιωπή. Ακούει ακόμα.'] };
+ const LAST = { en: ['“In the control room,” you said. I am at the door.', 'You were not at the pumps.', 'You said nothing. I am still on the line.', 'You never answered.'],
+                el: ['«Στο κέντρο», είπες. Είμαι στην πόρτα.', 'Δεν ήσουν στις αντλίες.', 'Δεν είπες τίποτα. Είμαι ακόμα στη γραμμή.', 'Δεν απάντησες ποτέ.'] };
+ let said = -1;
+ const words = () => { const l = root.lang; $('#after').textContent = said < 0 ? '' : AFTER[l][said]; $('#last').textContent = LAST[l][said < 0 ? 3 : said]; };
+ const tongue = l => { root.lang = l; document.title = l === 'el' ? 'Ο Συνδρομητής' : 'The Subscriber'; words(); };
+ const both = (b, en, el) => { b.children[0].textContent = en; b.children[1].textContent = el; };
+ const state = () => { both($('#stop'), film.paused ? 'Play film' : 'Pause film', film.paused ? 'Παίξε την ταινία' : 'Παύση ταινίας'); both($('#sound'), film.muted ? 'Sound on' : 'Sound off', film.muted ? 'Με ήχο' : 'Χωρίς ήχο'); };
+ $('#tongue').onclick = () => tongue(root.lang === 'el' ? 'en' : 'el');
+ $('#stop').onclick = () => { film.paused ? film.play().catch(() => {}) : film.pause(); };
+ $('#sound').onclick = () => { film.muted = !film.muted; if (!film.muted) { film.currentTime = 0; film.play().catch(() => {}); } };
+ for (const e of ['play', 'pause', 'volumechange']) film.addEventListener(e, state);
+ for (const b of document.querySelectorAll('[data-say]')) b.onclick = () => { said = +b.dataset.say; for (const q of document.querySelectorAll('[data-say]')) q.setAttribute('aria-pressed', q === b); words(); };
+ tongue(/[?&]en\b/.test(location.search) ? 'en' : /[?&]el\b/.test(location.search) || (navigator.language || '').toLowerCase().startsWith('el') ? 'el' : 'en');
+ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) film.play().catch(() => {});
+ new IntersectionObserver(a => { if (!a[0].isIntersecting && !film.muted) film.muted = true; }).observe(film);
+ state();
+})();
+</script>
+</body>
+</html>
