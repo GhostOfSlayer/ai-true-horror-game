@@ -109,7 +109,7 @@ func _ready() -> void:
 		if H.up[i] >= 0: sk.set_bone_parent(i, int(H.up[i]))
 		sk.set_bone_rest(i, Transform3D(Basis(), rest[i] - (rest[int(H.up[i])] if H.up[i] >= 0 else Vector3.ZERO)))
 	sk.reset_bone_poses(); var mi := MeshInstance3D.new(); mi.mesh = B[0]; sk.add_child(mi); mi.skin = sk.create_skin_from_rest_transforms(); mi.skeleton = mi.get_path_to(sk); mi.custom_aabb = AABB(Vector3(-1.6, -.2, -1.6), Vector3(3.2, 3.4, 3.2))
-	Kit.blob(self, .75); var rs := Shader.new(); rs.code = RIM; rim.shader = rs; mi.material_overlay = rim
+	Kit.blob(self, .75); rim.shader = Kit.shader(RIM); mi.material_overlay = rim
 	for q in ["pk1L", "pk2L", "pk1R", "pk2R"]: sk.set_bone_pose_scale(bone[q], Vector3.ONE * .02)      # τέσσερα δάχτυλα, να μην μπλέκονται
 	var ba := BoneAttachment3D.new(); sk.add_child(ba); ba.bone_name = "head"; ear_mat = Kit.glow(Color.BLACK); ear_mat.albedo_texture = Kit.tex("halo"); ear_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; ear_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; ear_mat.disable_fog = true
 	var qm := QuadMesh.new(); qm.size = Vector2(.34, .34); ear_glow = Kit.inst(qm, ear_mat, ba, EAR); ear_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

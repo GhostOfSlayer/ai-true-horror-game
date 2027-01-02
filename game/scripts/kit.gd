@@ -33,6 +33,12 @@ static func pic(p: String) -> Texture2D:
 	if not _pics.has(p): _pics[p] = ImageTexture.create_from_image(_open(p))
 	return _pics[p]
 
+## Ένα Shader για κάθε κώδικα. Κάθε αντικείμενο Shader μεταφράζεται χωριστά από την κάρτα (4-8 φορές), ακόμη κι αν ο κώδικας είναι ίδιος: στον browser αυτό είναι πάγωμα.
+static var _shaders := {}
+static func shader(code: String) -> Shader:
+	if not _shaders.has(code): var s := Shader.new(); s.code = code; _shaders[code] = s
+	return _shaders[code]
+
 static func tex(n: String) -> Texture2D:
 	if not _tex.has(n):
 		var im: Image = (load("res://tex/%s.png" % n) as Texture2D).get_image()
@@ -102,5 +108,5 @@ static func ao(d: float) -> float: return lerpf(.38, 1.0, smoothstep(-.1, .8, d)
 ## Μαλακή σκιά κάτω από μια μορφή.
 static var _blob: ShaderMaterial
 static func blob(parent: Node3D, r: float) -> MeshInstance3D:
-	if _blob == null: _blob = ShaderMaterial.new(); var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, depth_draw_never, shadows_disabled; void fragment(){ float d = length(UV - .5) * 2.0; ALBEDO = vec3(0.0); ALPHA = .72 * pow(max(1.0 - d, 0.0), 1.4); }"; _blob.shader = sh
+	if _blob == null: _blob = ShaderMaterial.new(); _blob.shader = shader("shader_type spatial; render_mode unshaded, depth_draw_never, shadows_disabled; void fragment(){ float d = length(UV - .5) * 2.0; ALBEDO = vec3(0.0); ALPHA = .72 * pow(max(1.0 - d, 0.0), 1.4); }")
 	var q := PlaneMesh.new(); q.size = Vector2(r, r) * 2.0; var m := inst(q, _blob, parent, Vector3(0, .012, 0)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m

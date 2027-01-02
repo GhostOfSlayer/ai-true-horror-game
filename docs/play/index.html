@@ -93,6 +93,7 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 <link rel="manifest" href="index.manifest.json">
+<script>/* Η μηχανή ετοιμάζει για κάθε υλικό και τέσσερα προγράμματα για φώτα που το παιχνίδι δεν έχει (ήλιος, lightmap). Δεν ζωγραφίζουν ποτέ, κοστίζουν τον μισό χρόνο. Εδώ γίνονται άδεια. */(function(){var G=window.WebGL2RenderingContext;if(!G)return;var P=G.prototype,o=P.shaderSource;P.shaderSource=function(s,t){var h=t.slice(0,700);if(h.indexOf("#define MAX_FORWARD_LIGHTS")>0&&h.indexOf("DISABLE_LIGHT_DIRECTIONAL")<0)t=this.getShaderParameter(s,this.SHADER_TYPE)===this.VERTEX_SHADER?"#version 300 es\nvoid main(){gl_Position=vec4(2.0,2.0,2.0,1.0);}":"#version 300 es\nprecision mediump float;out vec4 c;void main(){c=vec4(0.0);}";return o.call(this,s,t)}})()</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Συνδρομητής">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -118,7 +119,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": true, "fileSizes": {"index.pck": 36886072, "index.wasm": 37700666, "mobile.pck": 38480188}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": "index.service.worker.js"};
+const GODOT_CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": true, "fileSizes": {"index.pck": 36892624, "index.wasm": 37700666, "mobile.pck": 38486740}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": "index.service.worker.js"};
 if (!matchMedia('(pointer: fine)').matches) GODOT_CONFIG.mainPack = 'mobile.pck';
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);

@@ -21,7 +21,7 @@ func run() -> void:
 	var a := OS.get_cmdline_user_args(); dir = a[0]; only = Array(a.slice(1)); var z := PackedStringArray(["1600", "720"]); for q in only: if q.begins_with("size="): z = q.substr(5).split("x")
 	for i in 3: await process_frame      # το παράθυρο παίρνει πρώτα το μέγεθος του project
 	root.size = Vector2i(int(z[0]), int(z[1])); for i in 4: await process_frame
-	g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; g.opt.lang = "en" if "en" in only else "el"
+	g = load("res://main.tscn").instantiate(); root.add_child(g); await process_frame; g.auto = false; if "web" in OS.get_cmdline_user_args(): g.one_light(); g.opt.lang = "en" if "en" in only else "el"
 	if "pc" in only or "pad" in only: g.hud.big_screen = true; g.hud._desk(true); g.opt.gfx = 2
 	if "pad" in only: g.hud.use_pad(true)
 	g.apply_opt()
