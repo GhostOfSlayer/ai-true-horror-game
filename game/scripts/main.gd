@@ -129,7 +129,7 @@ func _turned() -> void:
 # ---------------------------------------------------------------- ροή
 const CAUGHT := 7.2            # πόσο κρατάει το πιάσιμο αν δεν το παραλείψεις
 const TIP_AT := 4.4            # τότε βγαίνει η συμβουλή
-func chapters_open() -> int: return Story.ORDER.size() - 1 if not opt.ends.is_empty() else int(opt.far)
+func chapters_open() -> int: return Story.ORDER.size() - 1 if not opt.ends.is_empty() or App.all_open() else int(opt.far)
 func has_save() -> bool: return FileAccess.file_exists(SAVE) or FileAccess.file_exists(SAVE + ".bak")
 
 ## Η πρόοδος δεν γράφεται ποτέ πάνω στην παλιά: πρώτα σε νέο αρχείο, και κρατιέται αντίγραφο.
