@@ -19,6 +19,7 @@ Godot 4.6.3, GL Compatibility, οριζόντια οθόνη κινητού 1600
 - `voices/` (έξω από το `game/`): λίστα ατακών για ηθοποιούς (`lines.csv`, από το `tools/voice_list.py`) και οι ηχογραφήσεις στο `voices/rec/<el|en>/`. `tools/make_music.py` φτιάχνει τη μουσική.
 - `scripts/hall.gd` ο νότιος διάδρομος με το φως της ταινίας (σειρά 14), `scripts/film.gd` + `title/` η αρχική οθόνη από στρώσεις της ταινίας, `tools/hall/` ο κώδικας που τις βγάζει. Εικόνες: `tools/hall_shots.gd`.
 - `scripts/mood.gd` το ίδιο φως σε όλο τον υπόλοιπο όροφο: φεγγίτες και τζαμόπορτες (`OPEN`), ο αέρας, και ο ουρανός κάθε κεφαλαίου (`SKY`). Το κρύο φως είναι ψημένο στο `level/light_cold.webp` από το `tools/blender/cold.py` (~10 λεπτά), που ξεκινά πάντα από το `corridors.bin` που βγάζει το `make_level.py`. Ξανατρέχει αν αλλάξει το `OPEN` ή η γεωμετρία. Εικόνες: `tools/tour.gd -- φάκελος [όψη...] [small|pc] [ck=κεφάλαιο]`.
+- `docs/index.html` + `docs/site/` η σελίδα του παιχνιδιού (δύο γλώσσες, κάθε κείμενο και στις δύο), `docs/play/` το παιχνίδι στον browser, `docs/media/` εικόνες του README.
 - `tools/blender/` φτιάχνει τα πάντα: `make_level.py` + `rooms.py` (όροφος και ψημένο φως, ~10 λεπτά), `make_things.py` (πόρτες, τηλέφωνα), `make_surfaces.py` + `make_panel.py` (υφές), `make_people.py` + `scanmask.py` + `anim.py` (άνθρωποι), `make_subscriber.py` + `subanim.py` (τέρας). Τα σαρωμένα υλικά κατεβαίνουν με `fetch.sh` και `fetch_ph.py`.
 
 ## Κανόνες
