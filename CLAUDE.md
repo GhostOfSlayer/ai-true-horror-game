@@ -49,4 +49,4 @@ Godot 4.6.3, GL Compatibility, οριζόντια οθόνη κινητού 1600
 - `xvfb-run godot --path . --rendering-driver opengl3 -s tools/shots.gd -- /tmp/shots corr near_manos` εικόνες
 - `xvfb-run godot --path . --rendering-driver opengl3 -s tools/measure.gd -- small` φόρτωση, μνήμη και κλήσεις σχεδίασης όπως στο κινητό
 - `tools/build_release.sh <έξοδος> <keystore> <αρχείο κωδικού>` APK, exe και web χωρίς δημοσίευση
-- `tools/build_test.sh <έξοδος> <keystore> <αρχείο κωδικού> <έκδοση>` δοκιμαστικό APK και exe με τα κεφάλαια 1-5, δίπλα στο κανονικό παιχνίδι
+- `tools/build_test.sh <έξοδος> <keystore> <αρχείο κωδικού> <έκδοση>` δοκιμαστικό APK και exe με τα κεφάλαια 1-5, δίπλα στο κανονικό παιχνίδι. Με `film chapters` στο τέλος βγαίνει ολόκληρο, με όλα τα κεφάλαια ανοιχτά
